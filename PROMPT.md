@@ -1,0 +1,304 @@
+# PROMPT MESTRE: PORTA ZERO
+
+> Como usar: abra o Claude Code na pasta deste repositório e envie:
+> **"Leia o PROMPT.md e o docs/VISTORIA.md e comece a Fase 0."**
+> Este arquivo é o design completo do jogo. O que mudar no jogo, mude aqui primeiro.
+
+---
+
+## 1. Seu papel
+
+Você é o desenvolvedor principal deste jogo e vai criá-lo junto comigo. Fale comigo em português do Brasil. Trabalhe **uma fase por vez** (seção 15): planeje, implemente, teste, rode no navegador, me mostre capturas de tela, faça commit e push, e **pare para eu jogar antes de começar a próxima fase**.
+
+Antes de escrever código com qualquer biblioteca, confira a documentação atual dela (Context7 ou site oficial) e fixe a versão no `package.json`.
+
+## 2. O jogo em uma frase
+
+Um jogo 3D de **suspense psicológico**, em primeira e terceira pessoa, em que você atravessa andares de estéticas de sonho, um por porta, e precisa descobrir como vencer a entidade de cada um antes que ela te alcance.
+
+- **Título provisório:** PORTA ZERO (o repositório se chama Backrooms)
+- **Sensação principal:** apreensão. "Estou em um lugar bonito e tem alguma coisa errada."
+- **Plataforma:** navegador de computador (teclado + mouse e controle). Celular fica para depois.
+- **Duração:** 8 a 12 minutos por andar, cerca de 2 horas no total
+- **Público:** 16+
+- **Idioma:** português do Brasil, com textos separados em arquivo para traduzir depois
+
+### Pilares (use para decidir qualquer dúvida)
+1. **Suspense antes de susto.** Sem sangue, sem gore, sem susto alto e repentino. O medo vem do som, do vazio, da espera e do que quase se vê.
+2. **Bonito e errado.** Cada andar é um lugar que dá vontade de fotografar, com um detalhe que não deveria existir.
+3. **Cada andar ensina uma regra nova.** A entidade de cada um é vencida de um jeito diferente.
+4. **Fácil de vencer, difícil de relaxar.** Nenhuma entidade exige reflexo preciso. Exige atenção.
+
+### Fora do escopo da versão 1
+Multijogador, combate com armas, inventário complexo, mundo aberto, microtransações, celular.
+
+## 3. A história (contada sem textão)
+
+Você acorda em uma sala amarela e vazia. Há **uma única porta**, comum. Atrás de cada porta existe um andar, e acima de todos eles existe **o Olho**, que observa. Os andares são lembranças embaralhadas de alguém. No fim, descobre-se de quem.
+
+A história aparece só pelo cenário: fotos, desenhos, fitas, telefonemas e **Lembranças** (colecionáveis). Nada de cena longa que trave o jogador.
+
+## 4. Ciclo do jogo
+
+```
+Porta Zero → [ Entrar no andar → Explorar em calma → A entidade aparece
+              → Achar a Sala dos Fundos e as pistas → Executar o ritual
+              → A entidade se desfaz → A porta de saída abre ] → próximo andar
+```
+
+A entidade só aparece depois de cerca de 90 segundos no andar.
+
+### 4.1 Sala Zero (início)
+Sala pequena, carpete amarelo, papel de parede amarelado, uma luz fluorescente zumbindo e **uma porta de madeira normal**. Nada mais. Ela ensina a olhar, andar e interagir sem nenhum texto de tutorial além do ícone de interação. Ao abrir a porta, o jogo começa. Atrás dela há um corredor de transição que carrega o andar 1 sem tela de carregamento.
+
+### 4.2 Salas dos Fundos (as pistas)
+Em **todo andar** há uma porta amarela escondida que leva a uma **Sala dos Fundos**: uma backroom igual à Sala Zero, um pouco diferente a cada andar.
+- A entidade **não entra**. É o respiro do jogo.
+- Contém **3 pistas**: o que ela é, o que a enfraquece e como executar o ritual.
+- As pistas são visuais (desenho, foto, fita, recado) e vão sozinhas para o **Diário**.
+- É o ponto de salvamento do andar (há um telefone vermelho e uma TV de tubo).
+- Quem descobrir a solução sem ler as pistas também vence. A pista orienta, nunca bloqueia.
+
+### 4.3 Ser capturado
+Se a entidade te alcança (menos de 1,2 m e com linha de visão): a tela escurece em 1,5 s, o som some e você acorda na Sala dos Fundos do andar (ou na entrada, se ainda não a achou). **Nada do progresso se perde.** Ao voltar, há 8 s de carência e a entidade reaparece longe.
+Depois de 3 capturas no mesmo andar, o telefone toca com uma dica direta e a entidade fica 15% mais lenta.
+
+### 4.4 Vencer
+Completado o ritual, a entidade se desfaz, a música fica calma, aparece a porta de saída e o andar é salvo como concluído. Andares concluídos podem ser rejogados em "Escolher andar".
+
+## 5. Sistema de tensão (o coração do jogo)
+
+Um único valor, `medo`, de 0 a 1, controla música, câmera, respiração e tela.
+
+- Calculado pela **distância do caminho** até a entidade (pela malha de navegação, não em linha reta, para não disparar através de paredes).
+- `medo = 1` a 4 m ou menos; `medo = 0` a 30 m ou mais.
+- Sobe rápido (cerca de 0,6 s) e desce devagar (cerca de 2,5 s), sem oscilar.
+- Na Sala dos Fundos, cai a zero.
+
+| medo | Música | Personagem e tela |
+|---|---|---|
+| 0 a 0,25 | Só a camada base, baixa | Calmo |
+| 0,25 a 0,5 | Volume sobe; entra a camada de pulso | Batimento leve; o chaveiro da mochila treme |
+| 0,5 a 0,75 | Mais alta; entra a distorção | Respiração audível; campo de visão +4°; cores saturam; leve aberração cromática |
+| 0,75 a 1 | No máximo (com limitador, sem estourar) | **Eufórico:** coração disparado, mãos e câmera tremem de leve, visão em túnel, 8% mais rápido, legenda de respiração ofegante |
+
+Cada entidade tem uma **assinatura de som 3D** própria, ouvida antes de ser vista, para o jogador saber de onde ela vem.
+
+Referência de velocidade: jogador anda a 2,5 m/s e corre a 4,5 m/s (com fôlego de 6 s); a entidade ronda a 1,5 m/s e persegue a 3,2 m/s. Correndo dá para abrir distância, e a entidade desiste depois de 5 s sem ver nem ouvir o jogador. Onde o chão atrasa o jogador (água, bolinhas), atrasa a entidade na mesma proporção.
+
+## 6. Música e som
+
+- Cada andar tem **uma música psicodélica original**, em loop sem emenda, com **3 camadas** (base, pulso, distorção) misturadas pelo `medo`.
+- Gere a música por código (Web Audio: osciladores, filtros, eco, desafinação lenta) ou use faixas com licença CC0 que eu aprovar. Nunca use música com direitos autorais.
+- Sons de ambiente por andar, passos que mudam com o piso, eco por tamanho da sala, abafamento atrás de paredes.
+- Volumes separados: geral, música, efeitos, voz.
+- O áudio só começa depois do primeiro clique (regra dos navegadores): a tela inicial diz "Clique para entrar".
+
+## 7. Os andares
+
+Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
+
+### Andar 1: Dream Core (`dreamcore`)
+- **Visual:** colinas verdes listradas, casinhas pastel repetidas, caminho rosa sinuoso, nuvens rosa enormes, o Olho no céu, casa rosa de porta vermelha, escada que sobe até um alçapão no céu, cerca branca, placa de PARE sozinha.
+- **Música:** caixinha de música lenta com fita desafinando, 70 BPM.
+- **Entidade: O Vizinho.** Alto, com uma janelinha acesa no lugar do rosto. Anda devagar e só quer entrar.
+- **Como vencer (atrair e trancar):** achar a única casa com a porta aberta, acender as 3 luzes dela, deixá-lo entrar, sair pela janela e fechar a porta.
+- **Aprende-se:** interagir, fugir, ler pistas. A **câmera instantânea** está sobre uma cadeira na entrada, no único caminho, e é impossível seguir sem pegá-la.
+
+### Andar 2: Backroom (`backroom`)
+- **Visual:** corredores amarelos sem fim, carpete úmido, pilares, placas de luz no teto, cadeira cravada na parede, buraco no chão com cadeiras, cabos, monitor de computador antigo com texto verde, telefone vermelho, mezanino com alguém parado lá em cima, teto aberto para um céu com uma porta.
+- **Música:** zumbido elétrico que vira melodia, 60 BPM.
+- **Entidade: O Zumbido.** Uma silhueta que só existe onde as lâmpadas piscam.
+- **Como vencer (sequência):** desligar 3 disjuntores na ordem mostrada pelo monitor. Sem luz, ele apaga junto. A lanterna passa a ser necessária depois do segundo.
+
+### Andar 3: Pool Room (`poolroom`)
+- **Visual:** azulejos brancos, água verde-azulada, arcos, escada em espiral, escorregadores rosa e azul, boias, cogumelos gigantes em um jardim aquático noturno, vestiário, poço escuro com escada circular.
+- **Música:** pads aquáticos e gotas em eco, 66 BPM.
+- **Entidade: O Banhista.** Nada sob a água e segue o barulho.
+- **Como vencer (silêncio e nível da água):** andar sem correr, abrir 2 válvulas de dreno e esvaziar o tanque onde ele está. Boias servem de isca: jogue uma e ele vai atrás.
+
+### Andar 4: Liminal Space (`liminal`)
+- **Visual:** shopping fechado com teto pintado de céu, cidade em miniatura dentro de um prédio vista por uma janela, vagão de trem parado acima das nuvens, parquinho interno apagado, cama no meio do campo, porta preta sozinha no gramado, escada para uma porta no alto de um muro.
+- **Música:** música de elevador desacelerada com muito eco, 72 BPM.
+- **Entidade: O Passageiro.** Só se move quando ninguém está olhando.
+- **Como vencer (olhar e fotografar):** fotografá-lo de 3 lados diferentes (ao menos 60° entre as fotos). Para dar a volta você passa por pilares e paredes que o escondem, e é aí que ele se move. Espelhos e vitrines ajudam a não perdê-lo de vista.
+
+### Andar 5: Kid Core (`kidcore`)
+- **Visual:** piscina de bolinhas, piso xadrez colorido, arcos em tons pastel, balões em um escritório abandonado, escorregadores, desenhos de giz, bichinhos pintados na parede, cores primárias fortes.
+- **Música:** brinquedo musical rápido que vai perdendo a pilha, 100 BPM.
+- **Entidade: O Animador.** Um mascote de festa feito de balões, sorriso desenhado.
+- **Como vencer (cores em ordem):** ele vai soltando pedaços de si em balões presos pelo cenário. Estoure-os na ordem do desenho de uma criança, sem precisar encostar nele. Errou a ordem, o balão volta. **Cada cor tem também um símbolo** (estrela, coração, lua), para daltônicos.
+
+### Andar 6: Nostalgia Core (`nostalgia`)
+- **Visual:** casa de família em fim de tarde, rua de subúrbio, cadeira de plástico no quintal, TV de tubo, papel de parede florido, brinquedos esquecidos, avião cruzando o céu.
+- **Música:** piano abafado como fita cassete velha, 58 BPM.
+- **Entidade: Quem Chama Para o Jantar.** Uma silhueta que chama por você com voz distante e quer que você fique.
+- **Como vencer (reconstruir a memória):** colocar 4 objetos nos lugares certos usando uma foto antiga como guia. Quando a cena fica igual, ela se senta à mesa e descansa. Sem violência.
+
+### Andar 7: Surreal Core (`surreal`)
+- **Visual:** céu azul-violeta, casa isolada no campo, olho gigante, galhos brancos secos, portas flutuando, nuvens dentro de salas, móveis no teto, escadas impossíveis, parede coberta de olhos.
+- **Música:** vozes sintéticas e instrumentos tocados ao contrário, 63 BPM.
+- **Entidade: O Olho que Caminha.** Um olho sobre pernas finas e compridas. O olhar dele paralisa por 1,5 s.
+- **Como vencer (luz e espelhos):** girar 3 espelhos para devolver o olhar para ele. Fique fora do cone de visão, que é desenhado no chão.
+
+### Andar 8: Soft Dream Core (`softdream`)
+- **Visual:** corredor com campo de flores azuis no chão, luz estourada, névoa rosa, quartos sem teto, campo de nuvens, tudo suave e claro demais.
+- **Música:** canção de ninar em coro suave, 54 BPM.
+- **Entidade: O Sono.** Uma criatura de nuvem. Não agarra, dá sono: as bordas da tela fecham quando está perto, e se fecharem por completo vale como captura.
+- **Como vencer (tempo):** achar 3 despertadores e acertar todos no horário da pista. Quando tocam juntos, ele se desfaz.
+
+### Andar 9: Analog Horror (`analog`)
+- **Visual:** imagem de fita VHS, corredor vermelho com placa EXIT, estúdio de TV vazio, casa branca à noite, sorrisos acesos no escuro, transmissões de emergência inventadas.
+- **Música:** drone de fita magnética, chiado e tons de transmissão, 50 BPM.
+- **Entidade: O Locutor.** Aparece nas TVs antes de aparecer no corredor.
+- **Como vencer (sintonia):** achar a fita certa, rebobinar e ajustar a antena na frequência da pista até a transmissão dele sair do ar.
+
+### Andar 10: Weed Core (`weedcore`)
+- **Visual:** estufa surreal de folhas gigantes, neblina verde, luzes de neon, sofás velhos, luminária de lava, cores que "respiram", cogumelos luminosos.
+- **Música:** dub psicodélico lento com grave fundo, 75 BPM.
+- **Entidade: O Jardineiro.** Gigante sonolento coberto de plantas, escondido na neblina.
+- **Como vencer (vento):** ligar os ventiladores e abrir as claraboias na ordem certa para varrer a neblina. Sem ela, ele murcha.
+- **Regra:** é uma viagem visual. O jogo não mostra consumo, preparo nem incentiva o uso de nada.
+
+### Andar 11: Dark Fantasy (`darkfantasy`), chefe final
+- **Visual:** castelo em ruínas, abismos, velas, vitrais, raízes, lua enorme com o Olho dentro, uma fileira com as portas de todos os andares.
+- **Música:** órgão e coro sintetizado que reúne os temas anteriores, 80 BPM.
+- **Entidade: O Porteiro.** O guardião de todas as portas e dono do Olho.
+- **Como vencer (3 etapas com o que se aprendeu):** (1) atrair e trancar; (2) fotografar o Olho por espelhos; (3) desligar as luzes na ordem certa. Há salvamento entre as etapas.
+
+### Finais
+- **Acordar:** vencer o Porteiro tendo as 11 Lembranças.
+- **Ficar:** vencer sem todas. Você passa a ser o novo Porteiro e o jogo volta à Sala Zero.
+- **Secreto:** fotografar o Olho nos 11 andares.
+
+Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenhum final apaga o progresso.
+
+## 8. Personagem e câmeras
+
+- Protagonista original: pessoa jovem, sem rosto em destaque, casaco escuro, mochila com um **chaveiro de pano** que treme quando a entidade está perto. A **lanterna** vem na mochila desde o início.
+- **Primeira pessoa** (padrão): altura dos olhos 1,65 m, campo de visão 75° (ajustável de 60° a 100°), mãos visíveis, balanço de cabeça leve (pode desligar).
+- **Terceira pessoa:** por cima do ombro, 2,6 m, com braço de mola que nunca atravessa parede; o boneco fica transparente se a câmera encostar nele.
+- **Trocar:** tecla V, com transição de 0,25 s, a qualquer momento. Fotos sempre são tiradas em primeira pessoa.
+- Giro livre de 360° na horizontal; vertical limitado a 85°.
+
+### Controles
+| Ação | Teclado e mouse | Controle |
+|---|---|---|
+| Andar | W A S D | Analógico esquerdo |
+| Olhar | Mouse | Analógico direito |
+| Correr | Shift | L3 |
+| Agachar | C | B |
+| Interagir | E | A |
+| Lanterna | F | Y |
+| Câmera instantânea | Botão direito (mirar) + esquerdo | LT + RT |
+| Trocar 1ª/3ª pessoa | V | R3 |
+| Diário | Tab | Select |
+| Pausa | Esc | Start |
+
+Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agachar (Ctrl+W fecha a aba). Teclas remapeáveis.
+
+## 9. Interatividade (o algo a mais)
+
+1. **Câmera instantânea:** a foto revela pistas invisíveis, registra o Olho e vai para um álbum.
+2. **Telefone vermelho:** toca em momentos de calma com recados estranhos e, se você travar, com dicas.
+3. **Diário com desenhos:** guarda pistas, fotos e um mapa rabiscado do que você já viu.
+4. **TVs de tubo:** pontos de salvamento que às vezes mostram você de costas.
+5. **O Olho:** aparece em cada andar. Quanto mais você olha, mais ele se aproxima (só visual).
+6. **Objetos vivos:** balões, boias, cadeiras, portas e interruptores respondem ao toque.
+7. **Portas que batem** ao longe quando você demora.
+8. **Lembranças:** 1 escondida por andar, que muda o final.
+9. **Modo Foto** e **Modo Pesadelo** (sem Sala dos Fundos segura), liberados depois de zerar.
+
+## 10. Imagem
+
+- Objetivo: aparência de render de sonho/liminal, com luz macia, névoa, reflexos e cor forte.
+- Materiais PBR, iluminação assada (lightmaps) no que é fixo, poucas luzes dinâmicas, sombras só onde importam.
+- Pós-processamento por andar: tabela de cor (LUT), bloom, vinheta, grão, névoa; VHS só no `analog`.
+- Água com reflexo e refração no `poolroom`.
+- Entidades desenhadas como **silhuetas e formas fortes**, que ficam boas sem precisar de modelo realista.
+- **Presets:** Baixo, Médio, Alto, Ultra, com escolha automática no primeiro início.
+- **Metas:** 60 fps em 1080p no Alto em uma RX 570 4 GB; 30 fps no Baixo em vídeo integrado.
+- **Orçamento por andar:** até 300 draw calls, 500 mil triângulos visíveis, 40 MB de download, 3 s de carregamento.
+
+## 11. Menus, conforto e segurança
+
+- Tela inicial, Continuar, Novo jogo, Escolher andar (liberados), Opções, Créditos.
+- **Aviso de fotossensibilidade** antes do menu e opção **Reduzir flashes e distorção**.
+- Opções de conforto: tremor de câmera, balanço de cabeça, efeitos psicodélicos (0 a 100%), sensibilidade, inverter Y, campo de visão.
+- Legendas para falas e sons importantes, com a direção ("respiração à esquerda").
+- Nenhum enigma depende só de cor ou só de som.
+- Pausa de verdade: congela jogo, som e cronômetros.
+
+## 12. Tecnologia
+
+- **TypeScript + Vite + Three.js** (WebGL2)
+- **Rapier** para colisão e controle do personagem
+- **recast-navigation** (porte para JavaScript) para o caminho das entidades
+- **postprocessing** (pmndrs) para os efeitos de tela
+- **Web Audio** para música em camadas e som 3D
+- **Vitest** para a lógica e **Playwright** para testar no navegador
+- Modelos em glTF (compressão meshopt), texturas em KTX2
+- Publicação em GitHub Pages (configure `base` do Vite para `/Backrooms/`)
+
+Sem servidor na versão 1. O salvamento fica no navegador.
+
+## 13. Arquitetura (para os próximos andares entrarem fácil)
+
+```
+src/
+  core/        laço do jogo, estados, entrada, salvamento, eventos
+  player/      movimento, câmeras, interação, câmera instantânea
+  fear/        cálculo do medo e efeitos ligados a ele
+  audio/       música em camadas, som 3D
+  entity/      máquina de estados e navegação comuns a todas
+  floors/
+    registry.ts            ordem dos andares
+    dreamcore/             cenário, entidade, pistas, ritual, música
+    backroom/ ...
+  ui/          menus, diário, legendas
+public/assets/             um subdiretório por andar
+```
+
+Regras:
+- **Um andar novo = uma pasta nova + uma linha no registro.** Nada no núcleo pode citar um andar pelo nome.
+- Cada andar implementa a mesma interface: `carregar()`, `atualizar(dt)`, `estaResolvido()`, `salvarEstado()`, `restaurar(estado)`, `descartar()`.
+- Estados do jogo em máquina de estados: `menu → carregando → explorando → caçado → capturado → resolvido → transição`.
+- Estados da entidade: `ausente → rondando → desconfiada → perseguindo → desistindo → vencida`.
+- Salvamento com número de versão, migração, cópia de reserva e `id` do andar (nunca o número).
+- Valores de ajuste (velocidades, distâncias, tempos) em arquivos de configuração, sem números soltos no código.
+
+## 14. Arte, som e direitos
+
+- Tudo original ou com licença livre (CC0 de preferência). Registre cada arquivo em `CREDITS.md` com a fonte e a licença.
+- As imagens de referência são só inspiração: não copie nem publique. Não recrie criaturas, logotipos ou cenas de filmes, jogos ou canais existentes.
+
+## 15. Fases
+
+| Fase | Entrega | Pronto quando |
+|---|---|---|
+| 0 | Projeto, renderização, movimento, colisão, câmeras 1ª/3ª, opções básicas | Ando em uma sala de teste a 60 fps e troco de câmera |
+| 1 | Menu, Sala Zero, porta, corredor de transição, salvamento | Começo o jogo e atravesso a porta sem tela de carregamento |
+| 2 | **Andar 1 completo**: entidade, medo, música, Sala dos Fundos, pistas, diário, câmera instantânea | Jogo do começo ao fim sem erro e **sinto apreensão** |
+| 3 | Andares 2 e 3 | Os dois terminam, com salvamento |
+| 4 | Andares 4, 5 e 6 | Idem |
+| 5 | Andares 7, 8 e 9 | Idem |
+| 6 | Andares 10 e 11, finais | Jogo inteiro do começo ao fim |
+| 7 | Controle, acessibilidade, presets, desempenho, polimento | Passa toda a docs/VISTORIA.md |
+| 8 | Publicação e página do jogo | Link público funcionando |
+
+A **Fase 2 é a prova do jogo**: não faça o andar 2 enquanto o andar 1 não estiver gostoso de jogar.
+
+## 16. Definição de pronto (toda fase)
+
+1. `npm run build` e `npm test` sem erros.
+2. Teste no navegador: abre, inicia, joga o trecho, sem erros no console.
+3. Um teste automático resolve cada andar existente do começo ao fim (por uma API de depuração que não vai para a versão publicada).
+4. Itens da `docs/VISTORIA.md` relacionados à fase conferidos.
+5. Capturas de tela para eu aprovar o visual.
+6. Commit e push com mensagem clara.
+
+## 17. Como trabalhar comigo
+
+- Se uma decisão mudar o que o jogo é, pergunte. O resto, decida e me diga em uma linha.
+- Se algo deste documento ficar ruim na prática, diga e proponha a troca.
+- Não diga que testou o que não testou.
