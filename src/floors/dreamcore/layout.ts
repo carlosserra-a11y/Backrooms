@@ -69,6 +69,17 @@ function distanciaAoTrecho(p: Vec2, [ax, az]: readonly [number, number], [bx, bz
 const noCaminho = (p: Vec2): boolean =>
   CAMINHOS.some(({ pontos }) => pontos.slice(1).some((b, i) => distanciaAoTrecho(p, pontos[i]!, b) < 3));
 
+/** Onde pode nascer grama e flor: fora das casas e das trilhas. */
+export function terrenoLivre(p: Vec2): boolean {
+  const naCasa = [...CASAS.map((c) => ({ ...c.centro, mx: 4.7, mz: 4.2 })), { ...PONTOS.centroCasa, mx: 5.4, mz: 4.9 }].some(
+    (c) => Math.abs(p.x - c.x) < c.mx && p.z - c.z > -c.mz && p.z - c.z < c.mz + 1.2,
+  );
+  const naTrilha = CAMINHOS.some(({ largura, pontos }) =>
+    pontos.slice(1).some((b, i) => distanciaAoTrecho(p, pontos[i]!, b) < largura / 2 + 0.45),
+  );
+  return !naCasa && !naTrilha;
+}
+
 const pertoDeConstrucao = (p: Vec2): boolean =>
   [...CASAS.map((c) => c.centro), PONTOS.centroCasa].some((c) => Math.abs(p.x - c.x) < 7 && p.z - c.z > -6.5 && p.z - c.z < 8);
 

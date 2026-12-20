@@ -46,13 +46,22 @@ function objetos(scene: THREE.Scene) {
   return { camera, grade, caixinha, saida };
 }
 
-function luzes(scene: THREE.Scene): void {
-  const sol = new THREE.DirectionalLight('#ffe3c4', 1.7);
-  sol.position.set(25, 40, 18);
+const DIRECAO_DO_SOL = new THREE.Vector3(25, 40, 18);
+
+/** A sombra acompanha o jogador: mais nítida perto, sem cobrir o mapa inteiro. */
+function luzes(scene: THREE.Scene) {
+  const sol = new THREE.DirectionalLight('#ffd9b0', 2);
   sol.castShadow = true;
-  Object.assign(sol.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, far: 120 });
-  sol.shadow.bias = -0.0006;
-  scene.add(sol, new THREE.HemisphereLight('#c9d6ff', '#7a5a6e', 0.9));
+  Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, far: 110 });
+  sol.shadow.bias = -0.0004;
+  sol.shadow.normalBias = 0.03;
+  const rebatida = new THREE.DirectionalLight('#9fb4ff', 0.35);
+  rebatida.position.set(-20, 18, -25);
+  scene.add(sol, sol.target, rebatida, new THREE.HemisphereLight('#cdd4ff', '#8a5f70', 0.95));
+  return (x: number, z: number): void => {
+    sol.target.position.set(x, 0, z);
+    sol.position.copy(sol.target.position).add(DIRECAO_DO_SOL);
+  };
 }
 
 export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera) {
@@ -63,7 +72,7 @@ export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera) {
   const fundos = criarFundos();
   const protagonista = criarProtagonista();
   const vizinho = criarVizinho();
-  luzes(scene);
+  const seguirSombra = luzes(scene);
   const coisas = objetos(scene);
   scene.add(mundo.grupo, casas.grupo, fundos.grupo, protagonista.grupo, vizinho.grupo);
   protagonista.grupo.visible = false;
@@ -72,7 +81,8 @@ export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera) {
     scene,
     terceira: (ver) => (protagonista.grupo.visible = ver),
     atualizar(dt, tempo) {
-      mundo.atualizar(tempo, camera.position);
+      mundo.atualizar(dt, tempo, camera, andar);
+      seguirSombra(andar.jogador.pos.x, andar.jogador.pos.z);
       casas.atualizar(dt, tempo, andar);
       fundos.atualizar(tempo);
       protagonista.atualizar(andar.jogador, dt, andar.medo, tempo);

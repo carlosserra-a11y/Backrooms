@@ -39,8 +39,8 @@ export function criarCenaSalaZero(sala: SalaZero): Cena & { terceira: (ver: bool
     malha(new THREE.SphereGeometry(0.05), fosco('#d9b45a', { metalness: 0.8, roughness: 0.3 }), 1.05, 1.05, 0.09),
   );
   const fimBranco = bloco(1.7, 2.8, 0.1, new THREE.MeshBasicMaterial({ color: '#fff6e8' }), 0, 1.5, -15.9);
-  const painel = fosco('#fffbe0', { emissive: '#fff3b0', emissiveIntensity: 1.4 });
-  const lampada = new THREE.PointLight('#fff0b8', 14, 14, 1.6);
+  const painel = fosco('#fffbe0', { emissive: '#fff3b0', emissiveIntensity: 0.85 });
+  const lampada = new THREE.PointLight('#fff0b8', 9, 14, 1.6);
   lampada.position.set(0, 2.6, 0);
   const lampadaCorredor = new THREE.PointLight('#fff0b8', 8, 10, 1.6);
   lampadaCorredor.position.set(0, 2.6, -11);
@@ -64,7 +64,7 @@ export function criarCenaSalaZero(sala: SalaZero): Cena & { terceira: (ver: bool
       const alvo = sala.aberta ? 1.75 : 0;
       dobradica.rotation.y += (alvo - dobradica.rotation.y) * Math.min(1, dt * 2.5);
       // Lâmpada fluorescente instável (bem abaixo de 3 piscadas por segundo).
-      lampada.intensity = 14 - (Math.sin(tempo * 1.3) > 0.985 ? 6 : 0);
+      lampada.intensity = 9 - (Math.sin(tempo * 1.3) > 0.985 ? 4 : 0);
       protagonista.atualizar(sala.jogador, dt, 0, tempo);
     },
   };

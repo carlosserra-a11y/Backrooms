@@ -1,28 +1,74 @@
 import { QUALIDADES, type Opcoes } from '../core/save';
-import { el } from './dom';
+import { botao, el } from './dom';
 
 type Numerica = { [K in keyof Opcoes]: Opcoes[K] extends number ? K : never }[keyof Opcoes];
 type Logica = { [K in keyof Opcoes]: Opcoes[K] extends boolean ? K : never }[keyof Opcoes];
+type Escolha = 'qualidade' | 'vista';
 
-const DESLIZANTES: [Numerica, string, number, number, number][] = [
-  ['fov', 'Campo de visão', 60, 100, 1],
-  ['sensibilidade', 'Sensibilidade do mouse', 0.2, 3, 0.1],
-  ['psicodelia', 'Efeitos psicodélicos', 0, 1, 0.05],
-  ['volumeGeral', 'Volume geral', 0, 1, 0.05],
-  ['volumeMusica', 'Música', 0, 1, 0.05],
-  ['volumeEfeitos', 'Efeitos sonoros', 0, 1, 0.05],
-  ['volumeVoz', 'Voz e telefone', 0, 1, 0.05],
+type Item =
+  | { tipo: 'faixa'; chave: Numerica; rotulo: string; min: number; max: number; passo: number }
+  | { tipo: 'chave'; chave: Logica; rotulo: string }
+  | { tipo: 'lista'; chave: Escolha; rotulo: string; valores: readonly (readonly [string, string])[] };
+
+const faixa = (chave: Numerica, rotulo: string, min = 0, max = 1, passo = 0.05): Item => ({ tipo: 'faixa', chave, rotulo, min, max, passo });
+const chave = (nome: Logica, rotulo: string): Item => ({ tipo: 'chave', chave: nome, rotulo });
+
+const NOMES_DE_QUALIDADE = { auto: 'Automática', baixo: 'Baixa', medio: 'Média', alto: 'Alta', ultra: 'Ultra' } as const;
+
+const ABAS: readonly { nome: string; itens: readonly Item[] }[] = [
+  {
+    nome: 'Vídeo',
+    itens: [
+      { tipo: 'lista', chave: 'qualidade', rotulo: 'Qualidade gráfica', valores: QUALIDADES.map((q) => [q, NOMES_DE_QUALIDADE[q]]) },
+      { tipo: 'lista', chave: 'vista', rotulo: 'Visão', valores: [['primeira', '1ª pessoa'], ['terceira', '3ª pessoa']] },
+      faixa('fov', 'Campo de visão', 60, 100, 1),
+    ],
+  },
+  {
+    nome: 'Áudio',
+    itens: [
+      faixa('volumeGeral', 'Volume geral'),
+      faixa('volumeMusica', 'Música'),
+      faixa('volumeEfeitos', 'Efeitos sonoros'),
+      faixa('volumeVoz', 'Voz e telefone'),
+    ],
+  },
+  {
+    nome: 'Controles',
+    itens: [faixa('sensibilidade', 'Sensibilidade do mouse', 0.2, 3, 0.1), chave('inverterY', 'Inverter eixo Y')],
+  },
+  {
+    nome: 'Conforto',
+    itens: [
+      faixa('psicodelia', 'Efeitos psicodélicos'),
+      chave('reduzirFlashes', 'Reduzir flashes'),
+      chave('tremor', 'Tremor com o medo'),
+      chave('balanco', 'Balanço ao andar'),
+    ],
+  },
 ];
 
-const CHAVES: [Logica, string][] = [
-  ['inverterY', 'Inverter eixo Y'],
-  ['balanco', 'Balanço ao andar'],
-  ['tremor', 'Tremor com o medo'],
-  ['reduzirFlashes', 'Reduzir flashes'],
-];
+const linha = (rotulo: string, controle: HTMLElement): HTMLElement => el('label', 'opcao', [el('span', '', rotulo), controle]);
 
-const linha = (rotulo: string, controle: HTMLElement): HTMLElement =>
-  el('label', 'opcao', [el('span', '', rotulo), controle]);
+function controle(item: Item, atual: Opcoes, aplicar: (parte: Partial<Opcoes>) => void): HTMLElement {
+  if (item.tipo === 'lista') {
+    const lista = el('select');
+    for (const [valor, nome] of item.valores) lista.add(new Option(nome, valor));
+    lista.value = atual[item.chave];
+    lista.addEventListener('change', () => aplicar({ [item.chave]: lista.value }));
+    return linha(item.rotulo, lista);
+  }
+  const campo = el('input');
+  if (item.tipo === 'chave') {
+    campo.type = 'checkbox';
+    campo.checked = atual[item.chave];
+    campo.addEventListener('change', () => aplicar({ [item.chave]: campo.checked }));
+  } else {
+    Object.assign(campo, { type: 'range', min: String(item.min), max: String(item.max), step: String(item.passo), value: String(atual[item.chave]) });
+    campo.addEventListener('input', () => aplicar({ [item.chave]: Number(campo.value) }));
+  }
+  return linha(item.rotulo, campo);
+}
 
 export function painelDeOpcoes(inicial: Opcoes, mudar: (o: Opcoes) => void): HTMLElement {
   let atual = { ...inicial };
@@ -31,25 +77,17 @@ export function painelDeOpcoes(inicial: Opcoes, mudar: (o: Opcoes) => void): HTM
     mudar(atual);
   };
 
-  const qualidade = el('select');
-  for (const q of QUALIDADES) qualidade.add(new Option(q === 'auto' ? 'Automática' : q, q));
-  qualidade.value = atual.qualidade;
-  qualidade.addEventListener('change', () => aplicar({ qualidade: qualidade.value as Opcoes['qualidade'] }));
+  const corpo = el('div', 'opcoes');
+  const botoes = ABAS.map((aba, i) => botao(aba.nome, () => mostrar(i), 'aba'));
+  function mostrar(indice: number): void {
+    botoes.forEach((b, i) => b.setAttribute('aria-pressed', String(i === indice)));
+    corpo.replaceChildren(...ABAS[indice]!.itens.map((item) => controle(item, atual, aplicar)));
+  }
+  mostrar(0);
 
-  const deslizantes = DESLIZANTES.map(([chave, rotulo, min, max, passo]) => {
-    const campo = el('input');
-    Object.assign(campo, { type: 'range', min: String(min), max: String(max), step: String(passo), value: String(atual[chave]) });
-    campo.addEventListener('input', () => aplicar({ [chave]: Number(campo.value) }));
-    return linha(rotulo, campo);
+  const telaCheia = botao('Tela cheia', () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen().catch(() => (telaCheia.textContent = 'O navegador não deixou'));
   });
-
-  const chaves = CHAVES.map(([chave, rotulo]) => {
-    const campo = el('input');
-    campo.type = 'checkbox';
-    campo.checked = atual[chave];
-    campo.addEventListener('change', () => aplicar({ [chave]: campo.checked }));
-    return linha(rotulo, campo);
-  });
-
-  return el('div', 'opcoes', [linha('Qualidade gráfica', qualidade), ...deslizantes, ...chaves]);
+  return el('div', 'painel', [el('div', 'abas', botoes), corpo, telaCheia]);
 }

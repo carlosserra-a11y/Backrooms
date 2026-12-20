@@ -4,17 +4,19 @@ import { Musica } from '../audio/musica';
 import { JOGADOR } from '../core/config';
 import { criarEntrada, type Comando } from '../core/entrada';
 import { diferencaAngular, limitar, yawPara, type Vec2 } from '../core/math';
-import { criarDeposito, savePadrao, type Armazenamento, type Opcoes, type Save } from '../core/save';
+import { criarDeposito, savePadrao, type Arquivo, type Armazenamento, type Opcoes, type Save } from '../core/save';
+import { PONTOS } from '../floors/dreamcore/layout';
 import { Andar1 } from '../floors/dreamcore/regras';
 import type { Evento } from '../floors/tipos';
 import { CameraJogo } from '../render/camera';
 import { descartarCena } from '../render/malhas';
 import { Renderizador } from '../render/renderizador';
-import { TEXTOS } from '../textos';
+import { DESENHOS, TEXTOS } from '../textos';
 import { criarHud } from '../ui/hud';
+import { resumoDoArquivo } from '../ui/resumo';
 import { criarTelas } from '../ui/telas';
 import { criarLanterna } from './lanterna';
-import { criarDreamcore, criarSalaZero, type Nivel } from './nivel';
+import { criarDreamcore, criarMenu, criarSalaZero, type Nivel } from './nivel';
 import { criarSensacoes } from './sensacoes';
 
 type Estado = 'menu' | 'jogando' | 'pausado' | 'diario' | 'fim';
@@ -43,8 +45,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   const hud = criarHud(raiz);
 
   let estado: Estado = 'menu';
-  let nivel: Nivel = criarSalaZero();
-  let terceira = false;
+  let nivel: Nivel = criarMenu(render.camera);
+  let terceira = opcoes.vista === 'terceira';
+  /** Segundos jogados desde a última gravação. */
+  let jogado = 0;
   let fotos: string[] = [];
   let acumulado = 0;
   let tempo = 0;
@@ -64,13 +68,19 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       motor.iniciar(opcoes);
       abrirMenu();
     },
-    continuar: () => (save.andar?.id === 'dreamcore' ? carregarAndar(save.andar.estado) : comecarSalaZero()),
-    novoJogo() {
-      deposito.apagar();
-      save = savePadrao();
-      fotos = [];
+    jogarArquivo(n) {
+      usarArquivo(n);
+      if (save.andar?.id === 'dreamcore') carregarAndar(save.andar.estado);
+      else comecarSalaZero();
+    },
+    recomecar(n) {
+      usarArquivo(n);
+      apagarArquivo(n);
       comecarSalaZero();
     },
+    apagarArquivo: (n) => apagarArquivo(n),
+    arquivoAtual: () => deposito.arquivo,
+    resumo: (n) => resumoDoArquivo(deposito.ler(n)),
     // Se há uma partida em andamento neste andar, continua dela. Zerar é "Reiniciar andar".
     escolher: (id) => id === 'dreamcore' && carregarAndar(save.andar?.id === id ? save.andar.estado : undefined),
     retomar: () => jogar(),
@@ -84,13 +94,33 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     mudarOpcoes(novas) {
       const mudouQualidade = novas.qualidade !== opcoes.qualidade;
       opcoes = novas;
+      terceira = novas.vista === 'terceira';
       deposito.gravarOpcoes(novas);
       motor.volumes(novas);
       if (mudouQualidade) render.definirQualidade(novas.qualidade);
     },
   });
 
-  const temProgresso = (): boolean => save.andar !== null || save.concluidos.length > 0;
+  function usarArquivo(n: Arquivo): void {
+    if (n !== deposito.arquivo) fotos = [];
+    deposito.usarArquivo(n);
+    save = deposito.carregar();
+  }
+
+  function apagarArquivo(n: Arquivo): void {
+    deposito.apagar(n);
+    if (n !== deposito.arquivo) return;
+    save = savePadrao();
+    fotos = [];
+  }
+
+  /** Soma o tempo de jogo ao arquivo, sem mexer no ponto salvo do andar. */
+  function guardarTempo(): void {
+    if (jogado < 1 || (!save.andar && !save.concluidos.length)) return;
+    save = { ...save, tempo: (save.tempo ?? 0) + jogado };
+    jogado = 0;
+    deposito.gravar(save);
+  }
 
   function trocarNivel(novo: Nivel): void {
     render.camera.removeFromParent();
@@ -120,6 +150,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
 
   function parar(novoEstado: Estado): void {
     estado = novoEstado;
+    guardarTempo();
     paradoEm = performance.now();
     hud.visivel(false);
     entrada.soltarTudo();
@@ -128,11 +159,12 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   }
 
   function abrirMenu(): void {
-    if (nivel.id !== 'salazero') trocarNivel(criarSalaZero());
     parar('menu');
+    if (nivel.id !== 'menu') trocarNivel(criarMenu(render.camera));
+    jogado = 0;
     musica.usarTema('zumbido');
     motor.retomar();
-    telas.principal(temProgresso());
+    telas.principal();
   }
 
   function pausar(): void {
@@ -163,6 +195,13 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       olhos: andar.olho ? [...new Set([...save.olhos, 'dreamcore'])] : save.olhos,
     };
     deposito.gravar(save);
+  }
+
+  /** Passeio lento da câmera do menu, com o Olho à direita do texto. */
+  function camaraDoMenu(): void {
+    const c = render.camera;
+    c.position.set(3 + Math.sin(tempo * 0.07) * 4, 6.2, 19 + Math.cos(tempo * 0.07) * 2);
+    c.rotation.set(0.08, yawPara({ x: c.position.x, z: c.position.z }, PONTOS.olho) + 0.34, 0, 'YXZ');
   }
 
   function concluirAndar(): void {
@@ -228,11 +267,16 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       if (estado === 'diario') return jogar();
       if (estado !== 'jogando' || !(sim instanceof Andar1)) return;
       parar('diario');
-      return telas.diario({ pistas: sim.pistas, fotos, olho: sim.olho, lembranca: sim.lembranca });
+      const desenhos = sim.desenhos.map((i) => DESENHOS[i]!);
+      return telas.diario({ pistas: sim.pistas, desenhos, fotos, olho: sim.olho, lembranca: sim.lembranca });
     }
     if (estado !== 'jogando') return;
     if (c === 'interagir') tratar(sim.interagir());
-    if (c === 'vista') terceira = !terceira;
+    if (c === 'vista') {
+      terceira = !terceira;
+      opcoes = { ...opcoes, vista: terceira ? 'terceira' : 'primeira' };
+      deposito.gravarOpcoes(opcoes);
+    }
     if (c === 'lanterna') lanterna.alternar();
     if (c === 'foto') fotografar();
   }
@@ -262,14 +306,19 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     // Euforia: o campo de visão abre um pouco quando o medo passa da metade.
     const euforia = 4 * limitar((medo - 0.5) / 0.25, 0, 1);
     render.definirFov(entrada.mirando && andar?.temCamera ? opcoes.fov * 0.75 : opcoes.fov + euforia);
-    camera.aplicar(render.camera, sim.jogador, dt, {
-      terceira,
-      caixas: sim.caixas(),
-      balanco: opcoes.balanco,
-      tremor: opcoes.tremor ? medo : 0,
-      tetoBaixo: andar ? andar.tetoBaixo : true,
-    });
-    nivel.cena.terceira(camera.emTerceira);
+    if (nivel.id === 'menu') {
+      camaraDoMenu();
+      nivel.cena.terceira(false);
+    } else {
+      camera.aplicar(render.camera, sim.jogador, dt, {
+        terceira,
+        caixas: sim.caixas(),
+        balanco: opcoes.balanco,
+        tremor: opcoes.tremor ? medo : 0,
+        tetoBaixo: andar ? andar.tetoBaixo : true,
+      });
+      nivel.cena.terceira(camera.emTerceira);
+    }
     nivel.cena.atualizar(dt, tempo);
     escuro = Math.max(0, escuro - dt);
     branco = Math.max(0, branco - dt * 1.6);
@@ -290,6 +339,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     tempo += dt;
     const sim = nivel.sim;
     if (estado === 'jogando') {
+      jogado += dt;
       simular(dt);
       tratar(sensacoes(sim, dt));
     }

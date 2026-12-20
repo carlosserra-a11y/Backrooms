@@ -316,3 +316,180 @@ body {
     transition: none !important;
   }
 }
+
+/* Menu com o mundo vivo ao fundo. */
+.tela.menu {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.07) 0 1px, transparent 1px 3px),
+    linear-gradient(95deg, rgba(16, 10, 24, 0.94) 0%, rgba(16, 10, 24, 0.82) 40%, rgba(16, 10, 24, 0.08) 74%);
+}
+
+.tela.aviso .quadro {
+  align-items: center;
+  margin: auto;
+  text-align: center;
+}
+
+.chamada {
+  color: var(--rosa);
+  font: italic 1.1rem var(--serifa);
+  letter-spacing: 0.3em;
+}
+
+.secao {
+  color: var(--mofo);
+  font: 400 0.9rem var(--fita);
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+}
+
+.fileira {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1.4rem;
+}
+
+.botao.destaque {
+  padding: 0.6rem 1.6rem;
+  border: 2px solid var(--rosa);
+  font-size: 1.25rem;
+  text-align: center;
+}
+
+.botao.destaque:hover:not(:disabled),
+.botao.destaque:focus-visible {
+  transform: none;
+  background: var(--rosa);
+  color: var(--noite);
+}
+
+.cartoes {
+  display: grid;
+  gap: 0.8rem;
+  width: min(40rem, 88vw);
+}
+
+.visoes {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+}
+
+.arquivos {
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+}
+
+.cartao {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  border: 2px solid rgba(244, 233, 193, 0.25);
+  border-radius: 0.5rem;
+  background: rgba(16, 10, 24, 0.7);
+  color: var(--papel);
+  font: 0.85rem/1.4 var(--fita);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 150ms,
+    border-color 150ms;
+}
+
+.cartao strong {
+  font: italic 1.3rem var(--serifa);
+}
+
+.cartao span {
+  color: var(--mofo);
+}
+
+.cartao:hover,
+.cartao:focus-visible {
+  transform: translateY(-3px);
+  border-color: var(--papel);
+  outline: none;
+}
+
+.cartao.marcado {
+  border-color: var(--rosa);
+  background: rgba(96, 28, 62, 0.75);
+}
+
+.painel {
+  display: grid;
+  justify-items: start;
+  gap: 1rem;
+}
+
+.abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.aba {
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--mofo);
+  border-radius: 2rem;
+  background: none;
+  color: var(--papel);
+  font: 0.95rem var(--fita);
+  cursor: pointer;
+}
+
+.aba[aria-pressed='true'],
+.aba:focus-visible {
+  border-color: var(--rosa);
+  background: var(--rosa);
+  color: var(--noite);
+  outline: none;
+}
+
+.painel .opcoes {
+  min-height: 11rem;
+  align-content: start;
+}
+
+/* A porta da entrada: abre quando você chega perto. */
+.porta-do-menu {
+  position: relative;
+  width: 9rem;
+  height: 15rem;
+  padding: 0;
+  border: 0.45rem solid #f6efe6;
+  border-bottom: 0;
+  background: radial-gradient(ellipse at 50% 60%, #fff6d8, #ffb27a 55%, #6a2a5c);
+  box-shadow: 0 0 3rem rgba(255, 170, 120, 0.35);
+  cursor: pointer;
+  perspective: 40rem;
+}
+
+.porta-do-menu .folha {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, #a81d2b, #d23844 60%, #b22533);
+  box-shadow: inset 0 0 0 0.9rem rgba(0, 0, 0, 0.12);
+  transform: rotateY(-8deg);
+  transform-origin: left;
+  transition: transform 700ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.porta-do-menu:hover .folha,
+.porta-do-menu:focus-visible .folha {
+  transform: rotateY(-52deg);
+}
+
+.porta-do-menu:focus-visible {
+  outline: 2px solid var(--rosa);
+  outline-offset: 0.6rem;
+}
+
+.macaneta {
+  position: absolute;
+  top: 52%;
+  right: 0.8rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: #f2d27a;
+}

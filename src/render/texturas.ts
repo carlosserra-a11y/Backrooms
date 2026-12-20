@@ -97,43 +97,6 @@ export const placaPare = () =>
     g.fillText('PARE', w / 2, h / 2);
   });
 
-export const olho = () =>
-  textura(512, 256, (g, w, h) => {
-    g.translate(w / 2, h / 2);
-    g.fillStyle = '#fdf6ee';
-    g.beginPath();
-    g.moveTo(-240, 0);
-    g.quadraticCurveTo(0, -150, 240, 0);
-    g.quadraticCurveTo(0, 150, -240, 0);
-    g.fill();
-    g.strokeStyle = '#7a4a66';
-    g.lineWidth = 8;
-    g.stroke();
-    for (const [raio, cor] of [[68, '#5b7fd6'], [46, '#2c3f7a'], [26, '#0b0b16']] as const) {
-      g.fillStyle = cor;
-      g.beginPath();
-      g.arc(0, 0, raio, 0, Math.PI * 2);
-      g.fill();
-    }
-    g.fillStyle = '#fff';
-    g.beginPath();
-    g.arc(-22, -24, 14, 0, Math.PI * 2);
-    g.fill();
-  });
-
-export const nuvem = () =>
-  textura(256, 128, (g) => {
-    const rng = criarRng(21);
-    for (let i = 0; i < 26; i++) {
-      const [x, y, r] = [50 + rng() * 156, 52 + rng() * 34, 18 + rng() * 26];
-      const luz = g.createRadialGradient(x, y, 0, x, y, r);
-      luz.addColorStop(0, 'rgba(255,196,221,0.95)');
-      luz.addColorStop(1, 'rgba(255,196,221,0)');
-      g.fillStyle = luz;
-      g.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-  });
-
 export const estatica = () => {
   const t = textura(128, 96, (g, w, h) => {
     g.fillStyle = '#6d7b80';

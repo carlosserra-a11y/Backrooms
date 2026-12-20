@@ -1,30 +1,11 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criarRng } from '../../core/rng';
 import { bloco, fosco, malha } from '../../render/malhas';
-import { caminho, grama, nuvem, olho, placaPare } from '../../render/texturas';
+import { caminho, grama, placaPare } from '../../render/texturas';
+import { criarCeu, type EstadoDoCeu } from './cena-ceu';
 import { criarObra } from '../../render/obra';
-import { ARVORES, PONTOS, colinasDoAndar1 } from './layout';
-
-/** Céu em degradê, o Olho, nuvens, colinas listradas, caminho e cerca. */
-function ceu(): THREE.Mesh {
-  const material = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: `varying vec3 p; void main(){
-      float h = clamp(normalize(p).y, 0.0, 1.0);
-      vec3 horizonte = vec3(1.0, 0.72, 0.68);
-      vec3 meio = vec3(0.45, 0.55, 0.9);
-      vec3 topo = vec3(0.19, 0.2, 0.55);
-      vec3 cor = h < 0.35 ? mix(horizonte, meio, h / 0.35) : mix(meio, topo, (h - 0.35) / 0.65);
-      gl_FragColor = vec4(cor, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-  });
-  return new THREE.Mesh(new THREE.SphereGeometry(400, 24, 16), material);
-}
+import { ARVORES, CAMINHOS, PONTOS, colinasDoAndar1, terrenoLivre } from './layout';
 
 function colinas(): THREE.Group {
   const grupo = new THREE.Group();
@@ -37,20 +18,57 @@ function colinas(): THREE.Group {
   return grupo;
 }
 
-function nuvens(): THREE.Group {
+/** Tufos de grama que balançam e flores salpicadas, só onde não há casa nem trilha. */
+function vegetacao() {
+  const rng = criarRng(61);
+  const laminas = [-0.07, 0, 0.07].map((x, i) => {
+    const lamina = new THREE.ConeGeometry(0.035, 0.24 + i * 0.03, 3);
+    lamina.rotateZ(-x * 3);
+    lamina.translate(x, 0.12, (i - 1) * 0.04);
+    return lamina;
+  });
+  const tufo = mergeGeometries(laminas);
+  laminas.forEach((l) => l.dispose());
+
+  const vento = { value: 0 };
+  const verde = fosco('#ffffff');
+  verde.onBeforeCompile = (shader) => {
+    shader.uniforms.tempo = vento;
+    shader.vertexShader = `uniform float tempo;\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      transformed.x += sin(tempo * 1.7 + instanceMatrix[3].x * 0.6 + instanceMatrix[3].z * 0.4) * position.y * 0.22;`,
+    );
+  };
+
+  const semear = (geometria: THREE.BufferGeometry, material: THREE.Material, quantos: number, altura: number, cores: string[]) => {
+    const malhaDeInstancias = new THREE.InstancedMesh(geometria, material, quantos);
+    const matriz = new THREE.Matrix4();
+    const cor = new THREE.Color();
+    const giro = new THREE.Quaternion();
+    const eixo = new THREE.Vector3(0, 1, 0);
+    let plantados = 0;
+    for (let i = 0; i < quantos * 3 && plantados < quantos; i++) {
+      const p = { x: rng() * 78 - 39, z: rng() * 78 - 39 };
+      if (!terrenoLivre(p)) continue;
+      const tamanho = 0.7 + rng() * 0.8;
+      giro.setFromAxisAngle(eixo, rng() * Math.PI * 2);
+      matriz.compose(new THREE.Vector3(p.x, altura, p.z), giro, new THREE.Vector3(tamanho, tamanho, tamanho));
+      malhaDeInstancias.setMatrixAt(plantados, matriz);
+      malhaDeInstancias.setColorAt(plantados, cor.set(cores[Math.floor(rng() * cores.length)]!));
+      plantados++;
+    }
+    malhaDeInstancias.count = plantados;
+    malhaDeInstancias.receiveShadow = true;
+    return malhaDeInstancias;
+  };
+
   const grupo = new THREE.Group();
-  const material = new THREE.SpriteMaterial({ map: nuvem(), fog: false, depthWrite: false, opacity: 0.92 });
-  const rng = criarRng(9);
-  for (let i = 0; i < 18; i++) {
-    const nuvemNova = new THREE.Sprite(material);
-    const angulo = rng() * Math.PI * 2;
-    const raio = 90 + rng() * 70;
-    nuvemNova.position.set(Math.cos(angulo) * raio, 18 + rng() * 40, Math.sin(angulo) * raio);
-    const largura = 30 + rng() * 40;
-    nuvemNova.scale.set(largura, largura * 0.45, 1);
-    grupo.add(nuvemNova);
-  }
-  return grupo;
+  grupo.add(
+    semear(tufo, verde, 4200, 0, ['#8fd874', '#6fc466', '#b4e682']),
+    semear(new THREE.OctahedronGeometry(0.06), fosco('#ffffff'), 650, 0.17, ['#ff8fb4', '#ffe066', '#ffffff', '#c9a0ff']),
+  );
+  return { grupo, atualizar: (tempo: number) => void (vento.value = tempo) };
 }
 
 function fita(pontos: [number, number][], largura: number, material: THREE.Material): THREE.Mesh {
@@ -114,10 +132,12 @@ function arvores(): THREE.Group {
   for (const { x, z, tamanho } of ARVORES) {
     const c = obra.em(x, z, rng() * Math.PI);
     const cor = copas[Math.floor(rng() * copas.length)]!;
-    c.cil(0.16, 0.24, 2.4 * tamanho, '#8a5f4a', 0, 1.2 * tamanho, 0);
-    c.bola(1.1 * tamanho, cor, 0, 2.9 * tamanho, 0);
+    // A copa começa acima de 2,6 m para a câmera em terceira pessoa não entrar nela.
+    const copa = 2.7 + 1.1 * tamanho;
+    c.cil(0.16, 0.24, copa, '#8a5f4a', 0, copa / 2, 0);
+    c.bola(1.1 * tamanho, cor, 0, copa, 0);
     for (const [dx, dy, dz] of [[0.7, -0.35, 0.2], [-0.65, -0.25, -0.25], [0.1, 0.65, -0.1]] as const) {
-      c.bola(0.7 * tamanho, cor, dx * tamanho, (2.9 + dy) * tamanho, dz * tamanho);
+      c.bola(0.7 * tamanho, cor, dx * tamanho, copa + dy * tamanho, dz * tamanho);
     }
   }
   return obra.construir();
@@ -129,32 +149,23 @@ export function criarMundo() {
   chao.rotation.x = -Math.PI / 2;
   chao.receiveShadow = true;
   const rosa = fosco('#ffffff', { map: caminho(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
-  const olhoNoCeu = new THREE.Mesh(
-    new THREE.PlaneGeometry(34, 17),
-    new THREE.MeshBasicMaterial({ map: olho(), transparent: true, fog: false }),
-  );
-  olhoNoCeu.position.set(PONTOS.olho.x, 1.65 + Math.tan(PONTOS.olhoElevacao) * Math.hypot(PONTOS.olho.x, PONTOS.olho.z), PONTOS.olho.z);
-  const bandoDeNuvens = nuvens();
+  const ceu = criarCeu();
+  const planta = vegetacao();
   grupo.add(
-    ceu(),
+    ceu.grupo,
     chao,
     colinas(),
-    bandoDeNuvens,
-    olhoNoCeu,
-    fita([[0, 39], [0, 28], [2.5, 18], [-3, 8], [1, 0], [6, -3], [12, -4.6]], 2.2, rosa),
-    fita([[-3, 8], [-12, 0], [-20, -3], [-24, -7]], 1.4, rosa),
-    fita([[1, 0], [-1, -12], [1, -22], [0, -31]], 1.4, rosa),
+    planta.grupo,
+    ...CAMINHOS.map(({ largura, pontos }) => fita(pontos.map(([x, z]) => [x, z]), largura, rosa)),
     cerca(),
     placaEEscada(),
     arvores(),
   );
   return {
     grupo,
-    atualizar(tempo: number, olhar: THREE.Vector3): void {
-      bandoDeNuvens.rotation.y = tempo * 0.004;
-      olhoNoCeu.lookAt(olhar);
-      const piscando = tempo % 11 < 0.18;
-      olhoNoCeu.scale.y = piscando ? 0.08 : 1;
+    atualizar(dt: number, tempo: number, camera: THREE.Camera, estado: EstadoDoCeu): void {
+      planta.atualizar(tempo);
+      ceu.atualizar(dt, tempo, camera, estado);
     },
   };
 }

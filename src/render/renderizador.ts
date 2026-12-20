@@ -82,7 +82,7 @@ export class Renderizador {
     const tamanho = NIVEIS[this.nivel].sombra;
     this.webgl.shadowMap.enabled = tamanho > 0;
     this.passeCena.scene.traverse((objeto) => {
-      if (objeto instanceof THREE.DirectionalLight && tamanho > 0) {
+      if (objeto instanceof THREE.DirectionalLight && objeto.castShadow && tamanho > 0) {
         objeto.shadow.map?.dispose();
         objeto.shadow.map = null;
         objeto.shadow.mapSize.set(tamanho, tamanho);
