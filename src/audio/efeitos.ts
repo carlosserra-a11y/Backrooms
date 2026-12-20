@@ -77,6 +77,7 @@ export class Efeitos {
       telefone: () => this.tocarEm('voz', pos, [0, 0.5].flatMap((atraso) => [440, 480].map((freq) => ({ freq, dur: 0.35, vol: 0.18, atraso })))),
       janela: () => this.tocarEm('efeitos', pos, [], [{ filtro: 1200, ate: 300, dur: 0.5, vol: 0.35 }]),
       vitoria: () => this.tocarEm('efeitos', pos, [523, 659, 784, 1047, 1319].map((freq, i) => ({ freq, dur: 1.4, vol: 0.22, atraso: i * 0.22 }))),
+      batidas: () => this.batidas(pos, 0.9),
       obturador: () => this.tocarEm('efeitos', pos, [], [{ filtro: 3000, dur: 0.06, vol: 0.6 }, { filtro: 1800, dur: 0.09, vol: 0.5, atraso: 0.1 }]),
     };
     receitas[nome]();

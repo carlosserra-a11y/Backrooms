@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { criarRng } from '../../core/rng';
 import { bloco, fosco, malha } from '../../render/malhas';
 import { caminho, grama, nuvem, olho, placaPare } from '../../render/texturas';
-import { PONTOS, colinasDoAndar1 } from './layout';
+import { criarObra } from '../../render/obra';
+import { ARVORES, PONTOS, colinasDoAndar1 } from './layout';
 
 /** Céu em degradê, o Olho, nuvens, colinas listradas, caminho e cerca. */
 function ceu(): THREE.Mesh {
@@ -105,6 +106,23 @@ function placaEEscada(): THREE.Group {
   return grupo;
 }
 
+/** Árvores de algodão-doce, nos mesmos lugares das caixas de colisão. */
+function arvores(): THREE.Group {
+  const obra = criarObra();
+  const rng = criarRng(31);
+  const copas = ['#ff9fc0', '#c9a0ee', '#8fd9a8', '#ffc58f'];
+  for (const { x, z, tamanho } of ARVORES) {
+    const c = obra.em(x, z, rng() * Math.PI);
+    const cor = copas[Math.floor(rng() * copas.length)]!;
+    c.cil(0.16, 0.24, 2.4 * tamanho, '#8a5f4a', 0, 1.2 * tamanho, 0);
+    c.bola(1.1 * tamanho, cor, 0, 2.9 * tamanho, 0);
+    for (const [dx, dy, dz] of [[0.7, -0.35, 0.2], [-0.65, -0.25, -0.25], [0.1, 0.65, -0.1]] as const) {
+      c.bola(0.7 * tamanho, cor, dx * tamanho, (2.9 + dy) * tamanho, dz * tamanho);
+    }
+  }
+  return obra.construir();
+}
+
 export function criarMundo() {
   const grupo = new THREE.Group();
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), fosco('#ffffff', { map: grama([22, 22]) }));
@@ -128,6 +146,7 @@ export function criarMundo() {
     fita([[1, 0], [-1, -12], [1, -22], [0, -31]], 1.4, rosa),
     cerca(),
     placaEEscada(),
+    arvores(),
   );
   return {
     grupo,

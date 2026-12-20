@@ -3,7 +3,7 @@ import { ENTIDADE } from '../core/config';
 import { diferencaAngular, dist, v, yawPara, type Vec2 } from '../core/math';
 import { acharCaminho, pontoLivreAleatorio, type Grade } from '../core/nav';
 
-export type Modo = 'ausente' | 'rondando' | 'desconfiada' | 'perseguindo' | 'indo_casa' | 'na_casa' | 'vencida';
+export type Modo = 'ausente' | 'rondando' | 'desconfiada' | 'perseguindo' | 'indo_casa' | 'na_casa' | 'batendo' | 'vencida';
 
 export interface Entidade {
   readonly modo: Modo;
@@ -17,6 +17,7 @@ export interface Entidade {
   readonly paradaPor: number;
   readonly presaPor: number;
   readonly esperaIsca: number;
+  readonly esperaBatida: number;
 }
 
 export interface Isca {
@@ -32,6 +33,10 @@ export interface ContextoEntidade {
   protegido: boolean;
   isca: Isca | null;
   fatorVelocidade: number;
+  /** Do lado de fora da porta atrás da qual o jogador se escondeu. */
+  batida?: Vec2 | null;
+  /** Lugares onde ela não pode surgir nem escolher como destino. */
+  proibido?: (p: Vec2) => boolean;
 }
 
 export const criarEntidade = (pos: Vec2): Entidade => ({
@@ -45,6 +50,7 @@ export const criarEntidade = (pos: Vec2): Entidade => ({
   paradaPor: 0,
   presaPor: 0,
   esperaIsca: 0,
+  esperaBatida: 0,
 });
 
 const inativa = (e: Entidade): boolean => e.modo === 'ausente' || e.modo === 'vencida';
@@ -78,10 +84,15 @@ const mudar = (e: Entidade, modo: Modo, alvo: Vec2 | null): Entidade => ({
 /** Metade das vezes ronda perto do jogador, para o suspense existir num mapa grande. */
 function novoDestino(ctx: ContextoEntidade): Vec2 {
   const perto = ctx.rng() < 0.5;
+  let p = pontoAberto(ctx);
+  for (let i = 0; perto && i < 30 && dist(p, ctx.jogador.pos) > 16; i++) p = pontoAberto(ctx);
+  return p;
+}
+
+/** Ponto livre que não fica dentro de casa fechada (de lá ela não sairia). */
+function pontoAberto(ctx: ContextoEntidade): Vec2 {
   let p = pontoLivreAleatorio(ctx.grade, ctx.rng);
-  for (let i = 0; perto && i < 30 && dist(p, ctx.jogador.pos) > 16; i++) {
-    p = pontoLivreAleatorio(ctx.grade, ctx.rng);
-  }
+  for (let i = 0; i < 40 && ctx.proibido?.(p); i++) p = pontoLivreAleatorio(ctx.grade, ctx.rng);
   return p;
 }
 
@@ -123,19 +134,36 @@ function decidirLivre(
 
 function decidir(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
   if (e.modo === 'na_casa') return decidirNaCasa(e, ctx, dt);
-  const base = { ...e, esperaIsca: Math.max(0, e.esperaIsca - dt) };
+  const base = { ...e, esperaIsca: Math.max(0, e.esperaIsca - dt), esperaBatida: Math.max(0, e.esperaBatida - dt) };
   const percepcao = perceber(base, ctx);
   if (ctx.isca && base.esperaIsca <= 0) return decidirPelaIsca(base, ctx, ctx.isca, percepcao.vendo);
-  return decidirLivre(base, ctx, percepcao, dt);
+  if (ctx.batida && querBater(base, ctx.batida)) return decidirNaPorta(base, ctx, ctx.batida, dt);
+  // A porta abriu (ou o jogador saiu) enquanto ela batia: volta a procurar.
+  const livre = base.modo === 'batendo' ? { ...mudar(base, 'rondando', null), paradaPor: 0 } : base;
+  return decidirLivre(livre, ctx, percepcao, dt);
+}
+
+const querBater = (e: Entidade, porta: Vec2): boolean =>
+  e.esperaBatida <= 0 &&
+  (e.modo === 'batendo' || e.modo === 'perseguindo' || e.modo === 'desconfiada' || dist(e.pos, porta) < ENTIDADE.ouvePorta);
+
+function decidirNaPorta(e: Entidade, ctx: ContextoEntidade, porta: Vec2, dt: number): Entidade {
+  if (dist(e.pos, porta) >= 0.7) return mudar(e, 'batendo', porta);
+  const paradaPor = (e.paradaPor > 0 ? e.paradaPor : ENTIDADE.ficaBatendo) - dt;
+  if (paradaPor <= 0) {
+    return { ...mudar(e, 'rondando', novoDestino(ctx)), paradaPor: 0, esperaBatida: ENTIDADE.pausaDaBatida };
+  }
+  // yaw 0 olha para -z, que é o lado da porta.
+  return { ...mudar(e, 'batendo', null), paradaPor, yaw: 0 };
 }
 
 const velocidadeDe = (modo: Modo): number =>
-  modo === 'perseguindo' ? ENTIDADE.perseguir : modo === 'indo_casa' ? ENTIDADE.isca : ENTIDADE.rondar;
+  modo === 'perseguindo' ? ENTIDADE.perseguir : modo === 'indo_casa' || modo === 'batendo' ? ENTIDADE.isca : ENTIDADE.rondar;
 
 /** Entalada por tempo demais: reaparece longe, fora de vista. */
 function desentalar(e: Entidade, ctx: ContextoEntidade): Entidade {
-  let pos = pontoLivreAleatorio(ctx.grade, ctx.rng);
-  for (let i = 0; i < 50 && dist(pos, ctx.jogador.pos) < 20; i++) pos = pontoLivreAleatorio(ctx.grade, ctx.rng);
+  let pos = pontoAberto(ctx);
+  for (let i = 0; i < 50 && dist(pos, ctx.jogador.pos) < 20; i++) pos = pontoAberto(ctx);
   return { ...mudar(e, 'rondando', null), pos, presaPor: 0 };
 }
 

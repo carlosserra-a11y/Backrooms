@@ -13,7 +13,12 @@ export interface Save {
   olhos: string[];
   /** Andar em andamento; o conteúdo de `estado` é validado pelo próprio andar. */
   andar: { id: string; estado: unknown } | null;
+  /** Segundos jogados, mostrado no menu de arquivos. */
+  tempo?: number;
 }
+
+export const ARQUIVOS = [1, 2, 3] as const;
+export type Arquivo = (typeof ARQUIVOS)[number];
 
 export const QUALIDADES = ['auto', 'baixo', 'medio', 'alto', 'ultra'] as const;
 export type Qualidade = (typeof QUALIDADES)[number];
@@ -31,6 +36,7 @@ export interface Opcoes {
   tremor: boolean;
   psicodelia: number;
   reduzirFlashes: boolean;
+  vista: 'primeira' | 'terceira';
 }
 
 export const savePadrao = (): Save => ({ versao: 1, concluidos: [], lembrancas: [], olhos: [], andar: null });
@@ -48,10 +54,13 @@ export const opcoesPadrao = (): Opcoes => ({
   tremor: true,
   psicodelia: 1,
   reduzirFlashes: false,
+  vista: 'primeira',
 });
 
 const CHAVE = 'portazero.save';
-const BACKUP = 'portazero.save.bak';
+const CHAVE_ARQUIVO = 'portazero.arquivo';
+/** O arquivo 1 usa a chave antiga, para quem já jogava não perder nada. */
+const chaveDe = (arquivo: Arquivo): string => (arquivo === 1 ? CHAVE : `${CHAVE}.${arquivo}`);
 const CHAVE_OPCOES = 'portazero.opcoes';
 const TESTE = 'portazero.teste';
 
@@ -77,6 +86,7 @@ function lerSave(bruto: string | null): Save | null {
     lembrancas: textos(o.lembrancas),
     olhos: textos(o.olhos),
     andar: andar && typeof andar.id === 'string' ? andar : null,
+    ...(typeof o.tempo === 'number' && o.tempo > 0 ? { tempo: o.tempo } : {}),
   };
 }
 
@@ -102,13 +112,14 @@ function lerOpcoes(bruto: string | null): Opcoes {
     tremor: logico('tremor'),
     psicodelia: numero('psicodelia', 0, 1),
     reduzirFlashes: logico('reduzirFlashes'),
+    vista: o.vista === 'terceira' ? 'terceira' : 'primeira',
   };
 }
 
 /** Save com backup; se o navegador bloquear o armazenamento, segue em memória. */
 export function criarDeposito(armazenamento: Armazenamento | null) {
   let persistente = armazenamento !== null;
-  let emMemoria: Save | null = null;
+  const emMemoria = new Map<Arquivo, Save>();
   let opcoesEmMemoria: Opcoes | null = null;
 
   const ler = (chave: string): string | null => {
@@ -130,25 +141,40 @@ export function criarDeposito(armazenamento: Armazenamento | null) {
   // Descobre já na abertura se o navegador recusa gravar (cota cheia, modo restrito).
   escrever(TESTE, '1');
 
+  const guardado = Number(ler(CHAVE_ARQUIVO));
+  let atual: Arquivo = ARQUIVOS.find((n) => n === guardado) ?? 1;
+
+  const lerArquivo = (n: Arquivo): Save => {
+    const memoria = emMemoria.get(n);
+    if (!persistente && memoria) return structuredClone(memoria);
+    return lerSave(ler(chaveDe(n))) ?? lerSave(ler(`${chaveDe(n)}.bak`)) ?? savePadrao();
+  };
+
   return {
     get persistente() {
       return persistente;
     },
-    carregar(): Save {
-      if (!persistente && emMemoria) return structuredClone(emMemoria);
-      return lerSave(ler(CHAVE)) ?? lerSave(ler(BACKUP)) ?? savePadrao();
+    get arquivo(): Arquivo {
+      return atual;
     },
+    usarArquivo(n: Arquivo): void {
+      atual = n;
+      escrever(CHAVE_ARQUIVO, String(n));
+    },
+    ler: lerArquivo,
+    carregar: (): Save => lerArquivo(atual),
     gravar(save: Save): void {
-      emMemoria = structuredClone(save);
-      const anterior = ler(CHAVE);
-      if (anterior && lerSave(anterior)) escrever(BACKUP, anterior);
-      escrever(CHAVE, JSON.stringify(save));
+      emMemoria.set(atual, structuredClone(save));
+      const chave = chaveDe(atual);
+      const anterior = ler(chave);
+      if (anterior && lerSave(anterior)) escrever(`${chave}.bak`, anterior);
+      escrever(chave, JSON.stringify(save));
     },
-    apagar(): void {
-      emMemoria = null;
+    apagar(n: Arquivo = atual): void {
+      emMemoria.delete(n);
       try {
-        armazenamento?.removeItem(CHAVE);
-        armazenamento?.removeItem(BACKUP);
+        armazenamento?.removeItem(chaveDe(n));
+        armazenamento?.removeItem(`${chaveDe(n)}.bak`);
       } catch {
         persistente = false;
       }

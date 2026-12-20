@@ -1,3 +1,5 @@
+import { CASAS } from './casas';
+
 /** Parte salva do andar 1. Tudo que vem do armazenamento é validado aqui. */
 export type Zona = 'fora' | 'fundos';
 
@@ -11,6 +13,7 @@ export interface EstadoAndar1 {
   olho: boolean;
   entidadeAtiva: boolean;
   resolvido: boolean;
+  desenhos: number[];
 }
 
 export function lerEstado(bruto: unknown): EstadoAndar1 {
@@ -18,6 +21,7 @@ export function lerEstado(bruto: unknown): EstadoAndar1 {
   const luzes = Array.isArray(o.luzes) ? o.luzes : [];
   const pistas = Array.isArray(o.pistas) ? o.pistas : [];
   const temCamera = o.temCamera === true;
+  const desenhos = Array.isArray(o.desenhos) ? o.desenhos : [];
   return {
     temCamera,
     luzes: [0, 1, 2].map((i) => luzes[i] === true),
@@ -28,5 +32,6 @@ export function lerEstado(bruto: unknown): EstadoAndar1 {
     olho: o.olho === true,
     entidadeAtiva: temCamera && o.entidadeAtiva === true,
     resolvido: temCamera && o.resolvido === true,
+    desenhos: CASAS.map((_, i) => i).filter((i) => desenhos.includes(i)),
   };
 }

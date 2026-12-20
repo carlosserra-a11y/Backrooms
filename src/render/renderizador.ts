@@ -50,6 +50,9 @@ export class Renderizador {
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.type = THREE.PCFShadowMap;
     this.composer = new EffectComposer(this.webgl);
+    // O composer desenha fora da tela: sem isto as bordas ficam serrilhadas.
+    this.composer.renderTarget1.samples = 4;
+    this.composer.renderTarget2.samples = 4;
     this.passeCena = new RenderPass(new THREE.Scene(), this.camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.5, 0.92);
     this.efeito = new ShaderPass(SHADER_DO_MEDO);

@@ -10,7 +10,7 @@ export type NomeSom =
   | 'telefone'
   | 'janela'
   | 'vitoria'
-  | 'obturador';
+  | 'obturador' | 'batidas';
 
 /** O que a simulação conta para a interface, o áudio e o save. */
 export type Evento =

@@ -32,6 +32,9 @@ export const ENTIDADE = {
   ficaNaCasa: 15,
   pausaDaIsca: 10,
   presaApos: 2,
+  ouvePorta: 10,
+  ficaBatendo: 9,
+  pausaDaBatida: 30,
 } as const;
 
 export const PARTIDA = {

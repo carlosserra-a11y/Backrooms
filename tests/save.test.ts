@@ -69,3 +69,56 @@ describe('navegador que recusa gravar', () => {
     expect(criarDeposito(cheio).persistente).toBe(false);
   });
 });
+
+describe('arquivos de save', () => {
+  const comAndar = (luzes: boolean[]) => ({ ...savePadrao(), andar: { id: 'dreamcore', estado: { luzes } } });
+
+  test('cada arquivo guarda o seu', () => {
+    const m = memoria();
+    const d = criarDeposito(m);
+    d.gravar(comAndar([true]));
+    d.usarArquivo(2);
+    expect(d.carregar()).toEqual(savePadrao());
+    d.gravar(comAndar([false, true]));
+    d.usarArquivo(1);
+    expect(d.carregar().andar?.estado).toEqual({ luzes: [true] });
+    expect(d.ler(2).andar?.estado).toEqual({ luzes: [false, true] });
+  });
+
+  test('quem já jogava continua no arquivo 1', () => {
+    const m = memoria();
+    m.setItem('portazero.save', JSON.stringify(comAndar([true])));
+    expect(criarDeposito(m).carregar().andar?.id).toBe('dreamcore');
+  });
+
+  test('lembra qual arquivo estava em uso', () => {
+    const m = memoria();
+    criarDeposito(m).usarArquivo(3);
+    expect(criarDeposito(m).arquivo).toBe(3);
+  });
+
+  test('apagar um arquivo não mexe nos outros', () => {
+    const m = memoria();
+    const d = criarDeposito(m);
+    d.gravar(comAndar([true]));
+    d.usarArquivo(2);
+    d.gravar(comAndar([true]));
+    d.apagar(1);
+    expect(d.ler(1)).toEqual(savePadrao());
+    expect(d.ler(2).andar).not.toBeNull();
+  });
+
+  test('guarda o tempo jogado', () => {
+    const d = criarDeposito(memoria());
+    d.gravar({ ...savePadrao(), tempo: 125 });
+    expect(d.carregar().tempo).toBe(125);
+  });
+
+  test('a visão escolhida é validada', () => {
+    const m = memoria();
+    m.setItem('portazero.opcoes', JSON.stringify({ vista: 'terceira' }));
+    expect(criarDeposito(m).carregarOpcoes().vista).toBe('terceira');
+    m.setItem('portazero.opcoes', JSON.stringify({ vista: 'segunda' }));
+    expect(criarDeposito(m).carregarOpcoes().vista).toBe('primeira');
+  });
+});

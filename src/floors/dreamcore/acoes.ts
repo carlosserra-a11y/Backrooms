@@ -1,6 +1,7 @@
 import type { Vec2 } from '../../core/math';
 import { PISTAS, TEXTOS } from '../../textos';
 import type { Evento } from '../tipos';
+import { CASAS, dentroDe, pontosDaCasa } from './casas';
 import { dentroDaCasa, PONTOS } from './layout';
 import type { Andar1 } from './regras';
 
@@ -56,12 +57,23 @@ function naSalaDosFundos(a: Andar1): Interativo[] {
   ];
 }
 
+function nasCasas(a: Andar1): Interativo[] {
+  const r = TEXTOS.rotulos;
+  return CASAS.flatMap((casa, i) => {
+    const pontos = pontosDaCasa(casa);
+    const porta = item('porta', a.portas[i] ? r.fechar : r.abrir, pontos.porta, 1.5, () => a.alternarPortaDaCasa(i));
+    const temDesenho = !a.desenhos.includes(i) && dentroDe(casa, a.jogador.pos);
+    return temDesenho ? [porta, item('desenho', r.desenho, pontos.desenho, 1.1, () => a.pegarDesenho(i))] : [porta];
+  });
+}
+
 function laFora(a: Andar1): Interativo[] {
   const r = TEXTOS.rotulos;
   const itens = [
     item('portaAmarela', r.portaAmarela, PONTOS.portaAmarelaCentro, 1.8, () => a.irPara('fundos')),
     item('placa', r.placa, PONTOS.placa, 1.8, () => mensagem(TEXTOS.placa)),
     item('escada', r.escada, PONTOS.escada, 2, () => mensagem(TEXTOS.escada)),
+    ...nasCasas(a),
   ];
   if (!a.temCamera) itens.push(item('camera', r.camera, PONTOS.cadeira, 1.8, () => pegarCamera(a)));
   if (!a.lembranca) itens.push(item('lembranca', r.lembranca, PONTOS.lembranca, 1.6, () => pegarLembranca(a)));

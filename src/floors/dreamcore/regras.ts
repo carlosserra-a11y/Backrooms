@@ -5,9 +5,10 @@ import { acharCaminho, comprimentoCaminho, criarGrade, type Grade } from '../../
 import { capturou, criarEntidade, passoEntidade, type ContextoEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
 import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
-import { TEXTOS } from '../../textos';
+import { DESENHOS, TEXTOS } from '../../textos';
 import type { Acao, Evento, FaseSim } from '../tipos';
 import { interativosDoAndar1, type Interativo } from './acoes';
+import { CASAS, dentroDe, naSoleira, pontosDaCasa, portaDe } from './casas';
 import { fotografar, type Foto } from './foto';
 import { CAIXAS_FIXAS, CASA, dentroDaCasa, LIMITES, PONTOS, PORTA_DA_CASA, PORTAO_FECHADO } from './layout';
 import { lerEstado, type EstadoAndar1, type Zona } from './estado';
@@ -27,6 +28,10 @@ export class Andar1 implements FaseSim {
   olho: boolean;
   portaAberta = true;
   resolvido = false;
+  /** Portas das outras casas: abertas ou fechadas. */
+  portas: boolean[] = CASAS.map(() => false);
+  desenhos: number[];
+  private proximaBatida = 0;
 
   private graca = 0;
   private surgeEm: number = PARTIDA.surgeAposSegundos;
@@ -46,6 +51,7 @@ export class Andar1 implements FaseSim {
     this.achouFundos = estado.achouFundos;
     this.capturas = estado.capturas;
     this.olho = estado.olho;
+    this.desenhos = [...estado.desenhos];
     this.zona = estado.temCamera && estado.achouFundos ? 'fundos' : 'fora';
     const inicio = this.zona === 'fundos' ? PONTOS.chegadaFundos : estado.temCamera ? PONTOS.entrada : PONTOS.nascimento;
     this.jogador = criarJogador(inicio);
@@ -61,7 +67,20 @@ export class Andar1 implements FaseSim {
 
   /** Dentro da casa e nos fundos a câmera não pode subir acima do teto. */
   get tetoBaixo(): boolean {
-    return this.zona === 'fundos' || dentroDaCasa(this.jogador.pos);
+    const emCasa = dentroDaCasa(this.jogador.pos) || CASAS.some((c) => dentroDe(c, this.jogador.pos));
+    return this.zona === 'fundos' || emCasa;
+  }
+
+  /** Do lado de fora da porta fechada atrás da qual o jogador está. */
+  private esconderijo(): Vec2 | null {
+    if (this.zona !== 'fora' || this.graca > 0) return null;
+    if (!this.portaAberta && dentroDaCasa(this.jogador.pos)) return PONTOS.portaCasa;
+    const casa = CASAS.find((c, i) => !this.portas[i] && dentroDe(c, this.jogador.pos));
+    return casa ? pontosDaCasa(casa).frente : null;
+  }
+
+  private dentroDeCasaFechada(p: Vec2): boolean {
+    return (!this.portaAberta && dentroDaCasa(p)) || CASAS.some((c, i) => !this.portas[i] && dentroDe(c, p));
   }
 
   /** Saída de emergência do menu: volta à entrada sem contar como descoberta. */
@@ -83,17 +102,22 @@ export class Andar1 implements FaseSim {
       olho: this.olho,
       entidadeAtiva: this.entidade.modo !== 'ausente',
       resolvido: this.resolvido,
+      desenhos: [...this.desenhos],
     };
   }
 
   caixas(): readonly Caixa[] {
-    const extras = [...(this.temCamera ? [] : [PORTAO_FECHADO]), ...(this.portaAberta ? [] : [PORTA_DA_CASA])];
+    const extras = [
+      ...(this.temCamera ? [] : [PORTAO_FECHADO]),
+      ...(this.portaAberta ? [] : [PORTA_DA_CASA]),
+      ...CASAS.filter((_, i) => !this.portas[i]).map(portaDe),
+    ];
     return extras.length ? [...CAIXAS_FIXAS, ...extras] : CAIXAS_FIXAS;
   }
 
   /** Grade de caminhos, refeita só quando o portão ou a porta mudam. */
   get grade(): Grade {
-    const chave = `${this.temCamera}|${this.portaAberta}`;
+    const chave = `${this.temCamera}|${this.portaAberta}|${this.portas.join()}`;
     if (this.gradeEmCache?.chave !== chave) {
       this.gradeEmCache = { chave, grade: criarGrade(LIMITES, this.caixas()) };
     }
@@ -141,6 +165,8 @@ export class Andar1 implements FaseSim {
       protegido: this.zona === 'fundos' || this.graca > 0,
       isca: casaAcesa ? { ponto: PONTOS.centroCasa, area: CASA } : null,
       fatorVelocidade: this.capturas >= PARTIDA.capturasParaDica ? PARTIDA.fatorAposDica : 1,
+      batida: this.esconderijo(),
+      proibido: (p) => this.dentroDeCasaFechada(p),
     };
   }
 
@@ -150,6 +176,47 @@ export class Andar1 implements FaseSim {
     this.entidade = passoEntidade(this.entidade, contexto, dt);
     const exposto = this.zona === 'fora' && this.graca <= 0;
     if (exposto && capturou(this.entidade, this.jogador.pos, contexto.caixas)) this.capturar(eventos);
+    this.baterNaPorta(dt, eventos);
+  }
+
+  private baterNaPorta(dt: number, eventos: Evento[]): void {
+    const batendo = this.entidade.modo === 'batendo' && this.entidade.paradaPor > 0;
+    if (!batendo) {
+      this.proximaBatida = 0;
+      return;
+    }
+    const primeira = this.proximaBatida === 0;
+    this.proximaBatida -= dt;
+    if (!primeira && this.proximaBatida > 0) return;
+    this.proximaBatida = 2.8;
+    const { pos } = this.entidade;
+    eventos.push({ tipo: 'som', nome: 'batidas', pos }, { tipo: 'legenda', texto: TEXTOS.legendaNaPorta, pos });
+    if (primeira) eventos.push({ tipo: 'mensagem', texto: TEXTOS.estaBatendo });
+  }
+
+  alternarPortaDaCasa(indice: number): Evento[] {
+    const casa = CASAS[indice]!;
+    const som: Evento = { tipo: 'som', nome: 'porta', pos: pontosDaCasa(casa).porta };
+    if (this.portas[indice]) {
+      const e = this.entidade;
+      const elaAli = e.modo !== 'ausente' && e.modo !== 'vencida' && (dentroDe(casa, e.pos) || naSoleira(casa, e.pos));
+      if (elaAli) return [{ tipo: 'mensagem', texto: TEXTOS.algoSegura }];
+      if (naSoleira(casa, this.jogador.pos)) return [{ tipo: 'mensagem', texto: TEXTOS.saiaDaSoleira }];
+    }
+    this.portas = this.portas.map((aberta, i) => (i === indice ? !aberta : aberta));
+    return [som];
+  }
+
+  pegarDesenho(indice: number): Evento[] {
+    if (this.desenhos.includes(indice)) return [];
+    this.desenhos = [...this.desenhos, indice].sort((a, b) => a - b);
+    const todos = this.desenhos.length === CASAS.length;
+    const texto = TEXTOS.achouDesenho(this.desenhos.length, CASAS.length, DESENHOS[indice]!);
+    return [
+      { tipo: 'som', nome: 'pegar' },
+      { tipo: 'mensagem', texto: todos ? `${texto} ${TEXTOS.todosDesenhos}` : texto },
+      { tipo: 'salvar' },
+    ];
   }
 
   private capturar(eventos: Evento[]): void {

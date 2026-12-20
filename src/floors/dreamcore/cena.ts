@@ -73,7 +73,7 @@ export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera) {
     terceira: (ver) => (protagonista.grupo.visible = ver),
     atualizar(dt, tempo) {
       mundo.atualizar(tempo, camera.position);
-      casas.atualizar(dt, andar.portaAberta, andar.luzes);
+      casas.atualizar(dt, tempo, andar);
       fundos.atualizar(tempo);
       protagonista.atualizar(andar.jogador, dt, andar.medo, tempo);
       vizinho.atualizar(andar.entidade, dt, tempo);

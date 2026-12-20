@@ -169,3 +169,121 @@ export const escrita = (texto: string) =>
     g.textAlign = 'center';
     texto.split('\n').forEach((linha, i) => g.fillText(linha, w / 2, h / 2 - 12 + i * 62));
   });
+
+const sempre: [number, number] = [1, 1];
+
+/** Reboco claro: a cor vem da peça, a textura só dá grão. */
+export const reboco = () =>
+  textura(
+    256,
+    256,
+    (g, w, h) => {
+      g.fillStyle = '#f2f2f2';
+      g.fillRect(0, 0, w, h);
+      granulado(g, w, h, 0.06, 41);
+    },
+    sempre,
+  );
+
+export const tabuas = () =>
+  textura(
+    256,
+    256,
+    (g, w, h) => {
+      const rng = criarRng(43);
+      for (let i = 0; i < 8; i++) {
+        const tom = 205 + Math.floor(rng() * 45);
+        g.fillStyle = `rgb(${tom},${tom},${tom})`;
+        g.fillRect((i * w) / 8, 0, w / 8, h);
+        g.fillStyle = 'rgba(0,0,0,0.35)';
+        g.fillRect((i * w) / 8, 0, 2, h);
+        g.fillRect((i * w) / 8, rng() * h, w / 8, 2);
+      }
+      granulado(g, w, h, 0.07, 44);
+    },
+    sempre,
+  );
+
+export const tecido = () =>
+  textura(
+    256,
+    256,
+    (g, w, h) => {
+      listras(['#f4f4f4', '#e2e2e2'], 8)(g, w, h);
+      g.fillStyle = 'rgba(0,0,0,0.14)';
+      for (let y = 0; y < 8; y++) {
+        for (let x = 0; x < 8; x++) {
+          g.beginPath();
+          g.arc(x * 32 + 16 + (y % 2) * 16, y * 32 + 16, 3, 0, Math.PI * 2);
+          g.fill();
+        }
+      }
+    },
+    sempre,
+  );
+
+export const telhas = () =>
+  textura(
+    256,
+    256,
+    (g, w, h) => {
+      g.fillStyle = '#e8e8e8';
+      g.fillRect(0, 0, w, h);
+      for (let fila = 0; fila < 8; fila++) {
+        for (let i = -1; i < 8; i++) {
+          const x = i * 32 + (fila % 2) * 16;
+          g.fillStyle = `rgba(0,0,0,${0.05 + ((i + fila * 3) % 4) * 0.04})`;
+          g.beginPath();
+          g.roundRect(x + 1, fila * 32, 30, 32, [0, 0, 14, 14]);
+          g.fill();
+        }
+        g.fillStyle = 'rgba(0,0,0,0.3)';
+        g.fillRect(0, fila * 32, w, 3);
+      }
+    },
+    sempre,
+  );
+
+/** Desenho de criança, em giz de cera, contando um pedaço da história. */
+export const desenho = (indice: number) =>
+  textura(256, 192, (g, w, h) => {
+    const rng = criarRng(100 + indice);
+    g.fillStyle = '#fbf6e8';
+    g.fillRect(0, 0, w, h);
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    const traco = (cor: string, pontos: [number, number][], largura = 5) => {
+      g.strokeStyle = cor;
+      g.lineWidth = largura;
+      g.beginPath();
+      for (const [x, y] of pontos) g.lineTo(x + rng() * 4 - 2, y + rng() * 4 - 2);
+      g.stroke();
+    };
+    const casinha = (x: number, y: number, acesa: boolean) => {
+      traco('#8a4b2d', [[x, y], [x + 70, y], [x + 70, y + 55], [x, y + 55], [x, y]]);
+      traco('#c2324a', [[x - 8, y + 2], [x + 35, y - 34], [x + 78, y + 2]]);
+      g.fillStyle = acesa ? '#ffd23f' : '#3b4166';
+      g.fillRect(x + 12, y + 16, 20, 20);
+      traco('#8a4b2d', [[x + 45, y + 55], [x + 45, y + 24], [x + 60, y + 24], [x + 60, y + 55]], 4);
+    };
+    const vizinho = (x: number) => {
+      traco('#3a2a48', [[x, 90], [x, 140], [x - 12, 165]]);
+      traco('#3a2a48', [[x, 140], [x + 12, 165]]);
+      traco('#3a2a48', [[x - 28, 135], [x, 100], [x + 28, 135]]);
+      casinha(x - 17, 66, true);
+    };
+    traco('#4a9c4a', [[0, 172], [w, 170]], 7);
+    casinha(indice % 2 === 0 ? 30 : 150, 112, indice !== 1);
+    if (indice > 0) vizinho(indice % 2 === 0 ? 180 : 70);
+    if (indice === 5 || indice === 8) {
+      traco('#2c3f7a', [[80, 34], [128, 12], [176, 34], [128, 56], [80, 34]], 4);
+      g.fillStyle = '#2c3f7a';
+      g.beginPath();
+      g.arc(128, 34, 12, 0, Math.PI * 2);
+      g.fill();
+    } else {
+      traco('#f2a93b', [[212, 20], [230, 32], [218, 48], [200, 36], [212, 20]], 6);
+    }
+    if (indice === 2) for (let i = 0; i < 3; i++) traco('#111', [[104 + i * 14, 108], [104 + i * 14, 126]], 4);
+    if (indice === 8) traco('#f2a93b', [[30, 70], [60, 92], [110, 92]], 4);
+  });

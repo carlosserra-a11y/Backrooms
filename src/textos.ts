@@ -5,6 +5,19 @@ export const PISTAS = [
   'Ritual: quando ele entrar, saia pela janela e feche a porta por fora.',
 ] as const;
 
+/** A história do Vizinho, um desenho de criança em cada casa. */
+export const DESENHOS = [
+  'Minha casa. A luz da frente sempre acesa.',
+  'O moço do lado. Na casa dele não tinha lâmpada.',
+  'Ele batia na porta três vezes.',
+  'Mamãe disse: finge que não tem ninguém.',
+  'Ele ficou olhando pela janela a noite toda.',
+  'O céu viu tudo e não piscou.',
+  'Fizemos uma cara de casa para ele.',
+  'Ele só queria um lugar aceso.',
+  'Se ele voltar, deixa entrar. E fecha a porta por fora.',
+] as const;
+
 export const TEXTOS = {
   rotulos: {
     porta: 'Abrir a porta',
@@ -22,6 +35,7 @@ export const TEXTOS = {
     escada: 'Olhar a escada',
     lembranca: 'Pegar a Lembrança',
     saida: 'Ir para o próximo andar',
+    desenho: 'Olhar o desenho',
   },
   pegouCamera: 'Uma câmera instantânea. O portão se abriu. (Botão direito mira, clique fotografa.)',
   luzAcesa: (n: number) => `Luz acesa (${n} de 3).`,
@@ -40,6 +54,12 @@ export const TEXTOS = {
   escada: 'A escada sobe até uma tampa no céu. Está trancada por fora.',
   lembranca: 'Lembrança: uma caixinha de música. Você conhece essa melodia.',
   legendaBatidas: 'três batidas',
+  legendaNaPorta: 'batem na porta',
+  estaBatendo: 'Ele está batendo. Não abra.',
+  algoSegura: 'Algo segura a porta.',
+  saiaDaSoleira: 'Saia da frente da porta para fechar.',
+  achouDesenho: (n: number, total: number, frase: string) => `Desenho ${n} de ${total}: "${frase}"`,
+  todosDesenhos: 'Você lembra agora: a casa acesa era a sua.',
   legendaOfegante: 'sua respiração está ofegante',
   legendaSurgiu: 'três batidas leves, muito longe',
   legendaEstrondo: 'a porta bate com força',

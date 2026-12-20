@@ -1,31 +1,309 @@
 import * as THREE from 'three';
+import { criarRng } from '../../core/rng';
 import type { Vec2 } from '../../core/math';
 import { bloco, fosco, malha } from '../../render/malhas';
-import { escrita, madeira } from '../../render/texturas';
-import { CASA, CASAS_FECHADAS, PONTOS } from './layout';
+import { criarObra, type Canto } from '../../render/obra';
+import { desenho, escrita, madeira } from '../../render/texturas';
+import { CASAS, dentroDe, MEIA_LARGURA, MEIO_FUNDO, MOVEIS, PAREDE, VAO, type Casa, type Movel, type Tema } from './casas';
+import { MONTAR, type Paleta } from './cena-moveis';
+import { PONTOS } from './layout';
+import type { Andar1 } from './regras';
 
-const PASTEIS = ['#ffd6e0', '#cfe8ff', '#fff1b8', '#d9f7c8', '#ead9ff'];
+const ALTURA = 3;
+const BRANCO = '#fdf8f2';
 
-function telhado(largura: number, fundo: number, cor: string, x: number, z: number): THREE.Mesh {
-  const geometria = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4);
-  geometria.rotateY(Math.PI / 4);
-  const m = malha(geometria, fosco(cor, { side: THREE.DoubleSide, flatShading: true }), x, 4.2, z);
-  m.scale.set(largura + 0.8, 2.4, fundo + 0.8);
-  return m;
+type Obra = ReturnType<typeof criarObra>;
+
+interface Ambiente extends Paleta {
+  parede: string;
+  piso: string;
+  tapete: string;
 }
 
-/** Casas iguais demais: a mesma porta e as mesmas duas janelas apagadas. */
-function casaFechada(c: Vec2, cor: string): THREE.Group {
-  const grupo = new THREE.Group();
-  const vidro = fosco('#3f4a78', { roughness: 0.2, metalness: 0.3 });
-  grupo.add(
-    bloco(7, 3, 6, fosco(cor), c.x, 1.5, c.z),
-    telhado(7, 6, '#b86b86', c.x, c.z),
-    bloco(1.2, 2.1, 0.08, fosco('#8c6a8f'), c.x, 1.05, c.z + 3.03),
-    bloco(1.2, 1.1, 0.08, vidro, c.x - 2.2, 1.7, c.z + 3.03),
-    bloco(1.2, 1.1, 0.08, vidro, c.x + 2.2, 1.7, c.z + 3.03),
-  );
-  return grupo;
+const AMBIENTES: Record<Tema, Ambiente> = {
+  sala: { parede: '#f0cbdc', piso: '#b98a63', tapete: '#b8506a', madeira: '#8a5a3c', tecido: '#7a5fa8', detalhe: '#f2c14e' },
+  quarto: { parede: '#cadcf8', piso: '#c49a73', tapete: '#5d6fa8', madeira: '#9a6b45', tecido: '#4f74c0', detalhe: '#f08a9c' },
+  cozinha: { parede: '#fae8a8', piso: '#d8c4a0', tapete: '#c96f4a', madeira: '#a5714a', tecido: '#63a79a', detalhe: '#e86a5a' },
+  brinquedos: { parede: '#d0f0c8', piso: '#caa27c', tapete: '#6b9fd6', madeira: '#b5835a', tecido: '#f08a4b', detalhe: '#5b8fd6' },
+  musica: { parede: '#ddc8f2', piso: '#8f6248', tapete: '#5a3f7a', madeira: '#5a3a2a', tecido: '#8c3f6b', detalhe: '#e2c04f' },
+  estudo: { parede: '#f6d6ae', piso: '#9a6c4a', tapete: '#8a3f46', madeira: '#6b4630', tecido: '#3f7f6a', detalhe: '#c2503c' },
+};
+
+/** Abertura na parede, em coordenadas ao longo dela. */
+interface Vao {
+  em: number;
+  largura: number;
+  base: number;
+  topo: number;
+}
+
+interface Parede {
+  /** Canto local: x ao longo da parede, +z para fora, z = 0 na face externa. */
+  c: Canto;
+  comprimento: number;
+  espessura: number;
+}
+
+function paredeComVaos({ c, comprimento, espessura }: Parede, vaos: readonly Vao[], fora: string, dentro: string): void {
+  const meia = espessura / 2;
+  const trecho = (de: number, ate: number, base: number, topo: number) => {
+    if (ate - de < 0.01 || topo - base < 0.01) return;
+    const [x, y] = [(de + ate) / 2, (base + topo) / 2];
+    c.caixa(ate - de, topo - base, meia, fora, x, y, -meia / 2, 'reboco');
+    c.caixa(ate - de, topo - base, meia, dentro, x, y, -meia * 1.5, 'parede');
+  };
+  let cursor = -comprimento / 2;
+  for (const vao of [...vaos].sort((a, b) => a.em - b.em)) {
+    const [de, ate] = [vao.em - vao.largura / 2, vao.em + vao.largura / 2];
+    trecho(cursor, de, 0, ALTURA);
+    trecho(de, ate, 0, vao.base);
+    trecho(de, ate, vao.topo, ALTURA);
+    cursor = ate;
+  }
+  trecho(cursor, comprimento / 2, 0, ALTURA);
+}
+
+interface Janela {
+  vao: Vao;
+  moldura?: string;
+  venezianas: string;
+  cortina: string;
+  vidro: boolean;
+}
+
+function janela({ c, espessura }: Parede, { vao, venezianas, cortina, vidro }: Janela): void {
+  const { em, largura, base, topo } = vao;
+  const [meio, alto, fundo] = [(base + topo) / 2, topo - base, espessura + 0.06];
+  const z = -espessura / 2;
+  for (const y of [base, topo]) c.caixa(largura + 0.14, 0.08, fundo, BRANCO, em, y, z);
+  for (const lado of [-1, 1]) c.caixa(0.08, alto, fundo, BRANCO, em + (lado * largura) / 2, meio, z);
+  c.caixa(0.05, alto, 0.05, BRANCO, em, meio, z);
+  c.caixa(largura, 0.05, 0.05, BRANCO, em, meio, z);
+  if (vidro) c.caixa(largura, alto, 0.02, '#bfe3ff', em, meio, z, 'vidro');
+  c.caixa(largura + 0.3, 0.07, 0.18, BRANCO, em, base - 0.05, 0.06);
+  for (const lado of [-1, 1]) {
+    const x = em + lado * (largura / 2 + 0.24);
+    c.caixa(0.34, alto + 0.08, 0.06, venezianas, x, meio, 0.035);
+    for (let i = 1; i < 5; i++) c.caixa(0.28, 0.03, 0.02, BRANCO, x, base + (alto * i) / 5, 0.075);
+    // Cortinas presas do lado de dentro.
+    c.caixa(0.24, alto + 0.34, 0.08, cortina, em + lado * (largura / 2 + 0.04), meio - 0.06, -espessura - 0.06);
+  }
+  c.cil(0.018, 0.018, largura + 0.5, '#8a6a4a', em, topo + 0.14, -espessura - 0.08, 'liso', [0, 0, Math.PI / 2]);
+}
+
+interface Telhado {
+  largura: number;
+  fundo: number;
+  cor: string;
+  oitao: string;
+}
+
+/** Duas águas com a empena virada para a porta, como num desenho de criança. */
+function telhado(c: Canto, { largura, fundo, cor, oitao }: Telhado): void {
+  const altura = 2.1;
+  const beiral = 0.5;
+  const meia = largura / 2 + beiral;
+  const angulo = Math.atan(altura / (largura / 2));
+  const cumeeira = ALTURA + altura + 0.06;
+  for (const lado of [-1, 1]) {
+    c.caixa(meia / Math.cos(angulo), 0.14, fundo + beiral * 2, cor, (lado * meia) / 2, cumeeira - (meia / 2) * Math.tan(angulo), 0, 'telha', [0, 0, -lado * angulo]);
+  }
+  c.caixa(0.22, 0.14, fundo + beiral * 2 + 0.06, BRANCO, 0, cumeeira + 0.08, 0);
+  const triangulo = new THREE.Shape();
+  triangulo.moveTo(-largura / 2, 0);
+  triangulo.lineTo(largura / 2, 0);
+  triangulo.lineTo(0, altura);
+  for (const z of [fundo / 2 - PAREDE, -fundo / 2]) {
+    c.peca(new THREE.ExtrudeGeometry(triangulo, { depth: PAREDE, bevelEnabled: false }), oitao, 0, ALTURA, z, 'reboco');
+  }
+  const olhoDoSotao = ALTURA + altura * 0.4;
+  c.cil(0.42, 0.42, 0.08, BRANCO, 0, olhoDoSotao, fundo / 2, 'liso', [Math.PI / 2, 0, 0]);
+  c.cil(0.31, 0.31, 0.1, '#2b3358', 0, olhoDoSotao, fundo / 2, 'liso', [Math.PI / 2, 0, 0]);
+  c.caixa(0.62, 0.05, 0.05, BRANCO, 0, olhoDoSotao, fundo / 2 + 0.06);
+  c.caixa(0.05, 0.62, 0.05, BRANCO, 0, olhoDoSotao, fundo / 2 + 0.06);
+  c.caixa(0.62, 1.5, 0.62, '#b8604a', largura * 0.26, ALTURA + 1.55, -fundo * 0.2, 'reboco');
+  c.caixa(0.78, 0.14, 0.78, '#8a4436', largura * 0.26, ALTURA + 2.34, -fundo * 0.2);
+  c.caixa(largura - 0.1, 0.12, fundo - 0.1, '#f3e9dc', 0, ALTURA + 0.06, 0);
+}
+
+/** Detalhes de fora: cantoneiras, rodapé, varanda, toldo e lanterna. */
+function fachada(c: Canto, largura: number, fundo: number, vaoDaPorta: number, corToldo: string): void {
+  const frente = fundo / 2;
+  for (const x of [-1, 1]) {
+    for (const z of [-1, 1]) c.caixa(0.22, ALTURA, 0.22, BRANCO, (x * (largura - 0.12)) / 2, ALTURA / 2, (z * (fundo - 0.12)) / 2);
+  }
+  const rodape = '#8d7f96';
+  c.caixa(largura + 0.12, 0.26, 0.1, rodape, 0, 0.13, -frente - 0.02, 'reboco');
+  for (const lado of [-1, 1]) {
+    c.caixa(0.1, 0.26, fundo, rodape, lado * (largura / 2 + 0.02), 0.13, 0, 'reboco');
+    const trecho = (largura - vaoDaPorta) / 2;
+    c.caixa(trecho, 0.26, 0.1, rodape, lado * (vaoDaPorta / 2 + trecho / 2), 0.13, frente + 0.02, 'reboco');
+    c.caixa(0.1, 0.1, 0.62, BRANCO, lado * (vaoDaPorta / 2 + 0.22), 2.42, frente + 0.24, 'liso', [-0.7, 0, 0]);
+  }
+  c.caixa(vaoDaPorta + 1.1, 0.04, 1.3, '#d8b08a', 0, 0.02, frente + 0.66, 'piso');
+  c.caixa(vaoDaPorta - 0.2, 0.02, 0.5, '#a5574f', 0, 0.05, frente + 0.42);
+  c.caixa(vaoDaPorta + 0.9, 0.09, 1.05, corToldo, 0, 2.62, frente + 0.46, 'telha', [0.24, 0, 0]);
+  const lanterna = vaoDaPorta / 2 + 0.3;
+  c.caixa(0.16, 0.22, 0.12, '#ffd98a', lanterna, 1.95, frente + 0.1, 'brilho');
+  c.caixa(0.22, 0.05, 0.18, '#3a3440', lanterna, 2.09, frente + 0.1);
+}
+
+function floreira(c: Canto, x: number, z: number, rng: () => number): void {
+  c.caixa(1.45, 0.22, 0.26, '#9a6248', x, 0.78, z);
+  for (let i = 0; i < 9; i++) {
+    const px = x - 0.62 + i * 0.155;
+    c.bola(0.07, '#5da85a', px, 0.92, z);
+    c.bola(0.05, ['#ff7a8a', '#ffd34e', '#ffffff', '#c58cf0'][Math.floor(rng() * 4)]!, px, 0.99 + rng() * 0.07, z + rng() * 0.06);
+  }
+}
+
+/** Para que lado o móvel olha: sempre para o meio da sala. */
+function giroDe(m: Movel, todos: readonly Movel[]): number {
+  if (m.tipo === 'cama' || m.tipo === 'cavalinho') return 0;
+  if (m.tipo === 'cadeira') {
+    const mesa = todos.find((o) => o.tipo === 'mesa' || o.tipo === 'escrivaninha');
+    if (mesa) return Math.round(Math.atan2(mesa.x - m.x, mesa.z - m.z) / (Math.PI / 2)) * (Math.PI / 2);
+  }
+  if (m.z <= -2.5) return 0;
+  if (m.z >= 2.3 && m.l > m.p) return Math.PI;
+  return m.x < 0 ? Math.PI / 2 : -Math.PI / 2;
+}
+
+/** A janela lateral vai onde nenhum móvel alto a esconde. */
+function lugarLivre(tema: Tema, lado: number, candidatos: readonly number[]): number | null {
+  const altos = MOVEIS[tema].filter((m) => m.altura > 1.2 && Math.sign(m.x) === lado && Math.abs(m.x) > 2.5);
+  return candidatos.find((z) => altos.every((m) => Math.abs(m.z - z) > m.p / 2 + 0.75)) ?? null;
+}
+
+function quadro(c: Canto, x: number, z: number, y: number, paraDireita: boolean, cor: string): void {
+  const d = paraDireita ? 1 : -1;
+  c.caixa(0.05, 0.62, 0.82, '#8a6a3c', x, y, z);
+  c.caixa(0.02, 0.5, 0.7, '#fbf3e2', x + d * 0.03, y, z);
+  c.caixa(0.02, 0.2, 0.3, cor, x + d * 0.042, y - 0.04, z);
+  c.caixa(0.02, 0.14, 0.14, '#ffd34e', x + d * 0.042, y + 0.13, z - 0.18);
+}
+
+function relogio(c: Canto, z: number): void {
+  c.cil(0.24, 0.24, 0.06, '#8a6a3c', 0, 2.62, z, 'liso', [Math.PI / 2, 0, 0]);
+  c.cil(0.2, 0.2, 0.07, BRANCO, 0, 2.62, z, 'liso', [Math.PI / 2, 0, 0]);
+  c.caixa(0.025, 0.14, 0.02, '#22202c', 0, 2.68, z - 0.045);
+  c.caixa(0.1, 0.025, 0.02, '#22202c', 0.04, 2.62, z - 0.045);
+}
+
+function interior(c: Canto, ambiente: Ambiente, largura: number, fundo: number, espessura: number): void {
+  const [il, ip] = [largura - espessura * 2, fundo - espessura * 2];
+  c.caixa(il, 0.06, ip, ambiente.piso, 0, 0.03, 0, 'piso');
+  for (const lado of [-1, 1]) {
+    c.caixa(0.05, 0.16, ip, BRANCO, lado * (il / 2 - 0.025), 0.14, 0);
+    c.caixa(0.08, 0.1, ip, BRANCO, lado * (il / 2 - 0.04), ALTURA - 0.05, 0);
+  }
+  c.caixa(il, 0.16, 0.05, BRANCO, 0, 0.14, -ip / 2 + 0.025);
+  for (const z of [-ip / 3, 0, ip / 3]) c.caixa(il, 0.12, 0.18, ambiente.madeira, 0, ALTURA - 0.06, z);
+  c.caixa(3.5, 0.012, 2.9, ambiente.detalhe, 0, 0.064, 0.2);
+  c.caixa(3.1, 0.014, 2.5, ambiente.tapete, 0, 0.07, 0.2);
+  c.caixa(1.4, 0.016, 1.1, ambiente.parede, 0, 0.074, 0.2, 'liso', [0, Math.PI / 4, 0]);
+  c.cil(0.012, 0.012, 0.42, '#3a3440', 0, ALTURA - 0.3, 0);
+  c.cil(0.1, 0.3, 0.24, '#e8b36a', 0, ALTURA - 0.6, 0, 'brilho');
+  relogio(c, ip / 2 - 0.04);
+}
+
+function moveis(obra: Obra, casa: Casa, ambiente: Ambiente, rng: () => number): void {
+  const todos = MOVEIS[casa.tema];
+  for (const m of todos) {
+    const giro = giroDe(m, todos);
+    const deLado = Math.abs(Math.sin(giro)) > 0.5;
+    const canto = obra.em(casa.centro.x + m.x, casa.centro.z + m.z, giro, 0.05);
+    MONTAR[m.tipo](canto, deLado ? m.p : m.l, deLado ? m.l : m.p, ambiente, rng);
+  }
+}
+
+/** As quatro paredes como cantos locais, com +z apontando para fora. */
+function paredes(obra: Obra, c: Vec2, largura: number, fundo: number, espessura: number) {
+  const [mx, mz] = [largura / 2, fundo / 2];
+  const nova = (x: number, z: number, giro: number, comprimento: number): Parede => ({
+    c: obra.em(x, z, giro),
+    comprimento,
+    espessura,
+  });
+  return {
+    frente: nova(c.x, c.z + mz, 0, largura),
+    tras: nova(c.x, c.z - mz, Math.PI, largura),
+    // Na direita, x local = -z do mundo; na esquerda, x local = +z.
+    direita: nova(c.x + mx, c.z, Math.PI / 2, fundo - espessura * 2),
+    esquerda: nova(c.x - mx, c.z, -Math.PI / 2, fundo - espessura * 2),
+  };
+}
+
+function construirCasa(obra: Obra, casa: Casa, indice: number): void {
+  const rng = criarRng(300 + indice);
+  const ambiente = AMBIENTES[casa.tema];
+  const [largura, fundo] = [MEIA_LARGURA * 2, MEIO_FUNDO * 2];
+  const { frente, tras, direita, esquerda } = paredes(obra, casa.centro, largura, fundo, PAREDE);
+  const centro = obra.em(casa.centro.x, casa.centro.z);
+  const janelaEm = (em: number, largo = 1.3): Vao => ({ em, largura: largo, base: 1.05, topo: 2.25 });
+  const vestir = (parede: Parede, vaos: readonly Vao[]) => {
+    paredeComVaos(parede, vaos, casa.cor, ambiente.parede);
+    for (const vao of vaos) {
+      if (vao.base > 0) janela(parede, { vao, venezianas: casa.telhado, cortina: ambiente.tecido, vidro: true });
+    }
+  };
+
+  const porta: Vao = { em: 0, largura: VAO, base: 0, topo: 2.3 };
+  vestir(frente, [porta, janelaEm(-2.55), janelaEm(2.55)]);
+  vestir(tras, []);
+  for (const [parede, lado] of [[direita, 1], [esquerda, -1]] as const) {
+    const z = lugarLivre(casa.tema, lado, [1.3, -0.2, -1.5, 2.1]);
+    vestir(parede, z === null ? [] : [janelaEm(lado === 1 ? -z : z)]);
+    const zQuadro = lugarLivre(casa.tema, lado, [-1.4, 1.8, 0.1].filter((q) => z === null || Math.abs(q - z) > 1.6));
+    if (zQuadro !== null) quadro(centro, lado * (largura / 2 - PAREDE - 0.04), zQuadro, 1.85, lado < 0, ambiente.detalhe);
+  }
+  for (const x of [-0.8, 0.8]) centro.caixa(0.1, 2.32, PAREDE + 0.06, BRANCO, x, 1.16, fundo / 2 - PAREDE / 2);
+  centro.caixa(VAO + 0.1, 0.1, PAREDE + 0.06, BRANCO, 0, 2.32, fundo / 2 - PAREDE / 2);
+
+  telhado(centro, { largura, fundo, cor: casa.telhado, oitao: casa.cor });
+  fachada(centro, largura, fundo, VAO, casa.telhado);
+  for (const x of [-2.55, 2.55]) floreira(centro, x, fundo / 2 + 0.15, rng);
+  interior(centro, ambiente, largura, fundo, PAREDE);
+  moveis(obra, casa, ambiente, rng);
+  // Fita adesiva segurando o desenho na parede do fundo.
+  for (const x of [-0.5, 0.5]) centro.caixa(0.22, 0.08, 0.02, '#f2e3a0', x, 1.93, -fundo / 2 + PAREDE + 0.03, 'liso', [0, 0, -x]);
+}
+
+const CASA_VERMELHA = { centro: { x: 12, z: -10 }, largura: 9.3, fundo: 8.3, parede: 0.3 } as const;
+
+/** A casa do ritual: maior, rosa, com porta vermelha e janela nos fundos. */
+function construirCasaDoRitual(obra: Obra): void {
+  const { centro: c, largura, fundo, parede: espessura } = CASA_VERMELHA;
+  const ambiente: Ambiente = { parede: '#ffd6e2', piso: '#b98e72', tapete: '#c04a62', madeira: '#7a4a38', tecido: '#d6537a', detalhe: '#fff1b8' };
+  const fora = '#ffc4d6';
+  const telha = '#d6537a';
+  const { frente, tras, direita, esquerda } = paredes(obra, c, largura, fundo, espessura);
+  const centro = obra.em(c.x, c.z);
+  const porta: Vao = { em: 0, largura: 2, base: 0, topo: 2.3 };
+  const vitrine = (em: number): Vao => ({ em, largura: 1.3, base: 1.05, topo: 2.15 });
+  const saida: Vao = { em: 0, largura: 1.7, base: 0.85, topo: 2.05 };
+  const lateral: Vao = { em: 0, largura: 1.3, base: 1.05, topo: 2.25 };
+
+  paredeComVaos(frente, [porta, vitrine(-2.7), vitrine(2.7)], fora, ambiente.parede);
+  paredeComVaos(tras, [saida], fora, ambiente.parede);
+  paredeComVaos(direita, [], fora, ambiente.parede);
+  paredeComVaos(esquerda, [lateral], fora, ambiente.parede);
+  const enfeite = { venezianas: telha, cortina: ambiente.tecido, vidro: false };
+  for (const x of [-2.7, 2.7]) janela(frente, { ...enfeite, vao: vitrine(x) });
+  janela(tras, { ...enfeite, vao: saida });
+  janela(esquerda, { ...enfeite, vao: lateral, vidro: true });
+  for (const x of [-1, 1]) centro.caixa(0.12, 2.32, espessura + 0.06, BRANCO, x, 1.16, fundo / 2 - espessura / 2);
+  centro.caixa(2.14, 0.12, espessura + 0.06, BRANCO, 0, 2.33, fundo / 2 - espessura / 2);
+
+  telhado(centro, { largura, fundo, cor: telha, oitao: fora });
+  fachada(centro, largura, fundo, 2, telha);
+  interior(centro, ambiente, largura, fundo, espessura);
+  const meiaInterna = largura / 2 - espessura - 0.04;
+  quadro(centro, meiaInterna, 2.2, 1.9, false, '#5b8fd6');
+  quadro(centro, -meiaInterna, -2.2, 1.9, true, '#6fbf73');
+  // Prateleiras altas, fora do caminho: não colidem.
+  centro.caixa(0.26, 0.06, 1.8, ambiente.madeira, meiaInterna - 0.1, 2.3, -2);
+  for (let i = 0; i < 5; i++) centro.cil(0.09, 0.07, 0.24, i % 2 ? '#5b8fd6' : '#f2c14e', meiaInterna - 0.1, 2.45, -2.7 + i * 0.34);
 }
 
 function abajur(ponto: Vec2) {
@@ -50,28 +328,41 @@ function abajur(ponto: Vec2) {
   };
 }
 
-function cascaDaCasaAberta(): THREE.Group {
-  const grupo = new THREE.Group();
-  const paredes = fosco('#ffc4d6');
-  const x = (CASA.minX + CASA.maxX) / 2;
-  const z = (CASA.minZ + CASA.maxZ) / 2;
-  const piso = bloco(9, 0.06, 8, fosco('#b98e72'), x, 0.03, z);
-  grupo.add(
-    piso,
-    bloco(9.3, 3, 0.3, paredes, x, 1.5, CASA.minZ),
-    bloco(3.5, 3, 0.3, paredes, 9.25, 1.5, CASA.maxZ),
-    bloco(3.5, 3, 0.3, paredes, 14.75, 1.5, CASA.maxZ),
-    bloco(2, 0.7, 0.3, paredes, 12, 2.65, CASA.maxZ),
-    bloco(0.3, 3, 8, paredes, CASA.minX, 1.5, z),
-    bloco(0.3, 3, 8, paredes, CASA.maxX, 1.5, z),
-    telhado(9, 8, '#d6537a', x, z),
-  );
-  return grupo;
+/** Porta com dobradiça no lado esquerdo do vão; abre para dentro. */
+function portaDaCasa(casa: Casa): THREE.Group {
+  const obra = criarObra();
+  const c = obra.em();
+  const largura = VAO - 0.08;
+  c.caixa(largura, 2.27, 0.09, casa.telhado, largura / 2, 1.14, 0);
+  for (const z of [-0.055, 0.055]) {
+    c.caixa(largura - 0.4, 0.75, 0.03, casa.cor, largura / 2, 0.62, z);
+    c.caixa(largura - 0.4, 0.95, 0.03, casa.cor, largura / 2, 1.62, z);
+    c.bola(0.06, '#f2d27a', largura - 0.16, 1.05, z * 1.8);
+  }
+  const porta = obra.construir();
+  porta.position.set(casa.centro.x - VAO / 2 + 0.04, 0, casa.centro.z + MEIO_FUNDO - PAREDE / 2);
+  return porta;
+}
+
+function folhaDeDesenho(casa: Casa, indice: number) {
+  const z = casa.centro.z - MEIO_FUNDO + PAREDE + 0.015;
+  const folha = malha(new THREE.PlaneGeometry(1.1, 0.83), fosco('#ffffff', { map: desenho(indice) }), casa.centro.x, 1.55, z);
+  folha.castShadow = false;
+  const brilho = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.9, 0.8) }));
+  brilho.position.set(casa.centro.x, 2.2, z + 0.15);
+  return { folha, brilho };
 }
 
 export function criarCasas() {
   const grupo = new THREE.Group();
-  CASAS_FECHADAS.forEach((c, i) => grupo.add(casaFechada(c, PASTEIS[i % PASTEIS.length]!)));
+  const obra = criarObra();
+  CASAS.forEach((casa, i) => construirCasa(obra, casa, i));
+  construirCasaDoRitual(obra);
+
+  const portas = CASAS.map(portaDaCasa);
+  const desenhos = CASAS.map(folhaDeDesenho);
+  const luzDaSala = new THREE.PointLight('#ffd9a0', 0, 10, 1.6);
+  luzDaSala.position.y = 2.2;
 
   const dobradica = new THREE.Group();
   dobradica.position.set(11, 0, -6);
@@ -80,35 +371,47 @@ export function criarCasas() {
     bloco(2, 2.28, 0.1, fosco('#ffffff', { map: madeira('#c2242f') }), 1, 1.14, 0),
     malha(new THREE.SphereGeometry(0.07), fosco('#f2d27a', { metalness: 0.8, roughness: 0.3 }), 1.8, 1.05, 0.1),
   );
-  const vidro = fosco('#bfe3ff', { emissive: '#ffc978', emissiveIntensity: 0.05 });
-  const moldura = fosco('#fdf8f2');
-  for (const z of [-13.83, -14.17]) {
-    grupo.add(
-      bloco(1.7, 1.2, 0.02, vidro, 12, 1.45, z),
-      bloco(0.08, 1.3, 0.05, moldura, 12, 1.45, z),
-      bloco(1.8, 0.08, 0.05, moldura, 12, 1.45, z),
-      bloco(1.9, 0.12, 0.2, moldura, 12, 0.82, z),
-    );
-  }
-  for (const x of [9.3, 14.7]) grupo.add(bloco(1.3, 1.1, 0.04, vidro, x, 1.6, -5.83));
+  const vidro = fosco('#bfe3ff', { emissive: '#ffc978', emissiveIntensity: 0.05, transparent: true, opacity: 0.45, depthWrite: false });
+  grupo.add(bloco(1.65, 1.15, 0.02, vidro, 12, 1.45, -14));
+  for (const x of [9.3, 14.7]) grupo.add(bloco(1.25, 1.05, 0.03, vidro, x, 1.6, -6));
 
   const abajures = PONTOS.interruptores.map(abajur);
   const segredo = new THREE.Mesh(
     new THREE.PlaneGeometry(5, 1.6),
     new THREE.MeshBasicMaterial({ map: escrita('SAIA PELA\nJANELA'), transparent: true }),
   );
-  segredo.position.set(16.67, 1.7, -10);
+  segredo.position.set(16.68, 1.7, -10);
   segredo.rotation.y = Math.PI / 2;
   segredo.layers.set(1); // Só a câmera fotográfica enxerga.
-  grupo.add(cascaDaCasaAberta(), dobradica, segredo, ...abajures.map((a) => a.grupo));
+  grupo.add(
+    obra.construir(),
+    dobradica,
+    segredo,
+    luzDaSala,
+    ...portas,
+    ...desenhos.flatMap((d) => [d.folha, d.brilho]),
+    ...abajures.map((a) => a.grupo),
+  );
+
+  const girar = (porta: THREE.Object3D, aberta: boolean, dt: number) => {
+    porta.rotation.y += ((aberta ? 1.65 : 0) - porta.rotation.y) * Math.min(1, dt * 9);
+  };
 
   return {
     grupo,
-    atualizar(dt: number, portaAberta: boolean, luzes: readonly boolean[]): void {
-      const alvo = portaAberta ? 1.65 : 0;
-      dobradica.rotation.y += (alvo - dobradica.rotation.y) * Math.min(1, dt * 9);
-      abajures.forEach((a, i) => a.acender(luzes[i] === true));
-      vidro.emissiveIntensity = 0.05 + luzes.filter(Boolean).length * 0.3;
+    atualizar(dt: number, tempo: number, andar: Andar1): void {
+      girar(dobradica, andar.portaAberta, dt);
+      portas.forEach((porta, i) => girar(porta, andar.portas[i] === true, dt));
+      desenhos.forEach(({ brilho }, i) => {
+        brilho.visible = !andar.desenhos.includes(i);
+        brilho.rotation.y = tempo * 2;
+        brilho.position.y = 2.2 + Math.sin(tempo * 2 + i) * 0.04;
+      });
+      const aqui = CASAS.find((casa) => dentroDe(casa, andar.jogador.pos));
+      luzDaSala.intensity = aqui ? 7 : 0;
+      if (aqui) luzDaSala.position.set(aqui.centro.x, 2.2, aqui.centro.z);
+      abajures.forEach((a, i) => a.acender(andar.luzes[i] === true));
+      vidro.emissiveIntensity = 0.05 + andar.luzes.filter(Boolean).length * 0.3;
     },
   };
 }
