@@ -1,0 +1,344 @@
+import { Efeitos } from '../audio/efeitos';
+import { Motor } from '../audio/motor';
+import { Musica } from '../audio/musica';
+import { JOGADOR } from '../core/config';
+import { criarEntrada, type Comando } from '../core/entrada';
+import { diferencaAngular, limitar, yawPara, type Vec2 } from '../core/math';
+import { criarDeposito, savePadrao, type Armazenamento, type Opcoes, type Save } from '../core/save';
+import { Andar1 } from '../floors/dreamcore/regras';
+import type { Evento } from '../floors/tipos';
+import { CameraJogo } from '../render/camera';
+import { descartarCena } from '../render/malhas';
+import { Renderizador } from '../render/renderizador';
+import { TEXTOS } from '../textos';
+import { criarHud } from '../ui/hud';
+import { criarTelas } from '../ui/telas';
+import { criarLanterna } from './lanterna';
+import { criarDreamcore, criarSalaZero, type Nivel } from './nivel';
+import { criarSensacoes } from './sensacoes';
+
+type Estado = 'menu' | 'jogando' | 'pausado' | 'diario' | 'fim';
+const PASSO = 1 / 60;
+
+function armazenamentoDoNavegador(): Armazenamento | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** Junta simulação, imagem, som e telas, e roda o laço principal. */
+export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
+  const deposito = criarDeposito(armazenamentoDoNavegador());
+  let opcoes: Opcoes = deposito.carregarOpcoes();
+  let save: Save = deposito.carregar();
+  const render = new Renderizador(canvas);
+  const camera = new CameraJogo();
+  const motor = new Motor();
+  const efeitos = new Efeitos(motor);
+  const musica = new Musica(motor);
+  const sensacoes = criarSensacoes(efeitos);
+  const lanterna = criarLanterna(render.camera);
+  const hud = criarHud(raiz);
+
+  let estado: Estado = 'menu';
+  let nivel: Nivel = criarSalaZero();
+  let terceira = false;
+  let fotos: string[] = [];
+  let acumulado = 0;
+  let tempo = 0;
+  let escuro = 0;
+  let branco = 0;
+  let tinhaTrava = false;
+  let paradoEm = 0;
+  let proximaFoto = 0;
+  const entrada = criarEntrada(
+    canvas,
+    () => estado === 'jogando',
+    () => estado === 'diario',
+  );
+
+  const telas = criarTelas(raiz, {
+    entrar() {
+      motor.iniciar(opcoes);
+      abrirMenu();
+    },
+    continuar: () => (save.andar?.id === 'dreamcore' ? carregarAndar(save.andar.estado) : comecarSalaZero()),
+    novoJogo() {
+      deposito.apagar();
+      save = savePadrao();
+      fotos = [];
+      comecarSalaZero();
+    },
+    // Se há uma partida em andamento neste andar, continua dela. Zerar é "Reiniciar andar".
+    escolher: (id) => id === 'dreamcore' && carregarAndar(save.andar?.id === id ? save.andar.estado : undefined),
+    retomar: () => jogar(),
+    destravar() {
+      if (nivel.sim instanceof Andar1) tratar(nivel.sim.destravar());
+      jogar();
+    },
+    reiniciar: () => carregarAndar(),
+    sair: () => abrirMenu(),
+    opcoes: () => opcoes,
+    mudarOpcoes(novas) {
+      const mudouQualidade = novas.qualidade !== opcoes.qualidade;
+      opcoes = novas;
+      deposito.gravarOpcoes(novas);
+      motor.volumes(novas);
+      if (mudouQualidade) render.definirQualidade(novas.qualidade);
+    },
+  });
+
+  const temProgresso = (): boolean => save.andar !== null || save.concluidos.length > 0;
+
+  function trocarNivel(novo: Nivel): void {
+    render.camera.removeFromParent();
+    descartarCena(nivel.cena.scene);
+    nivel = novo;
+    nivel.cena.scene.add(render.camera); // A lanterna é filha da câmera.
+    render.usarCena(nivel.cena.scene);
+    hud.limpar();
+    lanterna.desligar();
+    branco = 1;
+    escuro = 0;
+  }
+
+  function jogar(): void {
+    estado = 'jogando';
+    telas.fechar();
+    hud.visivel(true);
+    motor.retomar();
+    const tenso = nivel.sim instanceof Andar1 && !nivel.sim.resolvido;
+    musica.usarTema(tenso ? 'dreamcore' : 'zumbido');
+    tinhaTrava = false;
+    entrada.soltarTudo();
+    entrada.consumirComandos();
+    entrada.consumirOlhar();
+    entrada.travar();
+  }
+
+  function parar(novoEstado: Estado): void {
+    estado = novoEstado;
+    paradoEm = performance.now();
+    hud.visivel(false);
+    entrada.soltarTudo();
+    entrada.soltarMouse();
+    tinhaTrava = false;
+  }
+
+  function abrirMenu(): void {
+    if (nivel.id !== 'salazero') trocarNivel(criarSalaZero());
+    parar('menu');
+    musica.usarTema('zumbido');
+    motor.retomar();
+    telas.principal(temProgresso());
+  }
+
+  function pausar(): void {
+    if (estado !== 'jogando') return;
+    parar('pausado');
+    motor.suspender();
+    telas.pausa(nivel.id === 'dreamcore');
+  }
+
+  function comecarSalaZero(): void {
+    trocarNivel(criarSalaZero());
+    jogar();
+  }
+
+  function carregarAndar(salvo?: unknown): void {
+    trocarNivel(criarDreamcore(render.camera, salvo));
+    persistir();
+    jogar();
+  }
+
+  function persistir(): void {
+    if (!(nivel.sim instanceof Andar1)) return;
+    const andar = nivel.sim;
+    save = {
+      ...save,
+      andar: { id: 'dreamcore', estado: andar.salvar() },
+      lembrancas: andar.lembranca ? [...new Set([...save.lembrancas, 'dreamcore'])] : save.lembrancas,
+      olhos: andar.olho ? [...new Set([...save.olhos, 'dreamcore'])] : save.olhos,
+    };
+    deposito.gravar(save);
+  }
+
+  function concluirAndar(): void {
+    persistir();
+    save = { ...save, andar: null, concluidos: [...new Set([...save.concluidos, 'dreamcore'])] };
+    deposito.gravar(save);
+    parar('fim');
+    telas.fim();
+  }
+
+  function direcaoDe(pos: Vec2): string {
+    const rel = diferencaAngular(yawPara(nivel.sim.jogador.pos, pos), nivel.sim.jogador.yaw);
+    if (Math.abs(rel) > 2.4) return 'atrás de você';
+    if (Math.abs(rel) < 0.6) return 'à frente';
+    return rel > 0 ? 'à esquerda' : 'à direita';
+  }
+
+  const reacoes: { [T in Evento['tipo']]: (e: Extract<Evento, { tipo: T }>) => void } = {
+    mensagem: (e) => hud.mensagem(e.texto),
+    legenda: (e) => hud.legenda(e.pos ? `${e.texto}, ${direcaoDe(e.pos)}` : e.texto),
+    som: (e) => efeitos.tocar(e.nome, e.pos),
+    pista: () => {},
+    salvar: () => persistir(),
+    entidadeSurgiu: () => efeitos.batidas(undefined, 0.6),
+    capturado: () => {
+      efeitos.captura();
+      escuro = 1.4;
+      hud.mensagem('Você acorda. Nada foi perdido.');
+    },
+    resolvido: () => musica.usarTema('zumbido'),
+    andarConcluido: () => concluirAndar(),
+    entrarNoAndar: () => carregarAndar(),
+  };
+
+  const tratar = (eventos: Evento[]): void => {
+    for (const e of eventos) (reacoes[e.tipo] as (evento: Evento) => void)(e);
+  };
+
+  function fotografar(): void {
+    if (!(nivel.sim instanceof Andar1) || !nivel.sim.temCamera || tempo < proximaFoto) return;
+    proximaFoto = tempo + 0.6; // Segura o clarão abaixo de 3 piscadas por segundo.
+    const resultado = nivel.sim.fotografar();
+    camera.primeiraPessoa(render.camera, nivel.sim.jogador);
+    nivel.cena.terceira(false);
+    const url = render.fotografar();
+    fotos = [...fotos, url].slice(-8);
+    hud.polaroid(url, !opcoes.reduzirFlashes);
+    efeitos.tocar('obturador');
+    if (resultado.olho) hud.mensagem('Ele apareceu na foto. Ele está olhando para você.');
+    else if (resultado.escrita) hud.mensagem('Na foto há algo escrito na parede.');
+    persistir();
+  }
+
+  function comando(c: Comando): void {
+    const sim = nivel.sim;
+    if (c === 'pausa') {
+      if (estado === 'jogando') return pausar();
+      // O mesmo Esc que solta o mouse (e já pausou) não pode despausar logo em seguida.
+      if (estado !== 'menu' && estado !== 'fim' && performance.now() - paradoEm > 300) jogar();
+      return;
+    }
+    if (c === 'diario') {
+      if (estado === 'diario') return jogar();
+      if (estado !== 'jogando' || !(sim instanceof Andar1)) return;
+      parar('diario');
+      return telas.diario({ pistas: sim.pistas, fotos, olho: sim.olho, lembranca: sim.lembranca });
+    }
+    if (estado !== 'jogando') return;
+    if (c === 'interagir') tratar(sim.interagir());
+    if (c === 'vista') terceira = !terceira;
+    if (c === 'lanterna') lanterna.alternar();
+    if (c === 'foto') fotografar();
+  }
+
+  function virar(dt: number): void {
+    const olhar = entrada.consumirOlhar();
+    const giro = entrada.giroPorSetas() * dt * 2.4;
+    const sens = 0.0022 * opcoes.sensibilidade;
+    const j = nivel.sim.jogador;
+    nivel.sim.mirar(j.yaw - olhar.x * sens + giro, j.pitch - olhar.y * sens * (opcoes.inverterY ? -1 : 1));
+  }
+
+  function simular(dt: number): void {
+    virar(dt);
+    acumulado = Math.min(acumulado + dt, 0.25);
+    const atual = nivel;
+    while (acumulado >= PASSO && estado === 'jogando' && nivel === atual) {
+      acumulado -= PASSO;
+      tratar(nivel.sim.atualizar(PASSO, entrada.intencao()));
+    }
+  }
+
+  function desenhar(dt: number): void {
+    const sim = nivel.sim;
+    const medo = sim.medo * opcoes.psicodelia;
+    const andar = sim instanceof Andar1 ? sim : null;
+    // Euforia: o campo de visão abre um pouco quando o medo passa da metade.
+    const euforia = 4 * limitar((medo - 0.5) / 0.25, 0, 1);
+    render.definirFov(entrada.mirando && andar?.temCamera ? opcoes.fov * 0.75 : opcoes.fov + euforia);
+    camera.aplicar(render.camera, sim.jogador, dt, {
+      terceira,
+      caixas: sim.caixas(),
+      balanco: opcoes.balanco,
+      tremor: opcoes.tremor ? medo : 0,
+      tetoBaixo: andar ? andar.tetoBaixo : true,
+    });
+    nivel.cena.terceira(camera.emTerceira);
+    nivel.cena.atualizar(dt, tempo);
+    escuro = Math.max(0, escuro - dt);
+    branco = Math.max(0, branco - dt * 1.6);
+    const clarao = opcoes.reduzirFlashes ? 0 : Math.min(1, branco);
+    const fade = Math.min(1, escuro + (opcoes.reduzirFlashes ? branco : 0));
+    render.desenhar({ tempo, medo: opcoes.reduzirFlashes ? medo * 0.5 : medo, escurecer: fade, branco: clarao }, dt);
+  }
+
+  function quadro(dt: number): void {
+    for (const c of entrada.consumirComandos()) comando(c);
+    // Perder a captura do mouse (Esc) pausa o jogo.
+    // Só vale durante o jogo: soltar o mouse é assíncrono e ainda aparece preso no quadro em que o diário abre.
+    if (estado === 'jogando') {
+      if (document.pointerLockElement) tinhaTrava = true;
+      else if (tinhaTrava) pausar();
+    }
+    if (estado === 'pausado' || estado === 'diario') return;
+    tempo += dt;
+    const sim = nivel.sim;
+    if (estado === 'jogando') {
+      simular(dt);
+      tratar(sensacoes(sim, dt));
+    }
+    motor.ouvinte(nivel.sim.jogador.pos, nivel.sim.jogador.yaw);
+    musica.atualizar(nivel.sim.medo, opcoes.psicodelia);
+    const andar = nivel.sim instanceof Andar1 ? nivel.sim : null;
+    hud.atualizar(dt, {
+      acao: nivel.sim.acaoDisponivel()?.rotulo ?? null,
+      folego: nivel.sim.jogador.folego / JOGADOR.folego,
+      mirando: entrada.mirando && Boolean(andar?.temCamera),
+    });
+    desenhar(dt);
+  }
+
+  function iniciar(): void {
+    nivel.cena.scene.add(render.camera);
+    render.usarCena(nivel.cena.scene);
+    render.definirQualidade(opcoes.qualidade);
+    telas.aviso(!deposito.persistente);
+    document.addEventListener('visibilitychange', () => document.hidden && pausar());
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      pausar();
+      hud.mensagem('A placa de vídeo reiniciou. Recarregue a página se a imagem não voltar.');
+    });
+    let anterior = performance.now();
+    const laco = (agora: number): void => {
+      quadro(Math.min(0.1, Math.max(0, (agora - anterior) / 1000)));
+      anterior = agora;
+      requestAnimationFrame(laco);
+    };
+    requestAnimationFrame(laco);
+  }
+
+  return {
+    iniciar,
+    /** Usado só pela depuração em desenvolvimento. */
+    interno: {
+      nivel: () => nivel,
+      estado: () => estado,
+      comando,
+      quadro,
+      entrar: () => abrirMenu(),
+      salaZero: comecarSalaZero,
+      andar: carregarAndar,
+      terceira: (ver: boolean) => (terceira = ver),
+      aviso: () => TEXTOS,
+    },
+  };
+}
+
+export type Jogo = ReturnType<typeof criarJogo>;

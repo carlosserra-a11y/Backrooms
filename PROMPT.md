@@ -232,12 +232,12 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 ## 12. Tecnologia
 
 - **TypeScript + Vite + Three.js** (WebGL2)
-- **Rapier** para colisão e controle do personagem
-- **recast-navigation** (porte para JavaScript) para o caminho das entidades
-- **postprocessing** (pmndrs) para os efeitos de tela
-- **Web Audio** para música em camadas e som 3D
-- **Vitest** para a lógica e **Playwright** para testar no navegador
-- Modelos em glTF (compressão meshopt), texturas em KTX2
+- Colisão própria no plano do chão (círculo contra caixas), em passo fixo. Sem motor de física: o jogo não tem pulo nem queda.
+- Caminho das entidades por grade + A* com suavização.
+- Efeitos de tela com o `EffectComposer` do próprio Three.js (bloom + um shader do medo).
+- **Web Audio** para música em camadas e som 3D, tudo sintetizado.
+- **Vitest** para a lógica; teste no navegador pela API de depuração (só em desenvolvimento). Playwright entra junto com a publicação.
+- Imagens e modelos gerados por código. Arquivos glTF/KTX2 só se um andar precisar.
 - Publicação em GitHub Pages (configure `base` do Vite para `/Backrooms/`)
 
 Sem servidor na versão 1. O salvamento fica no navegador.

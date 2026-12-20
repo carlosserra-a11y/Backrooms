@@ -1,0 +1,173 @@
+import { moverComColisao, temLinhaDeVisao, type Caixa } from '../core/colisao';
+import { ENTIDADE } from '../core/config';
+import { diferencaAngular, dist, v, yawPara, type Vec2 } from '../core/math';
+import { acharCaminho, pontoLivreAleatorio, type Grade } from '../core/nav';
+
+export type Modo = 'ausente' | 'rondando' | 'desconfiada' | 'perseguindo' | 'indo_casa' | 'na_casa' | 'vencida';
+
+export interface Entidade {
+  readonly modo: Modo;
+  readonly pos: Vec2;
+  readonly yaw: number;
+  readonly alvo: Vec2 | null;
+  readonly caminho: readonly Vec2[];
+  readonly recalcularEm: number;
+  readonly semContato: number;
+  /** Segundos que ainda fica parada dentro da casa. */
+  readonly paradaPor: number;
+  readonly presaPor: number;
+  readonly esperaIsca: number;
+}
+
+export interface Isca {
+  readonly ponto: Vec2;
+  readonly area: Caixa;
+}
+
+export interface ContextoEntidade {
+  jogador: { pos: Vec2; agachado: boolean; correndo: boolean; movendo: boolean };
+  caixas: readonly Caixa[];
+  grade: Grade;
+  rng: () => number;
+  protegido: boolean;
+  isca: Isca | null;
+  fatorVelocidade: number;
+}
+
+export const criarEntidade = (pos: Vec2): Entidade => ({
+  modo: 'ausente',
+  pos,
+  yaw: 0,
+  alvo: null,
+  caminho: [],
+  recalcularEm: 0,
+  semContato: 0,
+  paradaPor: 0,
+  presaPor: 0,
+  esperaIsca: 0,
+});
+
+const inativa = (e: Entidade): boolean => e.modo === 'ausente' || e.modo === 'vencida';
+const chegou = (e: Entidade): boolean => !e.alvo || dist(e.pos, e.alvo) < 0.6;
+
+const dentro = (p: Vec2, c: Caixa): boolean => p.x > c.minX && p.x < c.maxX && p.z > c.minZ && p.z < c.maxZ;
+
+function perceber(e: Entidade, ctx: ContextoEntidade): { vendo: boolean; ouvindo: boolean } {
+  if (ctx.protegido) return { vendo: false, ouvindo: false };
+  const j = ctx.jogador;
+  const d = dist(e.pos, j.pos);
+  const alcance = j.agachado ? ENTIDADE.visaoAgachado : ENTIDADE.visao;
+  const angulo = Math.abs(diferencaAngular(yawPara(e.pos, j.pos), e.yaw));
+  const vendo =
+    d <= alcance &&
+    (d < ENTIDADE.sempreNota || angulo <= ENTIDADE.meioAngulo) &&
+    temLinhaDeVisao(e.pos, j.pos, ctx.caixas);
+  const ouvindo =
+    (j.correndo && d < ENTIDADE.ouveCorrendo) || (j.movendo && !j.agachado && d < ENTIDADE.ouveAndando);
+  return { vendo, ouvindo };
+}
+
+const mudar = (e: Entidade, modo: Modo, alvo: Vec2 | null): Entidade => ({
+  ...e,
+  modo,
+  alvo,
+  caminho: modo === e.modo ? e.caminho : [],
+  recalcularEm: modo === e.modo ? e.recalcularEm : 0,
+});
+
+/** Metade das vezes ronda perto do jogador, para o suspense existir num mapa grande. */
+function novoDestino(ctx: ContextoEntidade): Vec2 {
+  const perto = ctx.rng() < 0.5;
+  let p = pontoLivreAleatorio(ctx.grade, ctx.rng);
+  for (let i = 0; perto && i < 30 && dist(p, ctx.jogador.pos) > 16; i++) {
+    p = pontoLivreAleatorio(ctx.grade, ctx.rng);
+  }
+  return p;
+}
+
+function decidirNaCasa(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
+  const paradaPor = e.paradaPor - dt;
+  if (paradaPor > 0 && ctx.isca) return { ...e, paradaPor };
+  return { ...mudar(e, 'rondando', null), paradaPor: 0, esperaIsca: ENTIDADE.pausaDaIsca };
+}
+
+function decidirPelaIsca(e: Entidade, ctx: ContextoEntidade, isca: Isca, vendo: boolean): Entidade {
+  if (vendo && dist(e.pos, ctx.jogador.pos) <= ENTIDADE.largaIsca) {
+    return { ...mudar(e, 'perseguindo', ctx.jogador.pos), semContato: 0 };
+  }
+  if (dentro(e.pos, isca.area) && dist(e.pos, isca.ponto) < 0.8) {
+    return { ...mudar(e, 'na_casa', null), paradaPor: ENTIDADE.ficaNaCasa };
+  }
+  return mudar(e, 'indo_casa', isca.ponto);
+}
+
+function decidirLivre(
+  e: Entidade,
+  ctx: ContextoEntidade,
+  percepcao: { vendo: boolean; ouvindo: boolean },
+  dt: number,
+): Entidade {
+  const { vendo, ouvindo } = percepcao;
+  if (vendo) return { ...mudar(e, 'perseguindo', ctx.jogador.pos), semContato: 0 };
+  if (e.modo === 'perseguindo') {
+    if (ctx.protegido) return mudar(e, 'rondando', null);
+    if (ouvindo) return { ...e, alvo: ctx.jogador.pos, semContato: 0 };
+    const semContato = e.semContato + dt;
+    return semContato >= ENTIDADE.desisteApos ? mudar(e, 'rondando', null) : { ...e, semContato };
+  }
+  if (ouvindo) return mudar(e, 'desconfiada', ctx.jogador.pos);
+  if (e.modo === 'desconfiada' && !chegou(e) && !ctx.protegido) return e;
+  if (e.modo === 'rondando' && !chegou(e)) return e;
+  return mudar(e, 'rondando', novoDestino(ctx));
+}
+
+function decidir(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
+  if (e.modo === 'na_casa') return decidirNaCasa(e, ctx, dt);
+  const base = { ...e, esperaIsca: Math.max(0, e.esperaIsca - dt) };
+  const percepcao = perceber(base, ctx);
+  if (ctx.isca && base.esperaIsca <= 0) return decidirPelaIsca(base, ctx, ctx.isca, percepcao.vendo);
+  return decidirLivre(base, ctx, percepcao, dt);
+}
+
+const velocidadeDe = (modo: Modo): number =>
+  modo === 'perseguindo' ? ENTIDADE.perseguir : modo === 'indo_casa' ? ENTIDADE.isca : ENTIDADE.rondar;
+
+/** Entalada por tempo demais: reaparece longe, fora de vista. */
+function desentalar(e: Entidade, ctx: ContextoEntidade): Entidade {
+  let pos = pontoLivreAleatorio(ctx.grade, ctx.rng);
+  for (let i = 0; i < 50 && dist(pos, ctx.jogador.pos) < 20; i++) pos = pontoLivreAleatorio(ctx.grade, ctx.rng);
+  return { ...mudar(e, 'rondando', null), pos, presaPor: 0 };
+}
+
+function andar(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
+  if (e.modo === 'na_casa' || !e.alvo) return e;
+  let { caminho, recalcularEm } = e;
+  recalcularEm -= dt;
+  if (recalcularEm <= 0 || caminho.length === 0) {
+    caminho = acharCaminho(ctx.grade, e.pos, e.alvo) ?? [];
+    recalcularEm = 0.4;
+  }
+  while (caminho.length > 1 && dist(e.pos, caminho[0]!) < 0.2) caminho = caminho.slice(1);
+  const proximo = caminho[0];
+  if (!proximo) return { ...mudar(e, 'rondando', null), esperaIsca: 3 };
+
+  const falta = dist(e.pos, proximo);
+  const passo = Math.min(velocidadeDe(e.modo) * ctx.fatorVelocidade * dt, falta);
+  if (passo < 1e-4) return { ...e, caminho, recalcularEm };
+  const delta = v(((proximo.x - e.pos.x) / falta) * passo, ((proximo.z - e.pos.z) / falta) * passo);
+  const pos = moverComColisao(e.pos, delta, ENTIDADE.raio, ctx.caixas);
+  const presaPor = dist(pos, e.pos) < passo * 0.25 ? e.presaPor + dt : 0;
+  const movida = { ...e, pos, yaw: yawPara(e.pos, proximo), caminho, recalcularEm, presaPor };
+  return presaPor > ENTIDADE.presaApos ? desentalar(movida, ctx) : movida;
+}
+
+export function passoEntidade(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
+  if (inativa(e)) return e;
+  return andar(decidir(e, ctx, dt), ctx, dt);
+}
+
+export function capturou(e: Entidade, jogador: Vec2, caixas: readonly Caixa[]): boolean {
+  if (inativa(e)) return false;
+  const alcance = e.modo === 'na_casa' ? ENTIDADE.alcanceNaCasa : ENTIDADE.alcanceCaptura;
+  return dist(e.pos, jogador) < alcance && temLinhaDeVisao(e.pos, jogador, caixas);
+}

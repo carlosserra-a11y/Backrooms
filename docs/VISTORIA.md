@@ -1,6 +1,6 @@
 # Vistoria: bugs possíveis e como evitar
 
-Ainda não há código, então esta é uma vistoria **do projeto**: os problemas que este tipo de jogo costuma ter, já com a prevenção. Marque cada item quando for testado.
+Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = conferido no andar 1 por teste automático ou no navegador; o resto ainda precisa de teste.
 
 ## Navegador
 - [ ] **Áudio mudo ao abrir.** Só iniciar o áudio depois do clique em "Clique para entrar".
@@ -8,7 +8,7 @@ Ainda não há código, então esta é uma vistoria **do projeto**: os problemas
 - [ ] **Aba em segundo plano.** Pausar, suspender o áudio e limitar o `dt` ao voltar.
 - [ ] **Tecla presa após Alt+Tab.** Zerar as teclas quando a janela perde o foco.
 - [ ] **Botão direito abre o menu do navegador** ao mirar a câmera instantânea: bloquear no jogo.
-- [ ] **Tab sai do jogo** em vez de abrir o diário: bloquear o padrão do navegador.
+- [x] **Tab sai do jogo** em vez de abrir o diário: bloquear o padrão do navegador.
 - [ ] **Camadas da música desencontradas.** Iniciar as três juntas e só mexer no volume.
 - [ ] **Perda do contexto WebGL.** Tratar o evento e recarregar do último salvamento.
 - [ ] **Navegador sem suporte.** Mostrar mensagem clara em vez de tela preta.
@@ -17,17 +17,17 @@ Ainda não há código, então esta é uma vistoria **do projeto**: os problemas
 ## Movimento e câmera
 - [ ] Atravessar parede quando o jogo engasga: física em passo fixo.
 - [ ] Cair fora do mapa: plano de segurança que devolve ao último ponto seguro.
-- [ ] Ficar preso em um canto: opção "Destravar" na pausa.
-- [ ] Câmera em 3ª pessoa dentro da parede: braço de mola.
+- [x] Ficar preso em um canto: opção "Destravar" na pausa.
+- [x] Câmera em 3ª pessoa dentro da parede: braço de mola.
 - [ ] Trocar de câmera encostado na parede ou em lugar baixo.
 - [ ] Levantar debaixo de teto baixo: só levantar se houver espaço.
 - [ ] Mesma velocidade a 30, 60 e 144 fps.
 
 ## Entidade e tensão
 - [ ] Entidade presa em porta ou objeto: detector de travamento e reposicionamento fora da visão.
-- [ ] Nascer em cima do jogador ou na frente da entrada: raio mínimo e carência de 8 s.
-- [ ] Captura através de parede ou vidro: exigir distância **e** linha de visão.
-- [ ] Captura repetida sem saída: carência e reinício longe.
+- [x] Nascer em cima do jogador ou na frente da entrada: raio mínimo e carência de 8 s.
+- [x] Captura através de parede ou vidro: exigir distância **e** linha de visão.
+- [x] Captura repetida sem saída: carência e reinício longe.
 - [ ] Entrar na Sala dos Fundos durante a perseguição: a entidade desiste e não fica parada na porta.
 - [ ] Música oscilando no limite: suavização do `medo`.
 - [ ] Medo alto através de parede: usar distância do caminho.
@@ -40,19 +40,19 @@ Ainda não há código, então esta é uma vistoria **do projeto**: os problemas
 - [ ] Item caído na água ou fora do mapa reaparece no lugar original.
 - [ ] Nenhuma ordem de ações deixa o andar impossível de terminar.
 - [ ] Balão, disjuntor ou válvula errados podem ser desfeitos.
-- [ ] Sair e voltar no meio do ritual mantém o estado correto.
-- [ ] Ser capturado dentro da casa do andar 1 ou no tanque do andar 3 não deixa porta ou água no estado errado.
-- [ ] Opção "Reiniciar andar" sempre disponível.
+- [x] Sair e voltar no meio do ritual mantém o estado correto.
+- [x] Ser capturado dentro da casa do andar 1 ou no tanque do andar 3 não deixa porta ou água no estado errado.
+- [x] Opção "Reiniciar andar" sempre disponível.
 - [ ] Todo enigma de cor também tem símbolo; todo sinal de som também tem sinal visual.
 - [ ] Câmera instantânea sem limite de fotos (senão o andar 4 pode travar).
 
 ## Salvamento
 - [ ] Salvar só em pontos seguros (entrada, pista, ritual, saída).
-- [ ] Salvamento corrompido: usar a cópia de reserva, nunca tela preta.
-- [ ] Navegador sem espaço ou em modo anônimo: jogar em memória e avisar.
+- [x] Salvamento corrompido: usar a cópia de reserva, nunca tela preta.
+- [x] Navegador sem espaço ou em modo anônimo: jogar em memória e avisar.
 - [ ] Atualização do jogo não apaga o progresso (versão e migração).
 - [ ] Inserir um andar novo no meio não bagunça quem já jogava (`id` fixo).
-- [ ] "Novo jogo" pede confirmação antes de apagar.
+- [x] "Novo jogo" pede confirmação antes de apagar.
 
 ## Desempenho e memória
 - [ ] Trocar de andar libera geometrias, texturas, materiais, sons e corpos físicos.

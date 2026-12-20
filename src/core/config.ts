@@ -1,0 +1,42 @@
+/** Valores de ajuste do jogo (PROMPT.md, seções 6 e 8). */
+export const JOGADOR = {
+  raio: 0.35,
+  andar: 2.5,
+  correr: 4.5,
+  agachado: 1.4,
+  folego: 6,
+  recuperaPorSegundo: 1.5,
+  folegoMinimo: 2,
+  bonusMedo: 1.08,
+  medoDoBonus: 0.75,
+  olhos: 1.65,
+  olhosAgachado: 1.05,
+  pitchMaximo: (85 * Math.PI) / 180,
+} as const;
+
+export const ENTIDADE = {
+  raio: 0.35,
+  rondar: 1.5,
+  isca: 2,
+  perseguir: 3.2,
+  visao: 18,
+  visaoAgachado: 9,
+  meioAngulo: 1.75,
+  sempreNota: 3,
+  ouveCorrendo: 14,
+  ouveAndando: 5,
+  desisteApos: 5,
+  alcanceCaptura: 1.2,
+  alcanceNaCasa: 0.9,
+  largaIsca: 3,
+  ficaNaCasa: 15,
+  pausaDaIsca: 10,
+  presaApos: 2,
+} as const;
+
+export const PARTIDA = {
+  surgeAposSegundos: 90,
+  graca: 8,
+  capturasParaDica: 3,
+  fatorAposDica: 0.85,
+} as const;

@@ -19,6 +19,10 @@ Escolhas feitas na primeira versão do design. Troque o que não gostar.
 ## O que eu acrescentei
 Título provisório "Porta Zero", o Olho como personagem, câmera instantânea, telefone vermelho, diário, Lembranças, três finais, as entidades e a forma de vencer cada uma.
 
+## Na construção do andar 1
+- **Sem Rapier, recast e pmndrs:** colisão, caminho e efeitos ficaram em código próprio e pequeno, mais fácil de testar. Se um andar futuro precisar de física de verdade, revemos.
+- **O Vizinho espera 15 s dentro da casa** antes de sair, e enquanto vai atrás da isca só muda para perseguição se você passar a menos de 3 m. Sem isso, a armadilha ficava difícil demais. Os números estão em `src/core/config.ts`.
+
 ## Pontos de atenção
 - **Publicação:** no plano gratuito, o GitHub Pages exige repositório público. Se ele for privado, publicamos pela Vercel.
 - **Nome:** "Backrooms" é usado por muitos jogos e por um filme da A24. Como nome do repositório não atrapalha; como título publicado, um nome próprio é mais seguro.

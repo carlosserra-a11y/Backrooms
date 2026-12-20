@@ -1,0 +1,166 @@
+import { limitar } from './math';
+
+export interface Armazenamento {
+  getItem(chave: string): string | null;
+  setItem(chave: string, valor: string): void;
+  removeItem(chave: string): void;
+}
+
+export interface Save {
+  versao: 1;
+  concluidos: string[];
+  lembrancas: string[];
+  olhos: string[];
+  /** Andar em andamento; o conteúdo de `estado` é validado pelo próprio andar. */
+  andar: { id: string; estado: unknown } | null;
+}
+
+export const QUALIDADES = ['auto', 'baixo', 'medio', 'alto', 'ultra'] as const;
+export type Qualidade = (typeof QUALIDADES)[number];
+
+export interface Opcoes {
+  qualidade: Qualidade;
+  fov: number;
+  sensibilidade: number;
+  inverterY: boolean;
+  volumeGeral: number;
+  volumeMusica: number;
+  volumeEfeitos: number;
+  volumeVoz: number;
+  balanco: boolean;
+  tremor: boolean;
+  psicodelia: number;
+  reduzirFlashes: boolean;
+}
+
+export const savePadrao = (): Save => ({ versao: 1, concluidos: [], lembrancas: [], olhos: [], andar: null });
+
+export const opcoesPadrao = (): Opcoes => ({
+  qualidade: 'auto',
+  fov: 75,
+  sensibilidade: 1,
+  inverterY: false,
+  volumeGeral: 0.8,
+  volumeMusica: 0.8,
+  volumeEfeitos: 0.9,
+  volumeVoz: 0.9,
+  balanco: true,
+  tremor: true,
+  psicodelia: 1,
+  reduzirFlashes: false,
+});
+
+const CHAVE = 'portazero.save';
+const BACKUP = 'portazero.save.bak';
+const CHAVE_OPCOES = 'portazero.opcoes';
+const TESTE = 'portazero.teste';
+
+const objeto = (bruto: string | null): Record<string, unknown> | null => {
+  if (!bruto) return null;
+  try {
+    const valor: unknown = JSON.parse(bruto);
+    return valor && typeof valor === 'object' ? (valor as Record<string, unknown>) : null;
+  } catch {
+    return null; // JSON corrompido: quem chamou tenta o backup.
+  }
+};
+
+const textos = (n: unknown): string[] => (Array.isArray(n) ? n.filter((t) => typeof t === 'string') : []);
+
+function lerSave(bruto: string | null): Save | null {
+  const o = objeto(bruto);
+  if (!o || o.versao !== 1) return null;
+  const andar = o.andar as Save['andar'];
+  return {
+    versao: 1,
+    concluidos: textos(o.concluidos),
+    lembrancas: textos(o.lembrancas),
+    olhos: textos(o.olhos),
+    andar: andar && typeof andar.id === 'string' ? andar : null,
+  };
+}
+
+function lerOpcoes(bruto: string | null): Opcoes {
+  const o = objeto(bruto) ?? {};
+  const base = opcoesPadrao();
+  const numero = (chave: keyof Opcoes, min: number, max: number): number => {
+    const n = o[chave];
+    return typeof n === 'number' && Number.isFinite(n) ? limitar(n, min, max) : (base[chave] as number);
+  };
+  const logico = (chave: keyof Opcoes): boolean =>
+    typeof o[chave] === 'boolean' ? (o[chave] as boolean) : (base[chave] as boolean);
+  return {
+    qualidade: QUALIDADES.includes(o.qualidade as Qualidade) ? (o.qualidade as Qualidade) : base.qualidade,
+    fov: numero('fov', 60, 100),
+    sensibilidade: numero('sensibilidade', 0.2, 3),
+    inverterY: logico('inverterY'),
+    volumeGeral: numero('volumeGeral', 0, 1),
+    volumeMusica: numero('volumeMusica', 0, 1),
+    volumeEfeitos: numero('volumeEfeitos', 0, 1),
+    volumeVoz: numero('volumeVoz', 0, 1),
+    balanco: logico('balanco'),
+    tremor: logico('tremor'),
+    psicodelia: numero('psicodelia', 0, 1),
+    reduzirFlashes: logico('reduzirFlashes'),
+  };
+}
+
+/** Save com backup; se o navegador bloquear o armazenamento, segue em memória. */
+export function criarDeposito(armazenamento: Armazenamento | null) {
+  let persistente = armazenamento !== null;
+  let emMemoria: Save | null = null;
+  let opcoesEmMemoria: Opcoes | null = null;
+
+  const ler = (chave: string): string | null => {
+    try {
+      return armazenamento?.getItem(chave) ?? null;
+    } catch {
+      persistente = false;
+      return null;
+    }
+  };
+  const escrever = (chave: string, valor: string): void => {
+    try {
+      armazenamento?.setItem(chave, valor);
+    } catch {
+      persistente = false; // A interface avisa o jogador (save só em memória).
+    }
+  };
+
+  // Descobre já na abertura se o navegador recusa gravar (cota cheia, modo restrito).
+  escrever(TESTE, '1');
+
+  return {
+    get persistente() {
+      return persistente;
+    },
+    carregar(): Save {
+      if (!persistente && emMemoria) return structuredClone(emMemoria);
+      return lerSave(ler(CHAVE)) ?? lerSave(ler(BACKUP)) ?? savePadrao();
+    },
+    gravar(save: Save): void {
+      emMemoria = structuredClone(save);
+      const anterior = ler(CHAVE);
+      if (anterior && lerSave(anterior)) escrever(BACKUP, anterior);
+      escrever(CHAVE, JSON.stringify(save));
+    },
+    apagar(): void {
+      emMemoria = null;
+      try {
+        armazenamento?.removeItem(CHAVE);
+        armazenamento?.removeItem(BACKUP);
+      } catch {
+        persistente = false;
+      }
+    },
+    carregarOpcoes(): Opcoes {
+      return opcoesEmMemoria ?? lerOpcoes(ler(CHAVE_OPCOES));
+    },
+    gravarOpcoes(opcoes: Opcoes): void {
+      opcoesEmMemoria = { ...opcoes };
+      escrever(CHAVE_OPCOES, JSON.stringify(opcoes));
+    },
+  };
+}
+
+export type Deposito = ReturnType<typeof criarDeposito>;

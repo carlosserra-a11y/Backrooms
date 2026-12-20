@@ -2,7 +2,31 @@
 
 Jogo 3D de suspense psicológico, em primeira e terceira pessoa. Cada porta leva a um andar de uma estética diferente, com uma entidade que só é vencida descobrindo a regra dela.
 
-**Situação:** design pronto, código ainda não começado.
+**Situação:** Sala Zero e andar 1 (Dream Core) jogáveis. Os andares 2 a 11 ainda não existem.
+
+## Jogar no computador
+Precisa do [Node.js](https://nodejs.org) (testado na versão 24).
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+Abra o endereço que aparecer no terminal (`http://localhost:5199`).
+
+| Ação | Tecla |
+|---|---|
+| Andar / correr / agachar | W A S D / Shift / C |
+| Olhar | Mouse (ou setas ← →) |
+| Interagir | E |
+| Câmera instantânea | Segurar botão direito e clicar |
+| Lanterna / trocar 1ª e 3ª pessoa | F / V |
+| Diário / pausa | Tab / Esc |
+
+Testes: `npm test`. Versão final: `npm run build`.
 
 ## Andares
 1. Dream Core
@@ -24,7 +48,4 @@ Novos andares entram nas atualizações.
 - [docs/VISTORIA.md](docs/VISTORIA.md): bugs possíveis e como evitar
 - [docs/DECISOES.md](docs/DECISOES.md): escolhas para conferir
 
-## Como começar
-Abra o Claude Code nesta pasta e envie:
-
-> Leia o PROMPT.md e o docs/VISTORIA.md e comece a Fase 0.
+- [CREDITS.md](CREDITS.md): origem de imagens, sons e bibliotecas

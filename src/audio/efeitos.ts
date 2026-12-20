@@ -1,0 +1,107 @@
+import type { Vec2 } from '../core/math';
+import type { NomeSom } from '../floors/tipos';
+import type { Canal, Motor } from './motor';
+
+interface Nota {
+  freq: number;
+  dur: number;
+  vol: number;
+  atraso?: number;
+  forma?: OscillatorType;
+  ate?: number;
+}
+
+interface Chiado {
+  dur: number;
+  vol: number;
+  filtro: number;
+  atraso?: number;
+  ate?: number;
+}
+
+/** Todos os efeitos são sintetizados na hora: nenhum arquivo de áudio. */
+export class Efeitos {
+  constructor(private readonly motor: Motor) {}
+
+  private envelope(dur: number, vol: number, atraso: number, destino: AudioNode): GainNode {
+    const ctx = this.motor.ctx!;
+    const g = ctx.createGain();
+    const t = ctx.currentTime + atraso;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    g.connect(destino);
+    return g;
+  }
+
+  private nota(n: Nota, destino: AudioNode): void {
+    const ctx = this.motor.ctx!;
+    const t = ctx.currentTime + (n.atraso ?? 0);
+    const osc = ctx.createOscillator();
+    osc.type = n.forma ?? 'sine';
+    osc.frequency.setValueAtTime(n.freq, t);
+    if (n.ate) osc.frequency.exponentialRampToValueAtTime(n.ate, t + n.dur);
+    osc.connect(this.envelope(n.dur, n.vol, n.atraso ?? 0, destino));
+    osc.start(t);
+    osc.stop(t + n.dur + 0.05);
+  }
+
+  private chiado(c: Chiado, destino: AudioNode): void {
+    const ctx = this.motor.ctx!;
+    const t = ctx.currentTime + (c.atraso ?? 0);
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = this.motor.ruido();
+    fonte.loop = true;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'bandpass';
+    filtro.frequency.setValueAtTime(c.filtro, t);
+    if (c.ate) filtro.frequency.exponentialRampToValueAtTime(c.ate, t + c.dur);
+    fonte.connect(filtro).connect(this.envelope(c.dur, c.vol, c.atraso ?? 0, destino));
+    fonte.start(t);
+    fonte.stop(t + c.dur + 0.05);
+  }
+
+  private tocarEm(canal: Canal, pos: Vec2 | undefined, notas: Nota[], chiados: Chiado[] = []): void {
+    const destino = this.motor.destino(canal, pos);
+    if (!destino) return;
+    for (const n of notas) this.nota(n, destino);
+    for (const c of chiados) this.chiado(c, destino);
+  }
+
+  tocar(nome: NomeSom, pos?: Vec2): void {
+    const receitas: Record<NomeSom, () => void> = {
+      porta: () => this.tocarEm('efeitos', pos, [{ freq: 90, ate: 55, dur: 0.3, vol: 0.5, atraso: 0.25 }], [{ filtro: 500, ate: 900, dur: 0.35, vol: 0.25 }]),
+      estrondo: () => this.tocarEm('efeitos', pos, [{ freq: 70, ate: 30, dur: 0.6, vol: 1 }], [{ filtro: 300, dur: 0.4, vol: 0.9 }]),
+      interruptor: () => this.tocarEm('efeitos', pos, [{ freq: 1800, dur: 0.04, vol: 0.3, forma: 'square' }], [{ filtro: 2500, dur: 0.05, vol: 0.4 }]),
+      pegar: () => this.tocarEm('efeitos', pos, [{ freq: 660, dur: 0.25, vol: 0.3 }, { freq: 990, dur: 0.4, vol: 0.25, atraso: 0.12 }]),
+      telefone: () => this.tocarEm('voz', pos, [0, 0.5].flatMap((atraso) => [440, 480].map((freq) => ({ freq, dur: 0.35, vol: 0.18, atraso })))),
+      janela: () => this.tocarEm('efeitos', pos, [], [{ filtro: 1200, ate: 300, dur: 0.5, vol: 0.35 }]),
+      vitoria: () => this.tocarEm('efeitos', pos, [523, 659, 784, 1047, 1319].map((freq, i) => ({ freq, dur: 1.4, vol: 0.22, atraso: i * 0.22 }))),
+      obturador: () => this.tocarEm('efeitos', pos, [], [{ filtro: 3000, dur: 0.06, vol: 0.6 }, { filtro: 1800, dur: 0.09, vol: 0.5, atraso: 0.1 }]),
+    };
+    receitas[nome]();
+  }
+
+  passo(correndo: boolean, agachado: boolean): void {
+    const vol = correndo ? 0.3 : agachado ? 0.05 : 0.14;
+    this.tocarEm('efeitos', undefined, [], [{ filtro: 380 + Math.random() * 120, dur: 0.09, vol }]);
+  }
+
+  /** Três batidas: a assinatura do Vizinho. */
+  batidas(pos?: Vec2, vol = 0.8): void {
+    this.tocarEm('efeitos', pos, [0, 0.42, 0.84].map((atraso) => ({ freq: 140, ate: 80, dur: 0.16, vol, atraso })));
+  }
+
+  coracao(medo: number): void {
+    const vol = 0.15 + 0.45 * medo;
+    this.tocarEm('efeitos', undefined, [0, 0.18].map((atraso) => ({ freq: 62, ate: 40, dur: 0.14, vol, atraso })));
+  }
+
+  respiracao(medo: number): void {
+    this.tocarEm('voz', undefined, [], [{ filtro: 700, ate: 1100, dur: 0.5, vol: 0.05 + 0.1 * medo }]);
+  }
+
+  captura(): void {
+    this.tocarEm('efeitos', undefined, [{ freq: 80, ate: 640, dur: 1.2, vol: 0.5, forma: 'triangle' }], [{ filtro: 200, ate: 3000, dur: 1.2, vol: 0.4 }]);
+  }
+}
