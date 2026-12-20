@@ -62,6 +62,16 @@ Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = co
 - [ ] Água e espelhos com qualidade reduzida no preset Baixo.
 - [ ] Nenhum arquivo acima de 100 MB (limite do GitHub).
 
+## Casas, menu e arquivos
+- [x] Dá para entrar andando em cada uma das nove casas, e a porta fechada bloqueia (teste automático).
+- [x] Todo lugar importante tem caminho a partir da entrada, com móveis e árvores no mapa.
+- [x] Não dá para fechar a porta com o Vizinho dentro ou no vão.
+- [x] Ele nunca surge nem escolhe destino dentro de uma casa fechada.
+- [x] Escondido, o jogador não é capturado através da porta.
+- [x] Cada arquivo de save é independente; quem já jogava continua no arquivo 1.
+- [x] Câmera em 3ª pessoa não entra na copa das árvores.
+- [ ] Jogar o andar 1 inteiro com mouse de verdade e com som (só o usuário consegue).
+
 ## Interface
 - [ ] Apertar E várias vezes na porta não duplica a transição.
 - [ ] Pausar, abrir o diário ou perder o foco durante a transição.

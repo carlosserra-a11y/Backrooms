@@ -104,6 +104,9 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **Entidade: O Vizinho.** Alto, com uma janelinha acesa no lugar do rosto. Anda devagar e só quer entrar.
 - **Como vencer (atrair e trancar):** achar a única casa com a porta aberta, acender as 3 luzes dela, deixá-lo entrar, sair pela janela e fechar a porta.
 - **Aprende-se:** interagir, fugir, ler pistas. A **câmera instantânea** está sobre uma cadeira na entrada, no único caminho, e é impossível seguir sem pegá-la.
+- **Casas:** dá para entrar em todas. São nove, além da casa do ritual, cada uma com um tema por dentro (sala, quarto, cozinha, brinquedos, música, estudo), móveis, janelas de vidro, telhado, varanda e jardineiras. As portas abrem e fecham.
+- **Esconderijo:** com a porta fechada, o Vizinho não entra. Ele bate três vezes, espera cerca de 9 s e vai embora. Abrir a porta enquanto ele bate é um erro.
+- **Desenhos:** um desenho de criança por casa conta a história dele. Vão para o Diário; achar os nove revela que a casa acesa era a sua.
 
 ### Andar 2: Backroom (`backroom`)
 - **Visual:** corredores amarelos sem fim, carpete úmido, pilares, placas de luz no teto, cadeira cravada na parede, buraco no chão com cadeiras, cabos, monitor de computador antigo com texto verde, telefone vermelho, mezanino com alguém parado lá em cima, teto aberto para um céu com uma porta.
@@ -203,7 +206,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 2. **Telefone vermelho:** toca em momentos de calma com recados estranhos e, se você travar, com dicas.
 3. **Diário com desenhos:** guarda pistas, fotos e um mapa rabiscado do que você já viu.
 4. **TVs de tubo:** pontos de salvamento que às vezes mostram você de costas.
-5. **O Olho:** aparece em cada andar. Quanto mais você olha, mais ele se aproxima (só visual).
+5. **O Olho:** aparece em cada andar. Quanto mais você olha, mais ele se aproxima (só visual). Ele pisca, a pupila dilata com o medo, e no andar 1 dois olhos menores se abrem a cada luz acesa.
 6. **Objetos vivos:** balões, boias, cadeiras, portas e interruptores respondem ao toque.
 7. **Portas que batem** ao longe quando você demora.
 8. **Lembranças:** 1 escondida por andar, que muda o final.
@@ -222,7 +225,10 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 
 ## 11. Menus, conforto e segurança
 
-- Tela inicial, Continuar, Novo jogo, Escolher andar (liberados), Opções, Créditos.
+- **Entrada:** uma porta vermelha que se abre. Depois, o menu com o andar 1 vivo ao fundo (câmera passeando, o Olho no céu, o Vizinho parado na vila).
+- Menu: Continuar, Jogar, Escolher andar (liberados), Opções, Créditos.
+- **Antes de entrar:** escolher a visão (1ª ou 3ª pessoa, gravada nas opções) e um dos **3 arquivos de save**, com andar, luzes, desenhos e tempo jogado. Apagar pede confirmação.
+- Configurações em abas: Vídeo (qualidade, visão, campo de visão, tela cheia), Áudio, Controles e Conforto.
 - **Aviso de fotossensibilidade** antes do menu e opção **Reduzir flashes e distorção**.
 - Opções de conforto: tremor de câmera, balanço de cabeça, efeitos psicodélicos (0 a 100%), sensibilidade, inverter Y, campo de visão.
 - Legendas para falas e sons importantes, com a direção ("respiração à esquerda").
@@ -234,7 +240,8 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 - **TypeScript + Vite + Three.js** (WebGL2)
 - Colisão própria no plano do chão (círculo contra caixas), em passo fixo. Sem motor de física: o jogo não tem pulo nem queda.
 - Caminho das entidades por grade + A* com suavização.
-- Efeitos de tela com o `EffectComposer` do próprio Three.js (bloom + um shader do medo).
+- Efeitos de tela com o `EffectComposer` do próprio Three.js (bloom + um shader do medo), com MSAA 4x.
+- Cenário fixo juntado em poucas malhas por acabamento (`src/render/obra.ts`); céu e olhos desenhados por shader.
 - **Web Audio** para música em camadas e som 3D, tudo sintetizado.
 - **Vitest** para a lógica; teste no navegador pela API de depuração (só em desenvolvimento). Playwright entra junto com a publicação.
 - Imagens e modelos gerados por código. Arquivos glTF/KTX2 só se um andar precisar.
