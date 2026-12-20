@@ -240,7 +240,8 @@ export class Andar1 implements FaseSim {
     this.medirEm -= dt;
     if (!ameaca) this.distancia = Infinity;
     else if (this.medirEm <= 0) {
-      const caminho = acharCaminho(this.grade, this.entidade.pos, this.jogador.pos);
+      // Em casa fechada não há caminho: nem vale a pena procurar.
+      const caminho = this.dentroDeCasaFechada(this.jogador.pos) ? null : acharCaminho(this.grade, this.entidade.pos, this.jogador.pos);
       this.distancia = caminho
         ? comprimentoCaminho(this.entidade.pos, caminho)
         : dist(this.entidade.pos, this.jogador.pos) * 1.5;

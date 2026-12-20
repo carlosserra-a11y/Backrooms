@@ -68,8 +68,10 @@ function perceber(e: Entidade, ctx: ContextoEntidade): { vendo: boolean; ouvindo
     d <= alcance &&
     (d < ENTIDADE.sempreNota || angulo <= ENTIDADE.meioAngulo) &&
     temLinhaDeVisao(e.pos, j.pos, ctx.caixas);
+  // Casa fechada abafa o som. Sem isto ela "ouve", não acha caminho e trava na porta.
   const ouvindo =
-    (j.correndo && d < ENTIDADE.ouveCorrendo) || (j.movendo && !j.agachado && d < ENTIDADE.ouveAndando);
+    !ctx.proibido?.(j.pos) &&
+    ((j.correndo && d < ENTIDADE.ouveCorrendo) || (j.movendo && !j.agachado && d < ENTIDADE.ouveAndando));
   return { vendo, ouvindo };
 }
 
@@ -174,6 +176,10 @@ function andar(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
   if (recalcularEm <= 0 || caminho.length === 0) {
     caminho = acharCaminho(ctx.grade, e.pos, e.alvo) ?? [];
     recalcularEm = 0.4;
+    // Vãos estreitos ficam fora da grade: caçando e com a presa à vista, vai direto.
+    const fim = caminho.at(-1);
+    const semSaida = !fim || dist(fim, e.alvo) > 0.5;
+    if (semSaida && e.modo === 'perseguindo' && temLinhaDeVisao(e.pos, e.alvo, ctx.caixas)) caminho = [e.alvo];
   }
   while (caminho.length > 1 && dist(e.pos, caminho[0]!) < 0.2) caminho = caminho.slice(1);
   const proximo = caminho[0];
@@ -196,6 +202,7 @@ export function passoEntidade(e: Entidade, ctx: ContextoEntidade, dt: number): E
 
 export function capturou(e: Entidade, jogador: Vec2, caixas: readonly Caixa[]): boolean {
   if (inativa(e)) return false;
-  const alcance = e.modo === 'na_casa' ? ENTIDADE.alcanceNaCasa : ENTIDADE.alcanceCaptura;
+  const barrada = e.modo === 'perseguindo' && e.presaPor > 0.4;
+  const alcance = e.modo === 'na_casa' ? ENTIDADE.alcanceNaCasa : barrada ? ENTIDADE.alcanceEsticado : ENTIDADE.alcanceCaptura;
   return dist(e.pos, jogador) < alcance && temLinhaDeVisao(e.pos, jogador, caixas);
 }

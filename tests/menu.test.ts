@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { savePadrao } from '../src/core/save';
-import { resumoDoArquivo, tempoLegivel } from '../src/ui/resumo';
+import { confirmaApagar, resumoDoArquivo, tempoLegivel } from '../src/ui/resumo';
 
 describe('resumo de um arquivo no menu', () => {
   test('arquivo vazio', () => {
@@ -18,7 +18,7 @@ describe('resumo de um arquivo no menu', () => {
 
   test('andar vencido', () => {
     const save = { ...savePadrao(), concluidos: ['dreamcore'], tempo: 3725 };
-    expect(resumoDoArquivo(save)).toEqual({ vazio: false, titulo: 'Andar 1 vencido', detalhe: '1 h 02 min' });
+    expect(resumoDoArquivo(save)).toEqual({ vazio: false, vencido: true, titulo: 'Andar 1 vencido', detalhe: '1 h 02 min' });
   });
 
   test('tempo legível', () => {
@@ -26,4 +26,9 @@ describe('resumo de um arquivo no menu', () => {
     expect(tempoLegivel(59)).toBe('0 min');
     expect(tempoLegivel(3600)).toBe('1 h 00 min');
   });
+});
+
+test('um duplo clique não confirma o apagar', () => {
+  expect(confirmaApagar(1000, 1180)).toBe(false);
+  expect(confirmaApagar(1000, 1900)).toBe(true);
 });

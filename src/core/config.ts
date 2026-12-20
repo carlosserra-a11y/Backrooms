@@ -27,6 +27,8 @@ export const ENTIDADE = {
   ouveAndando: 5,
   desisteApos: 5,
   alcanceCaptura: 1.2,
+  /** Barrada por um móvel e te vendo, ela estica o braço. */
+  alcanceEsticado: 1.8,
   alcanceNaCasa: 0.9,
   largaIsca: 3,
   ficaNaCasa: 15,

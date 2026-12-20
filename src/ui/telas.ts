@@ -4,7 +4,7 @@ import { FICHAS } from '../app/galeria';
 import { PISTAS } from '../textos';
 import { botao, el } from './dom';
 import { painelDeOpcoes } from './opcoes';
-import type { Resumo } from './resumo';
+import { confirmaApagar, type Resumo } from './resumo';
 
 export interface AcoesDeMenu {
   entrar(): void;
@@ -94,7 +94,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     const resumo = acoes.resumo(n);
     const continuar = resumo.vazio
       ? []
-      : [botao('Continuar', () => acoes.jogarArquivo(n), 'botao destaque'), nota(`Arquivo ${n} · ${resumo.titulo} · ${resumo.detalhe}`)];
+      : [botao(resumo.vencido ? 'Jogar de novo' : 'Continuar', () => acoes.jogarArquivo(n), 'botao destaque'), nota(`Arquivo ${n} · ${resumo.titulo} · ${resumo.detalhe}`)];
     abrir('menu principal', [
       el('p', 'chamada', 'ele ainda está esperando'),
       titulo('Porta Zero'),
@@ -108,6 +108,8 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       ]),
     ]);
   }
+
+  let apagarArmadoEm = 0;
 
   /** Antes de entrar: a visão e o arquivo de save. */
   function entrada(escolhido: Arquivo, foco = '.cartao.marcado', confirmando = false): void {
@@ -123,7 +125,11 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     const apagar = botao(
       confirmando ? 'Apagar mesmo? Clique de novo' : 'Apagar este arquivo',
       () => {
-        if (!confirmando) return entrada(escolhido, '.apagar', true);
+        if (!confirmando) {
+          apagarArmadoEm = performance.now();
+          return entrada(escolhido, '.apagar', true);
+        }
+        if (!confirmaApagar(apagarArmadoEm, performance.now())) return;
         acoes.apagarArquivo(escolhido);
         entrada(escolhido);
       },
@@ -138,7 +144,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
         secao('Onde guardar'),
         arquivos,
         el('nav', 'fileira', [
-          botao(resumo.vazio ? 'Começar' : 'Continuar', () => acoes.jogarArquivo(escolhido), 'botao destaque'),
+          botao(resumo.vazio ? 'Começar' : resumo.vencido ? 'Jogar de novo' : 'Continuar', () => acoes.jogarArquivo(escolhido), 'botao destaque'),
           ...(resumo.vazio ? [] : [apagar]),
           botao('Configurações', () => opcoes(() => entrada(escolhido))),
           botao('Voltar', () => principal()),

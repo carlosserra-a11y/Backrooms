@@ -14,5 +14,7 @@ export function botao(rotulo: string, aoClicar: () => void, classe = 'botao'): H
   const b = el('button', classe, rotulo);
   b.type = 'button';
   b.addEventListener('click', aoClicar);
+  // Enter segurado não dispara o botão em rajada.
+  b.addEventListener('keydown', (e) => e.repeat && e.preventDefault());
   return b;
 }
