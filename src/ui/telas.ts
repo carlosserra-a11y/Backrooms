@@ -1,6 +1,6 @@
 import { ARQUIVOS, type Arquivo, type Opcoes } from '../core/save';
 import { ANDARES } from '../floors/registro';
-import { ENTIDADES } from '../render/entidades';
+import { FICHAS } from '../app/galeria';
 import { PISTAS } from '../textos';
 import { botao, el } from './dom';
 import { painelDeOpcoes } from './opcoes';
@@ -102,7 +102,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
         ...continuar,
         botao('Jogar', () => entrada(n), resumo.vazio ? 'botao destaque' : 'botao'),
         botao('Escolher andar', () => andares()),
-        botao('Bestiário', () => bestiario(0)),
+        botao('Galeria', () => galeria(0)),
         botao('Opções', () => opcoes(() => principal())),
         botao('Créditos', () => creditos()),
       ]),
@@ -148,20 +148,20 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     );
   }
 
-  function bestiario(indice: number, foco = '.proxima'): void {
-    const total = ENTIDADES.length;
-    const ficha = ENTIDADES[indice]!;
+  function galeria(indice: number, foco = '.proxima'): void {
+    const total = FICHAS.length;
+    const ficha = FICHAS[indice]!;
     acoes.verEntidade(indice);
     abrir(
       'menu bestiario',
       [
-        el('p', 'chamada', `andar ${indice + 1} · ${ficha.andar}`),
+        el('p', 'chamada', ficha.andar),
         titulo(ficha.nome),
         nota(ficha.texto),
-        nota(indice === 0 ? 'Já está esperando por você.' : 'Chega numa próxima atualização.'),
+        ...(indice > 1 ? [nota('Este andar chega numa próxima atualização.')] : []),
         el('nav', 'fileira', [
-          botao('Anterior', () => bestiario((indice + total - 1) % total, '.anterior'), 'botao anterior'),
-          botao('Próxima', () => bestiario((indice + 1) % total), 'botao destaque proxima'),
+          botao('Anterior', () => galeria((indice + total - 1) % total, '.anterior'), 'botao anterior'),
+          botao('Próxima', () => galeria((indice + 1) % total), 'botao destaque proxima'),
           botao('Voltar', () => acoes.sair()),
         ]),
       ],

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Caixa } from '../core/colisao';
+import { grao, sombraMacia } from './texturas';
 
 /** O que o laço principal precisa de uma cena. */
 export interface Cena {
@@ -7,8 +8,29 @@ export interface Cena {
   atualizar(dt: number, tempo: number): void;
 }
 
-export const fosco = (cor: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) =>
-  new THREE.MeshStandardMaterial({ color: cor, roughness: 0.9, ...extra });
+let graoComum: THREE.Texture | null = null;
+
+/** A própria textura vira relevo; quem não tem textura ganha um grão fino. */
+export function fosco(cor: THREE.ColorRepresentation, extra: THREE.MeshStandardMaterialParameters = {}) {
+  const liso = Boolean(extra.emissive || extra.transparent) || typeof document === 'undefined';
+  const relevo = extra.map ?? (liso ? null : (graoComum ??= grao()));
+  return new THREE.MeshStandardMaterial({
+    color: cor,
+    roughness: 0.9,
+    ...(relevo ? { bumpMap: relevo, bumpScale: extra.map ? 1.6 : 0.7 } : {}),
+    ...extra,
+  });
+}
+
+export function sombraDeContato(raio: number): THREE.Mesh {
+  const mancha = new THREE.Mesh(
+    new THREE.PlaneGeometry(raio * 2, raio * 2),
+    new THREE.MeshBasicMaterial({ map: sombraMacia(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
+  );
+  mancha.rotation.x = -Math.PI / 2;
+  mancha.position.y = 0.025;
+  return mancha;
+}
 
 export function malha(
   geometria: THREE.BufferGeometry,

@@ -37,6 +37,14 @@ export const SHADER_DO_MEDO = {
       );
       float cinza = dot(cor, vec3(0.299, 0.587, 0.114));
       cor = mix(vec3(cinza), cor, 1.04 + 0.4 * medo);
+      // Nitidez leve e acabamento de filme: mais contraste, sombra fria e luz quente.
+      vec2 ponto = 1.0 / vec2(textureSize(tDiffuse, 0));
+      vec3 vizinhos = texture2D(tDiffuse, uv + vec2(ponto.x, 0.0)).rgb + texture2D(tDiffuse, uv - vec2(ponto.x, 0.0)).rgb
+        + texture2D(tDiffuse, uv + vec2(0.0, ponto.y)).rgb + texture2D(tDiffuse, uv - vec2(0.0, ponto.y)).rgb;
+      cor += (texture2D(tDiffuse, uv).rgb - vizinhos * 0.25) * 0.35;
+      cor = clamp(cor, 0.0, 1.0);
+      cor = mix(cor, cor * cor * (3.0 - 2.0 * cor), 0.22);
+      cor *= mix(vec3(0.94, 0.98, 1.08), vec3(1.04, 1.01, 0.96), smoothstep(0.1, 0.75, cinza));
       float pulso = 0.5 + 0.5 * sin(tempo * (3.0 + 5.0 * medo));
       float borda = smoothstep(0.25, 0.9 - 0.25 * medo - 0.06 * medo * pulso, length(centro));
       cor *= 1.0 - borda * (0.3 + 0.6 * medo);

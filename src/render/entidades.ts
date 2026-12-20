@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { criarRng } from '../core/rng';
-import { capsula, cone, esfera, grupoEm, luminoso, osso, torneado } from './anatomia';
-import { bloco, fosco, malha } from './malhas';
+import { capsula, cone, enrugar, esfera, grupoEm, luminoso, osso, torneado } from './anatomia';
+import { bloco, fosco, malha, sombraDeContato } from './malhas';
 
 /**
  * As entidades dos onze andares: desenhos originais, de silhueta forte.
@@ -86,6 +86,7 @@ function vizinho(): Modelo {
   const quadril = grupoEm(0, 1.3, 0);
   const tronco = torneado([[0.02, -0.1], [0.2, 0], [0.11, 0.3], [0.25, 0.68], [0.2, 0.82], [0.05, 0.9]], roupa);
   tronco.scale.z = 0.66;
+  enrugar(tronco, 0.028, 5);
   const costelas = [0.42, 0.53, 0.64].map((y, i) => {
     const arco = malha(new THREE.TorusGeometry(0.15 + i * 0.028, 0.013, 6, 24, Math.PI * 1.25), osso_, 0, y, -0.02);
     arco.rotation.set(Math.PI / 2, 0, Math.PI * 0.875 + Math.PI);
@@ -196,6 +197,7 @@ function banhista(): Modelo {
   const pele = fosco('#9fb6ad', { roughness: 0.25 });
   const escuro = fosco('#06100f', { roughness: 0.2 });
   const tronco = torneado([[0.02, 0.6], [0.34, 0.75], [0.46, 1.1], [0.36, 1.5], [0.2, 1.72], [0.05, 1.78]], pele);
+  enrugar(tronco, 0.035, 13);
   const boia = malha(new THREE.TorusGeometry(0.52, 0.11, 14, 36), fosco('#c2547a', { roughness: 0.35 }), 0, 0.95, 0);
   boia.rotation.x = Math.PI / 2;
   const rng = criarRng(33);
@@ -292,11 +294,13 @@ function animador(): Modelo {
 /** 6. Quem Chama Para o Jantar: avental, coque e um rosto que é só a boca chamando. */
 function quemChama(): Modelo {
   const vestido = fosco('#5a3b3a', { roughness: 1 });
-  const pele = fosco('#2b1d1c', { roughness: 0.8 });
+  const pele = fosco('#6e5750', { roughness: 0.8 });
   const breu = fosco('#000000');
   const saia = torneado([[0.55, 0.02], [0.4, 0.45], [0.17, 1.15], [0.27, 1.55], [0.18, 1.72], [0.05, 1.76]], vestido);
   const boca = esfera(0.09, breu, 0, -0.06, -0.17);
-  const cabeca = grupoEm(0, 1.98, 0, esfera(0.2, pele), esfera(0.11, breu, 0, 0.19, 0.1), boca);
+  enrugar(saia, 0.045, 17);
+  const vistas = [-0.07, 0.07].map((x) => esfera(0.022, luminoso('#ffe9c4', 1.8), x, 0.05, -0.185));
+  const cabeca = grupoEm(0, 1.98, 0, esfera(0.2, pele), esfera(0.11, breu, 0, 0.19, 0.1), boca, ...vistas, grupoEm(0, -0.01, -0.235, dentes(0.11, 6, true, fosco('#d8cdbd'), 12)));
   const colher = grupoEm(0, -0.1, 0, capsula(0.02, 0.8, fosco('#8b8f98', { metalness: 0.9, roughness: 0.3 }), 0, -0.45, 0), esfera(0.11, fosco('#8b8f98', { metalness: 0.9, roughness: 0.3 }), 0, -0.92, 0));
   const bracos = [-1, 1].map((lado) => braco(lado, 0.3, 1.6, 0.78, pele, lado > 0 ? colher : garra(pele, breu, 1.25)));
   const avental = bloco(0.34, 0.75, 0.04, fosco('#cfc4ae'), 0, 0.85, -0.31);
@@ -425,6 +429,7 @@ function jardineiro(): Modelo {
   const rng = criarRng(100);
   const corpo = torneado([[0.5, 0.6], [0.62, 1.2], [0.85, 1.9], [0.55, 2.35], [0.1, 2.5]], casca);
   corpo.rotation.x = -0.22;
+  enrugar(corpo, 0.11, 7);
   const folhas = Array.from({ length: 70 }, () => {
     const a = rng() * Math.PI * 2;
     const y = 1.3 + rng() * 1.3;
@@ -511,7 +516,7 @@ export interface Ficha {
   criar: () => Modelo;
 }
 
-export const ENTIDADES: readonly Ficha[] = [
+const FICHAS_BASE: readonly Ficha[] = [
   { andar: 'Dream Core', nome: 'O Vizinho', texto: 'Bate três vezes. Só quer entrar.', altura: 3, criar: vizinho },
   { andar: 'Backroom', nome: 'O Zumbido', texto: 'Existe onde a lâmpada pisca.', altura: 2.8, criar: zumbidoEletrico },
   { andar: 'Pool Room', nome: 'O Banhista', texto: 'Ouve a água se mexer.', altura: 2.3, criar: banhista },
@@ -524,3 +529,13 @@ export const ENTIDADES: readonly Ficha[] = [
   { andar: 'Weed Core', nome: 'O Jardineiro', texto: 'Dorme de pé. Respira a neblina.', altura: 2.8, criar: jardineiro },
   { andar: 'Dark Fantasy', nome: 'O Porteiro', texto: 'Guarda todas as portas. Inclusive a sua.', altura: 4.2, criar: porteiro },
 ];
+
+/** Toda entidade pisa no chão: ganha a sombra de contato. */
+export const ENTIDADES: readonly Ficha[] = FICHAS_BASE.map((ficha) => ({
+  ...ficha,
+  criar: () => {
+    const modelo = ficha.criar();
+    modelo.grupo.add(sombraDeContato(0.75));
+    return modelo;
+  },
+}));

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { reboco, tabuas, tecido, telhas } from './texturas';
+import { grao, reboco, tabuas, tecido, telhas } from './texturas';
+
+/** Usa a mesma textura como relevo. */
+const comRelevo = (map: THREE.Texture, forca: number) => ({ map, bumpMap: map, bumpScale: forca });
 
 /**
  * Canteiro de obras: cada peça entra num "balde" de acabamento e, no fim, cada
@@ -17,13 +20,13 @@ function material(balde: Balde): THREE.Material {
   const base = { vertexColors: true, roughness: 0.85 };
   switch (balde) {
     case 'reboco':
-      return new THREE.MeshStandardMaterial({ ...base, map: reboco() });
+      return new THREE.MeshStandardMaterial({ ...base, ...comRelevo(reboco(), 2.2) });
     case 'parede':
-      return new THREE.MeshStandardMaterial({ ...base, map: tecido() });
+      return new THREE.MeshStandardMaterial({ ...base, ...comRelevo(tecido(), 1.2) });
     case 'piso':
-      return new THREE.MeshStandardMaterial({ ...base, map: tabuas(), roughness: 0.6 });
+      return new THREE.MeshStandardMaterial({ ...base, ...comRelevo(tabuas(), 2), roughness: 0.48 });
     case 'telha':
-      return new THREE.MeshStandardMaterial({ ...base, map: telhas() });
+      return new THREE.MeshStandardMaterial({ ...base, ...comRelevo(telhas(), 3) });
     case 'vidro':
       return new THREE.MeshStandardMaterial({
         vertexColors: true,
@@ -36,7 +39,7 @@ function material(balde: Balde): THREE.Material {
     case 'brilho':
       return new THREE.MeshBasicMaterial({ vertexColors: true });
     default:
-      return new THREE.MeshStandardMaterial(base);
+      return new THREE.MeshStandardMaterial({ ...base, bumpMap: grao(), bumpScale: 0.7 });
   }
 }
 

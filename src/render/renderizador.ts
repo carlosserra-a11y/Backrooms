@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
@@ -44,11 +45,16 @@ export class Renderizador {
   private nivel: Nivel = 'alto';
   private automatico = true;
   private quadrosLentos = 0;
+  /** Luz ambiente de estúdio, bem fraca: dá reflexo a metal, vidro e piso. */
+  private readonly ambiente: THREE.Texture;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     this.webgl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.type = THREE.PCFShadowMap;
+    const pmrem = new THREE.PMREMGenerator(this.webgl);
+    this.ambiente = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
     this.composer = new EffectComposer(this.webgl);
     // O composer desenha fora da tela: sem isto as bordas ficam serrilhadas.
     this.composer.renderTarget1.samples = 4;
@@ -62,6 +68,8 @@ export class Renderizador {
   }
 
   usarCena(scene: THREE.Scene): void {
+    scene.environment = this.ambiente;
+    scene.environmentIntensity = 0.14;
     this.passeCena.scene = scene;
     this.aplicarSombras();
   }

@@ -29,6 +29,28 @@ function granulado(g: CanvasRenderingContext2D, w: number, h: number, forca: num
   }
 }
 
+/** Ruído fino que vira relevo: tira o aspecto de plástico liso das superfícies. */
+export const grao = () => {
+  const t = textura(256, 256, (g, w, h) => {
+    g.fillStyle = '#808080';
+    g.fillRect(0, 0, w, h);
+    granulado(g, w, h, 0.28, 71);
+  });
+  t.colorSpace = THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+};
+
+/** Mancha escura e difusa: o contato do que está em pé com o chão. */
+export const sombraMacia = () =>
+  textura(64, 64, (g, w, h) => {
+    const mancha = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
+    mancha.addColorStop(0, 'rgba(0,0,0,0.7)');
+    mancha.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = mancha;
+    g.fillRect(0, 0, w, h);
+  });
+
 const listras = (cores: [string, string], quantas: number): Desenho => (g, w, h) => {
   for (let i = 0; i < quantas; i++) {
     g.fillStyle = cores[i % 2]!;
@@ -71,6 +93,22 @@ export const carpete = (repetir: [number, number]) =>
       g.fillStyle = '#8a7a3c';
       g.fillRect(0, 0, w, h);
       granulado(g, w, h, 0.2, 11);
+    },
+    repetir,
+  );
+
+/** Placas de forro com juntas e furinhos, como de escritório antigo. */
+export const forro = (repetir: [number, number]) =>
+  textura(
+    128,
+    128,
+    (g, w, h) => {
+      g.fillStyle = '#d8cf9e';
+      g.fillRect(0, 0, w, h);
+      granulado(g, w, h, 0.12, 19);
+      g.strokeStyle = 'rgba(60,50,20,0.45)';
+      g.lineWidth = 3;
+      g.strokeRect(0, 0, w, h);
     },
     repetir,
   );

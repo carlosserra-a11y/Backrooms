@@ -97,7 +97,7 @@ function fita(pontos: [number, number][], largura: number, material: THREE.Mater
   return malhaDoCaminho;
 }
 
-function cerca(): THREE.InstancedMesh {
+function cerca(): THREE.Group {
   const lugares: [number, number][] = [];
   for (let n = -40; n <= 40; n += 1.25) lugares.push([n, -40], [n, 40], [-40, n], [40, n]);
   for (let z = 28; z < 40; z += 0.6) lugares.push([-3, z], [3, z]);
@@ -105,7 +105,15 @@ function cerca(): THREE.InstancedMesh {
   const matriz = new THREE.Matrix4();
   lugares.forEach(([x, z], i) => estacas.setMatrixAt(i, matriz.makeTranslation(x, 0.55, z)));
   estacas.castShadow = true;
-  return estacas;
+  const grupo = new THREE.Group();
+  grupo.add(estacas);
+  const material = fosco('#f4ede6');
+  // Duas travessas por trecho, como numa cerca de verdade.
+  for (const y of [0.38, 0.82]) {
+    for (const s of [-40, 40]) grupo.add(bloco(80, 0.09, 0.05, material, 0, y, s), bloco(0.05, 0.09, 80, material, s, y, 0));
+    for (const x of [-3, 3]) grupo.add(bloco(0.05, 0.09, 11.6, material, x, y, 33.8));
+  }
+  return grupo;
 }
 
 function placaEEscada(): THREE.Group {
@@ -134,18 +142,41 @@ function arvores(): THREE.Group {
     const cor = copas[Math.floor(rng() * copas.length)]!;
     // A copa começa acima de 2,6 m para a câmera em terceira pessoa não entrar nela.
     const copa = 2.7 + 1.1 * tamanho;
-    c.cil(0.16, 0.24, copa, '#8a5f4a', 0, copa / 2, 0);
-    c.bola(1.1 * tamanho, cor, 0, copa, 0);
-    for (const [dx, dy, dz] of [[0.7, -0.35, 0.2], [-0.65, -0.25, -0.25], [0.1, 0.65, -0.1]] as const) {
-      c.bola(0.7 * tamanho, cor, dx * tamanho, copa + dy * tamanho, dz * tamanho);
+    c.cil(0.14, 0.26, copa, '#7a5340', 0, copa / 2, 0);
+    for (const lado of [-1, 1]) c.cil(0.04, 0.09, 1.1, '#7a5340', lado * 0.3, copa - 0.55, 0, 'liso', [0, 0, -lado * 0.75]);
+    c.bola(0.95 * tamanho, cor, 0, copa, 0);
+    // Copa fofa: muitos tufos, mais escuros embaixo e mais claros em cima.
+    for (let i = 0; i < 22; i++) {
+      const volta = i * 2.4;
+      const alto = (i / 21) * 2 - 1;
+      const raio = Math.sqrt(1 - alto * alto * 0.8) * 0.9;
+      const tom = new THREE.Color(cor).multiplyScalar(0.8 + 0.2 * (alto + 1) + rng() * 0.12);
+      const x0 = Math.cos(volta) * raio * tamanho;
+      const z0 = Math.sin(volta) * raio * tamanho;
+      c.bola((0.32 + rng() * 0.2) * tamanho, tom, x0, copa + alto * 0.75 * tamanho, z0);
     }
   }
   return obra.construir();
 }
 
+/** Manchas de tom no gramado, para o chão não parecer um tapete repetido. */
+function manchado(geometria: THREE.PlaneGeometry): THREE.PlaneGeometry {
+  const rng = criarRng(73);
+  const p = geometria.getAttribute('position');
+  const cores = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const [x, y] = [p.getX(i), p.getY(i)];
+    const onda = Math.sin(x * 0.23) * Math.sin(y * 0.19) + Math.sin(x * 0.61 + y * 0.47) * 0.5;
+    const tom = 0.9 + onda * 0.09 + (rng() - 0.5) * 0.12;
+    cores.set([tom, tom * 1.01, tom * 0.94], i * 3);
+  }
+  geometria.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+  return geometria;
+}
+
 export function criarMundo() {
   const grupo = new THREE.Group();
-  const chao = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), fosco('#ffffff', { map: grama([22, 22]) }));
+  const chao = new THREE.Mesh(manchado(new THREE.PlaneGeometry(260, 260, 180, 180)), fosco('#ffffff', { map: grama([22, 22]), vertexColors: true }));
   chao.rotation.x = -Math.PI / 2;
   chao.receiveShadow = true;
   const rosa = fosco('#ffffff', { map: caminho(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });

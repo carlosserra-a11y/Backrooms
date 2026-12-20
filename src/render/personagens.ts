@@ -3,7 +3,7 @@ import type { Entidade } from '../entity/entidade';
 import type { Jogador } from '../player/jogador';
 import { capsula, cone, esfera, grupoEm, osso, torneado } from './anatomia';
 import { ENTIDADES } from './entidades';
-import { bloco, fosco, malha } from './malhas';
+import { bloco, fosco, malha, sombraDeContato } from './malhas';
 import { CANELA, COXA, pose, QUADRIL, type Pose } from './pose';
 
 /** Balanço suave de ângulo para o modelo não "teleportar" a rotação. */
@@ -70,6 +70,12 @@ function cabecaDe(p: Paleta) {
     malha(new THREE.SphereGeometry(0.163, 28, 20, 0, Math.PI * 2, 0, Math.PI / 2.1), p.cabelo, 0, 0.142, 0.012),
     achatada(esfera(0.135, p.cabelo, 0, 0.11, 0.045), 1.08, 1.05, 0.95),
     ...mechas,
+    ...Array.from({ length: 14 }, (_, i) => {
+      const a = -1.45 + (i % 7) * 0.48;
+      const mecha = cone(0.035, 0.11, p.cabelo, Math.sin(a) * 0.13, (i < 7 ? 0.07 : 0.14) + (i % 3) * 0.008, 0.035 + Math.cos(a) * 0.125, 6);
+      mecha.rotation.set(Math.PI - 0.25, a, 0);
+      return mecha;
+    }),
     ...[-0.135, 0.135].map((x) => achatada(esfera(0.055, p.cabelo, x, 0.13, 0.03), 0.55, 1.5, 0.9)),
   );
   grupo.children[grupo.children.length - 1]!.position.y = 0.13;
@@ -95,7 +101,7 @@ function pernaDe(p: Paleta, lado: -1 | 1) {
     -CANELA,
     0,
     achatada(capsula(0.065, 0.12, p.tenis, 0, -0.012, -0.045), 1, 1, 0.82).rotateX(Math.PI / 2),
-    bloco(0.14, 0.032, 0.27, p.sola, 0, -0.064, -0.045),
+    bloco(0.128, 0.026, 0.25, p.sola, 0, -0.058, -0.045),
     capsula(0.053, 0.035, p.tenis, 0, 0.012, 0),
     ...[-0.075, -0.045, -0.015].map((z) => bloco(0.075, 0.008, 0.01, p.camisa, 0, 0.05, z)),
   );
@@ -167,7 +173,7 @@ export function criarProtagonista() {
     pernas[1].coxa,
     coluna,
   );
-  const grupo = grupoEm(0, 0, 0, corpo);
+  const grupo = grupoEm(0, 0, 0, corpo, sombraDeContato(0.42));
 
   let fase = 0;
   let inclinacao = 0;

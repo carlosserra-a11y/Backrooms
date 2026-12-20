@@ -2,8 +2,32 @@ import * as THREE from 'three';
 import { v } from '../core/math';
 import type { FaseSim } from '../floors/tipos';
 import { criarJogador } from '../player/jogador';
-import { ENTIDADES, type Modelo } from '../render/entidades';
+import { ENTIDADES, type Ficha, type Modelo } from '../render/entidades';
 import { descartarCena, fosco, malha } from '../render/malhas';
+import { criarProtagonista } from '../render/personagens';
+
+/** O seu personagem no palco: anda no lugar e, de vez em quando, corre. */
+function voce(): Modelo {
+  const boneco = criarProtagonista();
+  const base = criarJogador(v(0, 0));
+  const grupo = new THREE.Group();
+  grupo.add(boneco.grupo);
+  let antes = 0;
+  return {
+    grupo,
+    animar(tempo, agitacao) {
+      const dt = Math.min(0.1, Math.max(0.001, tempo - antes));
+      antes = tempo;
+      const correndo = agitacao > 0.5;
+      boneco.atualizar({ ...base, movendo: true, correndo, velocidade: correndo ? 3.6 : 1.7 }, dt, agitacao * 0.7, tempo);
+    },
+  };
+}
+
+export const FICHAS: readonly Ficha[] = [
+  { andar: 'Seu personagem', nome: 'Quem abriu a porta', texto: 'Casaco, cachecol vermelho e uma mochila.', altura: 1.8, criar: voce },
+  ...ENTIDADES.map((e, i) => ({ ...e, andar: `Andar ${i + 1} · ${e.andar}` })),
+];
 
 /** O Bestiário não tem partida: a simulação fica parada. */
 const simParada = (): FaseSim => ({
@@ -67,7 +91,7 @@ export function criarGaleria() {
         scene.remove(modelo.grupo);
         descartarCena(modelo.grupo);
       }
-      const ficha = ENTIDADES[indice]!;
+      const ficha = FICHAS[indice]!;
       modelo = ficha.criar();
       altura = ficha.altura;
       agitacao = 0;
