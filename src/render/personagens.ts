@@ -232,6 +232,8 @@ export function criarProtagonista() {
 export function criarVizinho() {
   const modelo = ENTIDADES[0]!.criar();
   const { grupo } = modelo;
+  // Um pouco menor que no Bestiário, para o telhado não atravessar o teto das casas.
+  grupo.scale.setScalar(0.92);
   let agitacao = 0;
 
   return {

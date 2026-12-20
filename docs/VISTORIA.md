@@ -72,6 +72,16 @@ Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = co
 - [x] Câmera em 3ª pessoa não entra na copa das árvores.
 - [ ] Jogar o andar 1 inteiro com mouse de verdade e com som (só o usuário consegue).
 
+## Vultos, personagem e galeria
+- [x] Vulto nunca surge dentro de parede, atrás do jogador ou durante perseguição (teste automático).
+- [x] Vultos podem ser desligados nas opções.
+- [x] Joelho e cotovelo do personagem nunca dobram para o lado errado (teste automático).
+- [x] Abrir e fechar a galeria várias vezes não aumenta a memória da placa de vídeo.
+- [x] Casa fechada abafa o som: o Vizinho não trava na porta.
+- [x] Ele alcança quem se encosta em cantos atrás de móveis.
+- [x] Duplo clique não apaga o arquivo de save.
+- [ ] Ouvir a música do menu e o susto do vulto com fones (só o usuário consegue).
+
 ## Interface
 - [ ] Apertar E várias vezes na porta não duplica a transição.
 - [ ] Pausar, abrir o diário ou perder o foco durante a transição.

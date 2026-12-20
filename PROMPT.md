@@ -24,7 +24,7 @@ Um jogo 3D de **suspense psicológico**, em primeira e terceira pessoa, em que v
 - **Idioma:** português do Brasil, com textos separados em arquivo para traduzir depois
 
 ### Pilares (use para decidir qualquer dúvida)
-1. **Suspense antes de susto.** Sem sangue, sem gore, sem susto alto e repentino. O medo vem do som, do vazio, da espera e do que quase se vê.
+1. **Suspense antes de susto.** Sem sangue e sem gore. O medo vem do som, do vazio, da espera e do que quase se vê. O único susto repentino são os **vultos**: raros, de uma fração de segundo, sem ataque, com volume moderado e que podem ser desligados.
 2. **Bonito e errado.** Cada andar é um lugar que dá vontade de fotografar, com um detalhe que não deveria existir.
 3. **Cada andar ensina uma regra nova.** A entidade de cada um é vencida de um jeito diferente.
 4. **Fácil de vencer, difícil de relaxar.** Nenhuma entidade exige reflexo preciso. Exige atenção.
@@ -213,6 +213,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 9. **Modo Foto** e **Modo Pesadelo** (sem Sala dos Fundos segura), liberados depois de zerar.
 
 ## 10. Imagem
+**Realismo:** relevo nas superfícies, sombra de contato sob quem está em pé, reflexo ambiente fraco, acabamento de cor de filme (nitidez, contraste, sombra fria e luz quente). O protagonista é articulado (quadril, coluna, ombros, cotovelos, joelhos, tornozelos), com passada, corrida, agachar, respiração e piscar suavizados. As entidades têm silhueta de filme de terror, com desenho original: nenhuma copia personagem existente.
 
 - Objetivo: aparência de render de sonho/liminal, com luz macia, névoa, reflexos e cor forte.
 - Materiais PBR, iluminação assada (lightmaps) no que é fixo, poucas luzes dinâmicas, sombras só onde importam.
@@ -225,8 +226,9 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 
 ## 11. Menus, conforto e segurança
 
-- **Entrada:** uma porta vermelha que se abre. Depois, o menu com o andar 1 vivo ao fundo (câmera passeando, o Olho no céu, o Vizinho parado na vila).
-- Menu: Continuar, Jogar, Escolher andar (liberados), Opções, Créditos.
+- **Entrada:** tela escura e vermelha, com uma porta entreaberta e alguém espiando. Depois, o menu com a vila de noite ao fundo: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
+- **Galeria:** mostra o seu personagem e as 11 entidades em 3D, se mexendo.
+- Menu: Continuar, Jogar, Escolher andar (liberados), Galeria, Opções, Créditos.
 - **Antes de entrar:** escolher a visão (1ª ou 3ª pessoa, gravada nas opções) e um dos **3 arquivos de save**, com andar, luzes, desenhos e tempo jogado. Apagar pede confirmação.
 - Configurações em abas: Vídeo (qualidade, visão, campo de visão, tela cheia), Áudio, Controles e Conforto.
 - **Aviso de fotossensibilidade** antes do menu e opção **Reduzir flashes e distorção**.
@@ -234,6 +236,9 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 - Legendas para falas e sons importantes, com a direção ("respiração à esquerda").
 - Nenhum enigma depende só de cor ou só de som.
 - Pausa de verdade: congela jogo, som e cronômetros.
+
+### 11.1 Vultos
+Em qualquer ambiente, de tempos em tempos (18 a 40 s), uma silhueta aparece à frente por menos de um segundo e some atravessando a vista, com um sopro e a legenda "um vulto passa". Nunca ataca, não colide, não muda o jogo, não surge durante perseguição e pode ser desligado em Opções > Conforto. A animação do menu também para com "Reduzir flashes".
 
 ## 12. Tecnologia
 
