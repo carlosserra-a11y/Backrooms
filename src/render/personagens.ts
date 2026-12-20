@@ -1,161 +1,246 @@
 import * as THREE from 'three';
 import type { Entidade } from '../entity/entidade';
 import type { Jogador } from '../player/jogador';
+import { capsula, cone, esfera, grupoEm, osso, torneado } from './anatomia';
+import { ENTIDADES } from './entidades';
 import { bloco, fosco, malha } from './malhas';
+import { CANELA, COXA, pose, QUADRIL, type Pose } from './pose';
 
 /** Balanço suave de ângulo para o modelo não "teleportar" a rotação. */
-const girar = (objeto: THREE.Object3D, yaw: number, dt: number): void => {
+const girar = (objeto: THREE.Object3D, yaw: number, dt: number): number => {
   const diferenca = Math.atan2(Math.sin(yaw - objeto.rotation.y), Math.cos(yaw - objeto.rotation.y));
-  objeto.rotation.y += diferenca * Math.min(1, dt * 10);
+  const passo = diferenca * Math.min(1, dt * 12);
+  objeto.rotation.y += passo;
+  return passo;
 };
 
-const capsula = (raio: number, comprimento: number, material: THREE.Material, x = 0, y = 0, z = 0) =>
-  malha(new THREE.CapsuleGeometry(raio, comprimento, 6, 16), material, x, y, z);
+const achatada = (objeto: THREE.Object3D, x: number, y: number, z: number): THREE.Object3D => {
+  objeto.scale.set(x, y, z);
+  return objeto;
+};
 
-const esfera = (raio: number, material: THREE.Material, x = 0, y = 0, z = 0) =>
-  malha(new THREE.SphereGeometry(raio, 20, 16), material, x, y, z);
+function paleta() {
+  return {
+    casaco: fosco('#34466e', { roughness: 0.82 }),
+    forro: fosco('#26324f', { roughness: 0.9 }),
+    camisa: fosco('#c9c2b4', { roughness: 0.95 }),
+    pele: fosco('#d6a283', { roughness: 0.6 }),
+    labio: fosco('#a9645c', { roughness: 0.45 }),
+    cabelo: fosco('#2e1d18', { roughness: 0.55 }),
+    jeans: fosco('#27344a', { roughness: 0.88 }),
+    tenis: fosco('#e8e2d6', { roughness: 0.45 }),
+    sola: fosco('#8d877c', { roughness: 0.8 }),
+    cachecol: fosco('#b8323f', { roughness: 0.95 }),
+    couro: fosco('#7d4a38', { roughness: 0.55 }),
+    metal: fosco('#caa86a', { roughness: 0.3, metalness: 0.85 }),
+    olho: fosco('#f4f0ea', { roughness: 0.15 }),
+    iris: fosco('#2c1a12', { roughness: 0.1 }),
+  };
+}
+type Paleta = ReturnType<typeof paleta>;
 
-/** Grupo que gira no ponto de cima: serve para braços e pernas. */
-function junta(x: number, y: number, ...filhos: THREE.Object3D[]): THREE.Group {
-  const g = new THREE.Group();
-  g.position.set(x, y, 0);
-  g.add(...filhos);
-  return g;
+/** Cabeça com olhos que piscam, sobrancelhas, nariz, boca, orelhas e cabelo em mechas. */
+function cabecaDe(p: Paleta) {
+  const olhos = [-0.052, 0.052].map((x) =>
+    grupoEm(x, 0.118, -0.128, achatada(esfera(0.026, p.olho), 1, 0.75, 0.6), esfera(0.0125, p.iris, 0, 0, -0.016)),
+  );
+  const mechas = Array.from({ length: 11 }, (_, i) => {
+    const x = -0.12 + i * 0.024;
+    const mecha = cone(0.028, 0.09 + ((i * 5) % 3) * 0.022, p.cabelo, x, 0.205 - Math.abs(x) * 0.2, -0.125 + x * x * 2, 6);
+    mecha.rotation.set(Math.PI - 0.35, 0, x * 2.2 + 0.25);
+    return mecha;
+  });
+  const nariz = cone(0.02, 0.06, p.pele, 0, 0.082, -0.15, 10);
+  nariz.rotation.x = -0.35;
+  const grupo = grupoEm(
+    0,
+    0,
+    0,
+    achatada(esfera(0.15, p.pele, 0, 0.11, 0), 0.94, 1.1, 0.97),
+    achatada(esfera(0.085, p.pele, 0, 0.03, -0.05), 1, 0.8, 1),
+    ...olhos,
+    ...[-0.053, 0.053].map((x) => {
+      const sobrancelha = bloco(0.052, 0.012, 0.014, p.cabelo, x, 0.157, -0.14);
+      sobrancelha.rotation.z = x * -1.6;
+      return sobrancelha;
+    }),
+    nariz,
+    achatada(esfera(0.026, p.labio, 0, 0.038, -0.13), 1.35, 0.42, 0.5),
+    ...[-0.142, 0.142].map((x) => achatada(esfera(0.035, p.pele, x, 0.1, 0.005), 0.45, 1, 0.75)),
+    malha(new THREE.SphereGeometry(0.163, 28, 20, 0, Math.PI * 2, 0, Math.PI / 2.1), p.cabelo, 0, 0.142, 0.012),
+    achatada(esfera(0.135, p.cabelo, 0, 0.11, 0.045), 1.08, 1.05, 0.95),
+    ...mechas,
+    ...[-0.135, 0.135].map((x) => achatada(esfera(0.055, p.cabelo, x, 0.13, 0.03), 0.55, 1.5, 0.9)),
+  );
+  grupo.children[grupo.children.length - 1]!.position.y = 0.13;
+  return { grupo, olhos };
 }
 
-/** Protagonista: casaco, cachecol vermelho, mochila e um pingente que treme com o medo. */
+/** Braço: ombro, cotovelo, punho e mão com polegar e dedos. */
+function bracoDe(p: Paleta, lado: -1 | 1) {
+  const dedos = [-0.027, -0.009, 0.009, 0.027].map((z) => capsula(0.0085, 0.045, p.pele, 0, -0.095, z));
+  const polegar = capsula(0.01, 0.035, p.pele, -lado * 0.028, -0.05, -0.028);
+  polegar.rotation.set(0.5, 0, -lado * 0.5);
+  const mao = grupoEm(0, -0.27, 0, achatada(esfera(0.04, p.pele, 0, -0.045, 0), 0.6, 1.2, 1), ...dedos, polegar);
+  const antebraco = grupoEm(0, -0.29, 0, osso(0.25, 0.055, 0.04, p.casaco), capsula(0.046, 0.025, p.forro, 0, -0.245, 0), mao);
+  const ombro = grupoEm(lado * 0.245, 0.43, 0, osso(0.29, 0.072, 0.056, p.casaco), antebraco);
+  ombro.rotation.z = lado * 0.09;
+  return { ombro, antebraco, mao };
+}
+
+/** Perna: quadril, joelho e tornozelo, com tênis de sola e cadarço. */
+function pernaDe(p: Paleta, lado: -1 | 1) {
+  const pe = grupoEm(
+    0,
+    -CANELA,
+    0,
+    achatada(capsula(0.065, 0.12, p.tenis, 0, -0.012, -0.045), 1, 1, 0.82).rotateX(Math.PI / 2),
+    bloco(0.14, 0.032, 0.27, p.sola, 0, -0.064, -0.045),
+    capsula(0.053, 0.035, p.tenis, 0, 0.012, 0),
+    ...[-0.075, -0.045, -0.015].map((z) => bloco(0.075, 0.008, 0.01, p.camisa, 0, 0.05, z)),
+  );
+  const canela = grupoEm(0, -COXA, 0, osso(CANELA, 0.072, 0.052, p.jeans), capsula(0.062, 0.02, p.jeans, 0, -CANELA + 0.06, 0), pe);
+  const coxa = grupoEm(lado * 0.105, 0, 0, osso(COXA, 0.098, 0.073, p.jeans), canela);
+  return { coxa, canela, pe };
+}
+
+/**
+ * Protagonista articulado: quadril, coluna, ombros, cotovelos, joelhos e tornozelos.
+ * Os ângulos vêm de `pose` e são suavizados a cada quadro.
+ */
 export function criarProtagonista() {
-  const grupo = new THREE.Group();
-  const casaco = fosco('#3b4a72', { roughness: 0.75 });
-  const pele = fosco('#d9a887', { roughness: 0.7 });
-  const cabelo = fosco('#3a2620');
-  const calca = fosco('#232838');
-  const sapato = fosco('#f1ece2', { roughness: 0.5 });
-  const cachecol = fosco('#d8434f');
-  const couro = fosco('#9a5a45');
+  const p = paleta();
+  const pernas = [pernaDe(p, -1), pernaDe(p, 1)] as const;
+  const bracos = [bracoDe(p, -1), bracoDe(p, 1)] as const;
+  const { grupo: cabeca, olhos } = cabecaDe(p);
+  cabeca.position.y = 0.6;
 
-  const tronco = capsula(0.21, 0.42, casaco, 0, 1.08);
-  tronco.scale.z = 0.8;
-  const gola = malha(new THREE.TorusGeometry(0.12, 0.055, 10, 24), cachecol, 0, 1.41, 0);
-  gola.rotation.x = Math.PI / 2;
-  const ponta = bloco(0.11, 0.34, 0.05, cachecol, 0.1, 1.24, 0.19);
-  const cabeca = esfera(0.17, pele, 0, 1.62, 0);
-  const topete = malha(new THREE.SphereGeometry(0.185, 20, 16, 0, Math.PI * 2, 0, Math.PI / 1.9), cabelo, 0, 1.645, 0.012);
-  topete.rotation.x = -0.22;
-  const nuca = esfera(0.15, cabelo, 0, 1.6, 0.05);
-  const olhos = [-0.06, 0.06].map((x) => esfera(0.018, fosco('#1c1620'), x, 1.625, -0.162));
-  const mochila = bloco(0.32, 0.38, 0.17, couro, 0, 1.11, 0.25);
-  const aba = bloco(0.34, 0.13, 0.19, fosco('#7a4234'), 0, 1.27, 0.255);
-  const bolso = bloco(0.2, 0.14, 0.05, fosco('#b06a50'), 0, 1.02, 0.35);
-  const alcas = [-0.12, 0.12].map((x) => bloco(0.05, 0.42, 0.04, couro, x, 1.17, -0.17));
-  const pingente = malha(new THREE.OctahedronGeometry(0.05), fosco('#f2d27a', { emissive: '#8a6a20' }), 0.19, 0.92, 0.3);
+  const jaqueta = achatada(
+    torneado([[0.02, 0], [0.16, 0.01], [0.155, 0.13], [0.2, 0.34], [0.215, 0.43], [0.13, 0.52], [0.06, 0.545]], p.casaco),
+    1.08,
+    1,
+    0.74,
+  );
+  const gola = malha(new THREE.TorusGeometry(0.085, 0.042, 12, 28), p.cachecol, 0, 0.545, -0.005);
+  gola.rotation.x = Math.PI / 2 - 0.12;
+  const pontaDoCachecol = grupoEm(
+    0.085,
+    0.53,
+    0.14,
+    bloco(0.095, 0.2, 0.028, p.cachecol, 0, -0.1, 0.01),
+    ...[-0.03, 0, 0.03].map((x) => capsula(0.006, 0.05, p.cachecol, x, -0.23, 0.01)),
+  );
+  const capuz = achatada(esfera(0.13, p.forro, 0, 0.47, 0.11), 1.25, 0.75, 0.8);
+  const mochila = grupoEm(
+    0,
+    0.25,
+    0.215,
+    achatada(capsula(0.11, 0.14, p.couro), 1.35, 1, 0.75),
+    bloco(0.25, 0.09, 0.02, p.forro, 0, 0.09, 0.085),
+    bloco(0.18, 0.11, 0.05, p.couro, 0, -0.07, 0.085),
+    bloco(0.035, 0.03, 0.012, p.metal, 0, -0.02, 0.115),
+  );
+  const pingente = malha(new THREE.OctahedronGeometry(0.032), fosco('#f2d27a', { emissive: '#8a6a20' }), 0.14, -0.1, 0.02);
+  mochila.add(pingente);
+  const detalhes = [
+    bloco(0.075, 0.2, 0.012, p.camisa, 0, 0.42, -0.148),
+    bloco(0.012, 0.36, 0.012, p.metal, 0, 0.2, -0.139),
+    ...[-0.043, 0.043].map((x) => {
+      const lapela = bloco(0.035, 0.22, 0.014, p.forro, x, 0.42, -0.153);
+      lapela.rotation.z = x * 3.4;
+      return lapela;
+    }),
+    ...[-0.12, 0.12].map((x) => bloco(0.042, 0.42, 0.028, p.couro, x, 0.31, -0.145)),
+    ...[-0.1, 0.1].map((x) => bloco(0.085, 0.012, 0.02, p.forro, x, 0.15, -0.135)),
+  ];
 
-  const bracos = [-1, 1].map((lado) =>
-    junta(lado * 0.27, 1.32, capsula(0.065, 0.42, casaco, 0, -0.26), esfera(0.055, pele, 0, -0.55)),
+  const ombros = grupoEm(0, 0, 0, jaqueta, gola, pontaDoCachecol, capuz, mochila, ...detalhes, capsula(0.045, 0.05, p.pele, 0, 0.575, 0), cabeca, bracos[0].ombro, bracos[1].ombro);
+  const coluna = grupoEm(0, 0.02, 0, ombros);
+  const corpo = grupoEm(
+    0,
+    QUADRIL,
+    0,
+    achatada(capsula(0.125, 0.07, p.jeans, 0, -0.01, 0), 1.15, 0.9, 0.8),
+    achatada(malha(new THREE.TorusGeometry(0.145, 0.018, 8, 28), p.couro, 0, 0.055, 0).rotateX(Math.PI / 2), 1.08, 0.74, 1),
+    bloco(0.04, 0.032, 0.012, p.metal, 0, 0.055, -0.115),
+    pernas[0].coxa,
+    pernas[1].coxa,
+    coluna,
   );
-  const pernas = [-0.11, 0.11].map((x) =>
-    junta(x, 0.76, capsula(0.082, 0.48, calca, 0, -0.33), bloco(0.14, 0.11, 0.26, sapato, 0, -0.7, -0.05)),
-  );
-  grupo.add(tronco, gola, ponta, cabeca, topete, nuca, ...olhos, mochila, aba, bolso, ...alcas, pingente, ...bracos, ...pernas);
+  const grupo = grupoEm(0, 0, 0, corpo);
+
   let fase = 0;
+  let inclinacao = 0;
+  let atual: Pose | null = null;
+
+  /** Leva cada ângulo até o alvo aos poucos: começar e parar ficam macios. */
+  const suavizar = (alvo: Pose, dt: number): Pose => {
+    if (!atual) return (atual = alvo);
+    const k = 1 - Math.exp(-dt * 16);
+    const chaves = Object.keys(alvo) as (keyof Pose)[];
+    atual = Object.fromEntries(chaves.map((c) => [c, atual![c] + (alvo[c] - atual![c]) * k])) as unknown as Pose;
+    return atual;
+  };
 
   return {
     grupo,
     atualizar(j: Jogador, dt: number, medo: number, tempo: number): void {
       grupo.position.set(j.pos.x, 0, j.pos.z);
-      girar(grupo, j.yaw, dt);
-      grupo.scale.y = j.agachado ? 0.72 : 1;
-      fase += dt * j.velocidade * 3.2;
-      const passo = j.movendo ? Math.sin(fase) * 0.6 : 0;
-      pernas[0]!.rotation.x = passo;
-      pernas[1]!.rotation.x = -passo;
-      bracos[0]!.rotation.x = -passo * 0.8;
-      bracos[1]!.rotation.x = passo * 0.8;
-      // Respira mais forte quando tem medo.
-      tronco.scale.x = 1 + Math.sin(tempo * (2 + medo * 6)) * (0.012 + medo * 0.03);
-      pingente.position.x = 0.19 + Math.sin(tempo * 38) * 0.03 * medo;
+      const giro = girar(grupo, j.yaw, dt);
+      // Inclina um pouco para dentro da curva.
+      inclinacao += (THREE.MathUtils.clamp((giro / Math.max(dt, 0.001)) * 0.035, -0.12, 0.12) - inclinacao) * Math.min(1, dt * 6);
+      fase += dt * j.velocidade * (j.correndo ? 2.3 : 3.1);
+      const a = suavizar(pose({ fase, movendo: j.movendo, correndo: j.correndo, agachado: j.agachado, tempo, pitch: j.pitch }), dt);
+
+      corpo.position.y = QUADRIL + a.altura;
+      corpo.rotation.z = inclinacao;
+      coluna.rotation.x = a.tronco;
+      ombros.rotation.y = a.torcao;
+      cabeca.rotation.set(a.cabeca, -a.torcao * 0.8 + Math.sin(tempo * 2.7) * medo * 0.22, 0);
+      const angulos = [
+        [a.quadrilE, a.joelhoE, a.tornozeloE, a.ombroE, a.cotoveloE],
+        [a.quadrilD, a.joelhoD, a.tornozeloD, a.ombroD, a.cotoveloD],
+      ] as const;
+      angulos.forEach(([quadril, joelho, tornozelo, ombro, cotovelo], i) => {
+        pernas[i]!.coxa.rotation.x = quadril;
+        pernas[i]!.canela.rotation.x = joelho;
+        pernas[i]!.pe.rotation.x = tornozelo;
+        bracos[i]!.ombro.rotation.x = ombro;
+        bracos[i]!.antebraco.rotation.x = cotovelo;
+        bracos[i]!.mao.rotation.x = cotovelo * 0.15;
+      });
+
+      // Respira mais forte, pisca mais e treme quando tem medo.
+      const folego = Math.sin(tempo * (2 + medo * 6)) * (0.012 + medo * 0.022);
+      jaqueta.scale.set(1.08 + folego, 1, 0.74 + folego * 1.5);
+      const piscando = tempo % (4.2 - medo * 2.5) < 0.12;
+      olhos.forEach((olho) => (olho.scale.y = piscando ? 0.1 : 1));
+      pontaDoCachecol.rotation.x = 0.08 + j.velocidade * 0.11 + Math.sin(tempo * 7) * 0.04 * j.velocidade;
+      mochila.position.y = 0.25 + (j.movendo ? Math.abs(Math.cos(fase)) * 0.012 : 0);
+      pingente.position.x = 0.14 + Math.sin(tempo * 38) * 0.02 * medo;
     },
   };
 }
 
-/** O Vizinho: alto, magro, de sobretudo, e uma casinha acesa no lugar da cabeça. */
+/** O Vizinho no jogo: o modelo do bestiário seguindo a simulação. */
 export function criarVizinho() {
-  const grupo = new THREE.Group();
-  const roupa = fosco('#3d2745', { roughness: 0.8 });
-  const forro = fosco('#5a3560');
-  const luva = fosco('#e8d5c4');
-  const perfil = [
-    [0.42, 0],
-    [0.3, 0.5],
-    [0.19, 1],
-    [0.24, 1.3],
-    [0.22, 1.45],
-    [0.07, 1.55],
-  ].map(([x, y]) => new THREE.Vector2(x, y));
-  const sobretudo = malha(new THREE.LatheGeometry(perfil, 24), roupa, 0, 0.44, 0);
-  const gravata = bloco(0.07, 0.6, 0.03, fosco('#c2242f'), 0, 1.56, -0.23);
-  const botoes = [1.1, 1.32].map((y) => esfera(0.035, fosco('#f2d27a'), 0, y, -0.26));
-  const pernas = [-0.13, 0.13].map((x) =>
-    junta(x, 0.55, capsula(0.045, 0.42, roupa, 0, -0.26), bloco(0.14, 0.09, 0.36, fosco('#14101a'), 0, -0.51, -0.08)),
-  );
-  const bracos = [-1, 1].map((lado) => {
-    const dedos = [-0.05, -0.017, 0.017, 0.05].map((x, i) => {
-      const dedo = capsula(0.011, 0.2 + (i % 2) * 0.05, luva, x, -1.44, 0);
-      dedo.rotation.z = x * 1.6;
-      return dedo;
-    });
-    const ombro = junta(lado * 0.25, 1.86, capsula(0.045, 1.1, forro, 0, -0.62), esfera(0.075, luva, 0, -1.27), ...dedos);
-    ombro.rotation.z = lado * 0.1;
-    return ombro;
-  });
-
-  const cabeca = new THREE.Group();
-  cabeca.position.y = 2.3;
-  const telhado = malha(new THREE.ConeGeometry(0.44, 0.32, 4), fosco('#b4475a', { flatShading: true }), 0, 0.38, 0);
-  telhado.rotation.y = Math.PI / 4;
-  const brilho = fosco('#ffdf8a', { emissive: '#ffc14d', emissiveIntensity: 2.2 });
-  const moldura = fosco('#3a2a2a');
-  cabeca.add(
-    bloco(0.52, 0.46, 0.46, fosco('#ecdccb'), 0, 0, 0),
-    telhado,
-    bloco(0.09, 0.22, 0.09, fosco('#8a4436'), 0.16, 0.42, 0.06),
-    bloco(0.24, 0.24, 0.02, brilho, 0, 0.02, -0.235),
-    bloco(0.025, 0.26, 0.03, moldura, 0, 0.02, -0.242),
-    bloco(0.26, 0.025, 0.03, moldura, 0, 0.02, -0.242),
-    bloco(0.3, 0.035, 0.07, moldura, 0, -0.13, -0.24),
-    ...[-1, 1].map((lado) => bloco(0.02, 0.16, 0.14, brilho, lado * 0.262, 0.02, 0)),
-  );
-  const fumaca = [0, 1, 2].map(() =>
-    esfera(0.07, new THREE.MeshStandardMaterial({ color: '#cbb8d8', transparent: true, opacity: 0.5, depthWrite: false })),
-  );
-  const luz = new THREE.PointLight('#ffc14d', 4, 7, 2);
-  luz.position.set(0, 2.3, -0.6);
-  grupo.add(sobretudo, gravata, ...botoes, ...pernas, ...bracos, cabeca, ...fumaca, luz);
+  const modelo = ENTIDADES[0]!.criar();
+  const { grupo } = modelo;
+  let agitacao = 0;
 
   return {
     grupo,
     atualizar(e: Entidade, dt: number, tempo: number): void {
       grupo.visible = e.modo !== 'ausente';
-      grupo.position.set(e.pos.x, Math.sin(tempo * 2.2) * 0.04, e.pos.z);
+      grupo.position.set(e.pos.x, 0, e.pos.z);
       girar(grupo, e.yaw, dt);
-      const caca = e.modo === 'perseguindo';
       const batendo = e.modo === 'batendo' && e.paradaPor > 0;
-      const andando = !batendo && e.modo !== 'na_casa' && e.modo !== 'vencida';
-      cabeca.rotation.z = caca ? Math.sin(tempo * 9) * 0.08 : Math.sin(tempo * 0.7) * 0.16;
-      const passo = andando ? Math.sin(tempo * (caca ? 8 : 4)) * 0.4 : 0;
-      pernas[0]!.rotation.x = passo;
-      pernas[1]!.rotation.x = -passo;
-      bracos.forEach((braco, i) => (braco.rotation.x = caca ? 1.25 : Math.sin(tempo * 1.4 + i * 3) * 0.15));
+      const parado = batendo || e.modo === 'na_casa' || e.modo === 'vencida';
+      const alvo = e.modo === 'perseguindo' ? 1 : parado ? 0 : 0.3;
+      agitacao += (alvo - agitacao) * Math.min(1, dt * 4);
+      modelo.animar(tempo, agitacao);
       // Três batidas, pausa: no mesmo ritmo do som.
-      if (batendo) {
-        const fase = tempo % 2.8;
-        bracos[1]!.rotation.x = 1.5 + (fase < 1.1 ? Math.abs(Math.sin(fase * 8.5)) * 0.35 : 0);
-      }
-      fumaca.forEach((f, i) => {
-        const subida = (tempo * 0.35 + i / 3) % 1;
-        f.position.set(0.16 + Math.sin(tempo + i * 2) * 0.05 * subida, 2.82 + subida * 0.7, 0.06);
-        f.scale.setScalar(0.4 + subida * 1.3);
-      });
+      if (batendo) modelo.bater?.(tempo);
     },
   };
 }

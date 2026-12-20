@@ -1,4 +1,4 @@
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { criarRng } from '../core/rng';
 import { criarCenaDreamcore } from '../floors/dreamcore/cena';
 import { Andar1 } from '../floors/dreamcore/regras';
@@ -11,7 +11,7 @@ import type { FaseSim } from '../floors/tipos';
 import type { Cena } from '../render/malhas';
 
 export interface Nivel {
-  id: 'salazero' | 'dreamcore' | 'menu';
+  id: 'salazero' | 'dreamcore' | 'menu' | 'galeria';
   sim: FaseSim;
   cena: Cena & { terceira: (ver: boolean) => void };
 }
@@ -26,13 +26,25 @@ export function criarDreamcore(camera: THREE.Camera, salvo?: unknown): Nivel & {
   return { id: 'dreamcore', sim, cena: criarCenaDreamcore(sim, camera) };
 }
 
-/** O fundo do menu: a vila acesa, de portas abertas, e alguém parado no meio dela. */
+/** Escurece a vila: pouca luz, névoa fechada e o céu de pesadelo. */
+function anoitecer(scene: THREE.Scene): void {
+  scene.traverse((objeto) => {
+    if (objeto instanceof THREE.HemisphereLight || objeto instanceof THREE.DirectionalLight) objeto.intensity *= 0.16;
+  });
+  scene.fog = new THREE.Fog('#12060f', 7, 75);
+}
+
+/** O fundo do menu: a vila de noite, o Olho vermelho e alguém chegando perto. */
 export function criarMenu(camera: THREE.Camera): Nivel & { sim: Andar1 } {
   const sim = new Andar1(criarRng(1));
   sim.temCamera = true;
-  sim.luzes = [true, true, true];
-  sim.portas = sim.portas.map(() => true);
-  sim.jogador = criarJogador(v(0, 4));
-  sim.entidade = { ...criarEntidade(v(-3, 3)), modo: 'na_casa', yaw: Math.PI + 0.35 };
-  return { id: 'menu', sim, cena: criarCenaDreamcore(sim, camera) };
+  sim.medo = 0.8;
+  sim.noite = 1;
+  sim.luzes = [true, false, false];
+  sim.portas = sim.portas.map((_, i) => i % 3 === 0);
+  sim.jogador = criarJogador(v(0, 8));
+  sim.entidade = { ...criarEntidade(v(-3, 3)), modo: 'na_casa', yaw: Math.PI };
+  const cena = criarCenaDreamcore(sim, camera);
+  anoitecer(cena.scene);
+  return { id: 'menu', sim, cena };
 }

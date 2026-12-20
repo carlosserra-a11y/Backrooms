@@ -493,3 +493,145 @@ body {
   border-radius: 50%;
   background: #f2d27a;
 }
+
+/* Entrada de filme de terror: escuro, vermelho e um coração batendo nas bordas. */
+.tela.aviso {
+  background: radial-gradient(ellipse at 50% 42%, #1c0910 0%, #080307 55%, #000 100%);
+}
+
+.tela.menu {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px),
+    linear-gradient(95deg, rgba(5, 1, 8, 0.96) 0%, rgba(8, 2, 10, 0.8) 34%, rgba(8, 2, 10, 0) 70%);
+}
+
+.tela.menu::after,
+.tela.aviso::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 45%, rgba(40, 0, 8, 0.85) 100%);
+  animation: pulso 2.4s ease-in-out infinite;
+}
+
+.tela.menu .titulo,
+.tela.aviso .titulo {
+  color: #e8d9d4;
+  letter-spacing: 0.04em;
+  text-shadow:
+    0 0 1.2rem rgba(190, 10, 30, 0.75),
+    3px 0 #7a0712,
+    -2px 0 #1d2a6b;
+  animation: falha 7s steps(1) infinite;
+}
+
+.tela.menu .chamada {
+  color: #d63a4a;
+}
+
+.porta-do-menu {
+  border-color: #3a2a2a;
+  background: #000;
+  box-shadow: 0 0 4rem rgba(150, 0, 20, 0.45);
+}
+
+.porta-do-menu .folha {
+  background: linear-gradient(100deg, #3d060b, #7a0f18 55%, #4a070d);
+  transform: rotateY(-14deg);
+  transition-duration: 1600ms;
+}
+
+.porta-do-menu:hover .folha,
+.porta-do-menu:focus-visible .folha {
+  transform: rotateY(-38deg);
+}
+
+/* Alguém espiando pela fresta. */
+.espia {
+  position: absolute;
+  top: 24%;
+  right: 0.55rem;
+  width: 0.34rem;
+  height: 0.34rem;
+  border-radius: 50%;
+  background: #fff2e0;
+  box-shadow:
+    -0.8rem 0.05rem 0 #fff2e0,
+    0 0 0.6rem #ffb38a;
+  opacity: 0;
+  animation: espiar 6.5s steps(1) infinite;
+}
+
+.porta-do-menu:hover .espia {
+  opacity: 1;
+}
+
+@keyframes pulso {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  12% {
+    opacity: 1;
+  }
+  24% {
+    opacity: 0.7;
+  }
+  36% {
+    opacity: 0.95;
+  }
+}
+
+/* Uma falha curta de cada vez, bem abaixo de 3 por segundo. */
+@keyframes falha {
+  0%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+  47% {
+    transform: translateX(3px) skewX(-6deg);
+    opacity: 0.55;
+  }
+  50% {
+    transform: none;
+    opacity: 1;
+  }
+  83% {
+    opacity: 0.35;
+  }
+  85% {
+    opacity: 1;
+  }
+}
+
+@keyframes espiar {
+  0% {
+    opacity: 0;
+  }
+  35% {
+    opacity: 1;
+  }
+  61% {
+    opacity: 0;
+  }
+  63% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 0;
+  }
+}
+
+.calmo .tela *,
+.calmo .tela::after {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tela *,
+  .tela::after {
+    animation: none !important;
+  }
+}

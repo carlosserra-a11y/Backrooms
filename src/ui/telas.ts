@@ -1,5 +1,6 @@
 import { ARQUIVOS, type Arquivo, type Opcoes } from '../core/save';
 import { ANDARES } from '../floors/registro';
+import { ENTIDADES } from '../render/entidades';
 import { PISTAS } from '../textos';
 import { botao, el } from './dom';
 import { painelDeOpcoes } from './opcoes';
@@ -18,6 +19,8 @@ export interface AcoesDeMenu {
   destravar(): void;
   reiniciar(): void;
   sair(): void;
+  /** Mostra a entidade no palco do Bestiário. */
+  verEntidade(indice: number): void;
   opcoes(): Opcoes;
   mudarOpcoes(o: Opcoes): void;
 }
@@ -75,9 +78,10 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   function aviso(semSave: boolean): void {
     const porta = botao('', () => acoes.entrar(), 'porta-do-menu');
     porta.setAttribute('aria-label', 'Abrir a porta e entrar');
-    porta.append(el('span', 'folha', [el('span', 'macaneta')]));
+    porta.append(el('span', 'espia'), el('span', 'folha', [el('span', 'macaneta')]));
     abrir('aviso', [
       titulo('Porta Zero'),
+      el('p', 'chamada', 'não abra se estiver sozinho'),
       porta,
       botao('Abrir a porta', () => acoes.entrar(), 'botao destaque'),
       nota('Este jogo tem cores fortes, imagem ondulando e sons que sobem de repente. Se você é sensível a luzes, ative "Reduzir flashes" nas opções. Use fones se puder.'),
@@ -92,12 +96,13 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       ? []
       : [botao('Continuar', () => acoes.jogarArquivo(n), 'botao destaque'), nota(`Arquivo ${n} · ${resumo.titulo} · ${resumo.detalhe}`)];
     abrir('menu principal', [
-      el('p', 'chamada', 'você já esteve aqui'),
+      el('p', 'chamada', 'ele ainda está esperando'),
       titulo('Porta Zero'),
       el('nav', 'lista', [
         ...continuar,
         botao('Jogar', () => entrada(n), resumo.vazio ? 'botao destaque' : 'botao'),
         botao('Escolher andar', () => andares()),
+        botao('Bestiário', () => bestiario(0)),
         botao('Opções', () => opcoes(() => principal())),
         botao('Créditos', () => creditos()),
       ]),
@@ -137,6 +142,27 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
           ...(resumo.vazio ? [] : [apagar]),
           botao('Configurações', () => opcoes(() => entrada(escolhido))),
           botao('Voltar', () => principal()),
+        ]),
+      ],
+      foco,
+    );
+  }
+
+  function bestiario(indice: number, foco = '.proxima'): void {
+    const total = ENTIDADES.length;
+    const ficha = ENTIDADES[indice]!;
+    acoes.verEntidade(indice);
+    abrir(
+      'menu bestiario',
+      [
+        el('p', 'chamada', `andar ${indice + 1} · ${ficha.andar}`),
+        titulo(ficha.nome),
+        nota(ficha.texto),
+        nota(indice === 0 ? 'Já está esperando por você.' : 'Chega numa próxima atualização.'),
+        el('nav', 'fileira', [
+          botao('Anterior', () => bestiario((indice + total - 1) % total, '.anterior'), 'botao anterior'),
+          botao('Próxima', () => bestiario((indice + 1) % total), 'botao destaque proxima'),
+          botao('Voltar', () => acoes.sair()),
         ]),
       ],
       foco,

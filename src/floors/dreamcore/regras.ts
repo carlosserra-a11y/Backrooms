@@ -28,6 +28,8 @@ export class Andar1 implements FaseSim {
   olho: boolean;
   portaAberta = true;
   resolvido = false;
+  /** Só o menu liga: céu de pesadelo. */
+  noite = 0;
   /** Portas das outras casas: abertas ou fechadas. */
   portas: boolean[] = CASAS.map(() => false);
   desenhos: number[];

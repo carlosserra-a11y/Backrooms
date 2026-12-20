@@ -39,7 +39,7 @@ export const parede = (c: Caixa, altura: number, material: THREE.Material) =>
   bloco(c.maxX - c.minX, altura, c.maxZ - c.minZ, material, (c.minX + c.maxX) / 2, altura / 2, (c.minZ + c.maxZ) / 2);
 
 /** Libera geometrias, materiais e texturas ao trocar de andar. */
-export function descartarCena(scene: THREE.Scene): void {
+export function descartarCena(scene: THREE.Object3D): void {
   scene.traverse((objeto) => {
     const m = objeto as THREE.Mesh;
     m.geometry?.dispose();

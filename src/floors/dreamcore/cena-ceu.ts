@@ -33,11 +33,12 @@ function domo() {
     side: THREE.BackSide,
     depthWrite: false,
     fog: false,
-    uniforms: { tempo: { value: 0 }, medo: { value: 0 } },
+    uniforms: { tempo: { value: 0 }, medo: { value: 0 }, noite: { value: 0 } },
     vertexShader: `varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
     fragmentShader: `
       uniform float tempo;
       uniform float medo;
+      uniform float noite;
       varying vec3 p;
       ${RUIDO}
       void main() {
@@ -72,6 +73,7 @@ function domo() {
         cor = mix(cor, mix(sombra, clara, smoothstep(0.5, 0.85, fina + densa * 0.4)), nuvem * 0.92);
 
         cor = mix(cor, cor * vec3(0.6, 0.3, 0.42), medo * 0.75);
+        cor = mix(cor, cor * vec3(0.2, 0.09, 0.2), noite);
         gl_FragColor = vec4(cor, 1.0);
         ${FIM}
       }`,
@@ -172,6 +174,8 @@ const EXTRAS: readonly (readonly [number, number, number])[] = [
 export interface EstadoDoCeu {
   medo: number;
   luzes: readonly boolean[];
+  /** 1 = a versão de pesadelo usada no menu. */
+  noite: number;
 }
 
 export function criarCeu() {
@@ -187,10 +191,11 @@ export function criarCeu() {
 
   return {
     grupo,
-    atualizar(dt: number, tempo: number, camera: THREE.Camera, { medo, luzes }: EstadoDoCeu): void {
+    atualizar(dt: number, tempo: number, camera: THREE.Camera, { medo, luzes, noite }: EstadoDoCeu): void {
       fundo.malha.position.copy(camera.position);
       fundo.u.tempo!.value = tempo;
       fundo.u.medo!.value = medo;
+      fundo.u.noite!.value = noite;
 
       // A altura acompanha quem olha: assim a foto mira exatamente onde o Olho aparece.
       const { x, z } = PONTOS.olho;

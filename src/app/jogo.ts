@@ -18,6 +18,7 @@ import { DESENHOS, TEXTOS } from '../textos';
 import { criarHud } from '../ui/hud';
 import { resumoDoArquivo } from '../ui/resumo';
 import { criarTelas } from '../ui/telas';
+import { criarGaleria, type Galeria } from './galeria';
 import { criarLanterna } from './lanterna';
 import { criarDreamcore, criarMenu, criarSalaZero, type Nivel } from './nivel';
 import { criarSensacoes } from './sensacoes';
@@ -53,6 +54,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   let estado: Estado = 'menu';
   let nivel: Nivel = criarMenu(render.camera);
   let terceira = opcoes.vista === 'terceira';
+  let galeria: Galeria | null = null;
   /** Segundos jogados desde a última gravação. */
   let jogado = 0;
   let fotos: string[] = [];
@@ -96,6 +98,15 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     },
     reiniciar: () => carregarAndar(),
     sair: () => abrirMenu(),
+    verEntidade(indice) {
+      if (!galeria || nivel !== galeria) {
+        galeria = criarGaleria();
+        trocarNivel(galeria);
+        branco = 0;
+      }
+      escuro = 0.45;
+      galeria.mostrar(indice);
+    },
     opcoes: () => opcoes,
     mudarOpcoes(novas) {
       const mudouQualidade = novas.qualidade !== opcoes.qualidade;
@@ -206,11 +217,28 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     deposito.gravar(save);
   }
 
-  /** Passeio lento da câmera do menu, com o Olho à direita do texto. */
+  /** Distâncias em que o Vizinho aparece no menu: cada vez mais perto, até sumir. */
+  const APARICOES = [
+    { ate: 7, longe: 17, lado: 0.34 },
+    { ate: 12, longe: 10, lado: 0.12 },
+    { ate: 15, longe: 4.6, lado: 0.4 },
+  ] as const;
+  let aparicao = 0;
+
+  /** A câmera respira devagar e, numa piscada de escuro, ele está mais perto. */
   function camaraDoMenu(): void {
     const c = render.camera;
-    c.position.set(3 + Math.sin(tempo * 0.07) * 4, 6.2, 19 + Math.cos(tempo * 0.07) * 2);
-    c.rotation.set(0.08, yawPara({ x: c.position.x, z: c.position.z }, PONTOS.olho) + 0.34, 0, 'YXZ');
+    c.position.set(1 + Math.sin(tempo * 0.09) * 0.7, 2.5 + Math.sin(tempo * 0.6) * 0.05, 22);
+    const yaw = yawPara({ x: c.position.x, z: c.position.z }, PONTOS.olho) + 0.3;
+    c.rotation.set(0.13, yaw, Math.sin(tempo * 0.21) * 0.012, 'YXZ');
+    if (!(nivel.sim instanceof Andar1)) return;
+    const agora = APARICOES.findIndex((a) => tempo % 15 < a.ate);
+    if (agora !== aparicao) escuro = 0.35;
+    aparicao = agora;
+    const { longe, lado } = APARICOES[agora]!;
+    const rumo = yaw - lado;
+    const pos = { x: c.position.x - Math.sin(rumo) * longe, z: c.position.z - Math.cos(rumo) * longe };
+    nivel.sim.entidade = { ...nivel.sim.entidade, pos, yaw: yawPara(pos, { x: c.position.x, z: c.position.z }) };
   }
 
   function concluirAndar(): void {
@@ -324,7 +352,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
 
   function desenhar(dt: number): void {
     const sim = nivel.sim;
-    const medo = sim.medo * opcoes.psicodelia;
+    // No menu o céu fica no pior dos medos, mas a imagem só ondula um pouco.
+    const medo = (nivel.id === 'menu' ? 0.3 : sim.medo) * opcoes.psicodelia;
+    raiz.classList.toggle('calmo', opcoes.reduzirFlashes);
     const andar = sim instanceof Andar1 ? sim : null;
     // Euforia: o campo de visão abre um pouco quando o medo passa da metade.
     const euforia = 4 * limitar((medo - 0.5) / 0.25, 0, 1);
@@ -332,6 +362,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     if (nivel.id === 'menu') {
       camaraDoMenu();
       nivel.cena.terceira(false);
+    } else if (galeria && nivel === galeria) {
+      galeria.enquadrar(render.camera);
     } else {
       camera.aplicar(render.camera, sim.jogador, dt, {
         terceira,
