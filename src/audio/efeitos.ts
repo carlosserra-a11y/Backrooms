@@ -78,6 +78,18 @@ export class Efeitos {
       janela: () => this.tocarEm('efeitos', pos, [], [{ filtro: 1200, ate: 300, dur: 0.5, vol: 0.35 }]),
       vitoria: () => this.tocarEm('efeitos', pos, [523, 659, 784, 1047, 1319].map((freq, i) => ({ freq, dur: 1.4, vol: 0.22, atraso: i * 0.22 }))),
       batidas: () => this.batidas(pos, 0.9),
+      // Um sopro que passa e duas cordas desafinadas: assusta sem estourar o ouvido.
+      vulto: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 620, ate: 540, dur: 0.7, vol: 0.2, forma: 'sawtooth' },
+            { freq: 657, ate: 590, dur: 0.7, vol: 0.18, forma: 'sawtooth' },
+            { freq: 55, ate: 38, dur: 0.5, vol: 0.55 },
+          ],
+          [{ filtro: 500, ate: 3200, dur: 0.45, vol: 0.45 }],
+        ),
       obturador: () => this.tocarEm('efeitos', pos, [], [{ filtro: 3000, dur: 0.06, vol: 0.6 }, { filtro: 1800, dur: 0.09, vol: 0.5, atraso: 0.1 }]),
     };
     receitas[nome]();

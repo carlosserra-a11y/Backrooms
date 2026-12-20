@@ -4,13 +4,16 @@ import { Musica } from '../audio/musica';
 import { JOGADOR } from '../core/config';
 import { criarEntrada, type Comando } from '../core/entrada';
 import { diferencaAngular, limitar, yawPara, type Vec2 } from '../core/math';
+import { criarRng } from '../core/rng';
 import { criarDeposito, savePadrao, type Arquivo, type Armazenamento, type Opcoes, type Save } from '../core/save';
 import { PONTOS } from '../floors/dreamcore/layout';
 import { Andar1 } from '../floors/dreamcore/regras';
 import type { Evento } from '../floors/tipos';
+import { criarVultos, passoVultos } from '../fear/vultos';
 import { CameraJogo } from '../render/camera';
 import { descartarCena } from '../render/malhas';
 import { Renderizador } from '../render/renderizador';
+import { criarFigura } from '../render/vulto';
 import { DESENHOS, TEXTOS } from '../textos';
 import { criarHud } from '../ui/hud';
 import { resumoDoArquivo } from '../ui/resumo';
@@ -43,6 +46,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   const sensacoes = criarSensacoes(efeitos);
   const lanterna = criarLanterna(render.camera);
   const hud = criarHud(raiz);
+  const figura = criarFigura();
+  const rngDosVultos = criarRng(Date.now() + 7);
+  let vultos = criarVultos(8);
 
   let estado: Estado = 'menu';
   let nivel: Nivel = criarMenu(render.camera);
@@ -124,9 +130,12 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
 
   function trocarNivel(novo: Nivel): void {
     render.camera.removeFromParent();
+    figura.malha.removeFromParent();
     descartarCena(nivel.cena.scene);
     nivel = novo;
-    nivel.cena.scene.add(render.camera); // A lanterna é filha da câmera.
+    nivel.cena.scene.add(render.camera, figura.malha); // A lanterna é filha da câmera.
+    // Na Sala Zero o primeiro susto vem cedo, já no corredor.
+    vultos = criarVultos(novo.id === 'salazero' ? 6 : 14);
     render.usarCena(nivel.cena.scene);
     hud.limpar();
     lanterna.desligar();
@@ -162,7 +171,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     parar('menu');
     if (nivel.id !== 'menu') trocarNivel(criarMenu(render.camera));
     jogado = 0;
-    musica.usarTema('zumbido');
+    musica.usarTema('terror');
     motor.retomar();
     telas.principal();
   }
@@ -296,7 +305,21 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     while (acumulado >= PASSO && estado === 'jogando' && nivel === atual) {
       acumulado -= PASSO;
       tratar(nivel.sim.atualizar(PASSO, entrada.intencao()));
+      if (nivel === atual) assombrar(PASSO);
     }
+  }
+
+  function assombrar(dt: number): void {
+    if (!opcoes.sustos) return void (vultos = { ...vultos, vulto: null });
+    const sim = nivel.sim;
+    const caca = sim instanceof Andar1 && ['perseguindo', 'batendo', 'na_casa'].includes(sim.entidade.modo);
+    const calmo = sim.medo < 0.35 && escuro <= 0 && !caca;
+    const passo = passoVultos(vultos, { jogador: sim.jogador, caixas: sim.caixas(), rng: rngDosVultos, calmo }, dt);
+    vultos = passo.estado;
+    if (!passo.surgiu || !vultos.vulto) return;
+    const { pos } = vultos.vulto;
+    efeitos.tocar('vulto', pos);
+    hud.legenda(`${TEXTOS.legendaVulto}, ${direcaoDe(pos)}`);
   }
 
   function desenhar(dt: number): void {
@@ -320,6 +343,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       nivel.cena.terceira(camera.emTerceira);
     }
     nivel.cena.atualizar(dt, tempo);
+    figura.atualizar(vultos.vulto, tempo, render.camera);
     escuro = Math.max(0, escuro - dt);
     branco = Math.max(0, branco - dt * 1.6);
     const clarao = opcoes.reduzirFlashes ? 0 : Math.min(1, branco);
@@ -355,7 +379,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   }
 
   function iniciar(): void {
-    nivel.cena.scene.add(render.camera);
+    nivel.cena.scene.add(render.camera, figura.malha);
     render.usarCena(nivel.cena.scene);
     render.definirQualidade(opcoes.qualidade);
     telas.aviso(!deposito.persistente);

@@ -37,6 +37,8 @@ export interface Opcoes {
   psicodelia: number;
   reduzirFlashes: boolean;
   vista: 'primeira' | 'terceira';
+  /** Vultos que aparecem de repente. */
+  sustos: boolean;
 }
 
 export const savePadrao = (): Save => ({ versao: 1, concluidos: [], lembrancas: [], olhos: [], andar: null });
@@ -55,6 +57,7 @@ export const opcoesPadrao = (): Opcoes => ({
   psicodelia: 1,
   reduzirFlashes: false,
   vista: 'primeira',
+  sustos: true,
 });
 
 const CHAVE = 'portazero.save';
@@ -113,6 +116,7 @@ function lerOpcoes(bruto: string | null): Opcoes {
     psicodelia: numero('psicodelia', 0, 1),
     reduzirFlashes: logico('reduzirFlashes'),
     vista: o.vista === 'terceira' ? 'terceira' : 'primeira',
+    sustos: logico('sustos'),
   };
 }
 

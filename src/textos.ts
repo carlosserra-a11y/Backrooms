@@ -54,6 +54,7 @@ export const TEXTOS = {
   escada: 'A escada sobe até uma tampa no céu. Está trancada por fora.',
   lembranca: 'Lembrança: uma caixinha de música. Você conhece essa melodia.',
   legendaBatidas: 'três batidas',
+  legendaVulto: 'um vulto passa',
   legendaNaPorta: 'batem na porta',
   estaBatendo: 'Ele está batendo. Não abra.',
   algoSegura: 'Algo segura a porta.',

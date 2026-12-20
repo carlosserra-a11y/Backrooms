@@ -40,6 +40,7 @@ const ABAS: readonly { nome: string; itens: readonly Item[] }[] = [
   {
     nome: 'Conforto',
     itens: [
+      chave('sustos', 'Vultos (sustos rápidos)'),
       faixa('psicodelia', 'Efeitos psicodélicos'),
       chave('reduzirFlashes', 'Reduzir flashes'),
       chave('tremor', 'Tremor com o medo'),

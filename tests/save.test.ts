@@ -122,3 +122,10 @@ describe('arquivos de save', () => {
     expect(criarDeposito(m).carregarOpcoes().vista).toBe('primeira');
   });
 });
+
+test('os vultos vêm ligados e podem ser desligados', () => {
+  const m = memoria();
+  expect(criarDeposito(m).carregarOpcoes().sustos).toBe(true);
+  m.setItem('portazero.opcoes', JSON.stringify({ sustos: false }));
+  expect(criarDeposito(m).carregarOpcoes().sustos).toBe(false);
+});
