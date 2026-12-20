@@ -89,6 +89,15 @@ Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = co
 - [ ] Desconectar o controle no meio do jogo pausa.
 - [ ] Textos cabem em 1366×768 e em tela ultralarga.
 
+## Celular
+- [x] Joystick, olhar, interagir, pausa e menus funcionam com o dedo (testado com emulação de celular, deitado e em pé, de 320 a 844 px de largura).
+- [x] Nenhum menu transborda a tela em 320×568.
+- [ ] Em celular de verdade (Android e iPhone): joystick e olhar ao mesmo tempo, sem a página rolar ou dar zoom.
+- [ ] Em celular de verdade: tela cheia e travar deitado (iPhone não deixa; deve jogar igual).
+- [ ] Em celular de verdade: fps aceitável na qualidade média; se cair, o automático baixa.
+- [ ] Instalar na tela inicial e abrir sem internet (segunda visita).
+- [ ] Fones Bluetooth: som não atrasa a ponto de atrapalhar os sustos.
+
 ## Conforto
 - [ ] Nada pisca mais de 3 vezes por segundo, mesmo com efeitos no máximo (atenção ao andar 2, que tem lâmpadas piscando).
 - [ ] "Reduzir flashes e distorção" funciona em todos os andares.

@@ -38,6 +38,7 @@ export const TEXTOS = {
     desenho: 'Olhar o desenho',
   },
   pegouCamera: 'Uma câmera instantânea. O portão se abriu. (Botão direito mira, clique fotografa.)',
+  pegouCameraToque: 'Uma câmera instantânea. O portão se abriu. (Toque no botão redondo para fotografar.)',
   luzAcesa: (n: number) => `Luz acesa (${n} de 3).`,
   todasAcesas: 'A casa está acesa. Alguém vai querer entrar.',
   naoPrende: 'A porta bate e volta a abrir. A casa ainda não está acesa o bastante.',

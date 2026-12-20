@@ -3,7 +3,7 @@ import { botao, el } from './dom';
 
 type Numerica = { [K in keyof Opcoes]: Opcoes[K] extends number ? K : never }[keyof Opcoes];
 type Logica = { [K in keyof Opcoes]: Opcoes[K] extends boolean ? K : never }[keyof Opcoes];
-type Escolha = 'qualidade' | 'vista';
+type Escolha = 'qualidade' | 'vista' | 'toque';
 
 type Item =
   | { tipo: 'faixa'; chave: Numerica; rotulo: string; min: number; max: number; passo: number }
@@ -35,7 +35,12 @@ const ABAS: readonly { nome: string; itens: readonly Item[] }[] = [
   },
   {
     nome: 'Controles',
-    itens: [faixa('sensibilidade', 'Sensibilidade do mouse', 0.2, 3, 0.1), chave('inverterY', 'Inverter eixo Y')],
+    itens: [
+      { tipo: 'lista', chave: 'toque', rotulo: 'Botões na tela', valores: [['auto', 'Automático'], ['sim', 'Sempre'], ['nao', 'Nunca']] },
+      faixa('tamanhoToque', 'Tamanho dos botões', 0.7, 1.5, 0.05),
+      faixa('sensibilidade', 'Sensibilidade (mouse e toque)', 0.2, 3, 0.1),
+      chave('inverterY', 'Inverter eixo Y'),
+    ],
   },
   {
     nome: 'Conforto',

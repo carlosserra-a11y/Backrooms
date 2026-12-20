@@ -23,6 +23,8 @@ export interface AcoesDeMenu {
   verEntidade(indice: number): void;
   opcoes(): Opcoes;
   mudarOpcoes(o: Opcoes): void;
+  /** Os botões na tela estão ligados (celular). */
+  toque(): boolean;
 }
 
 export interface Diario {
@@ -200,7 +202,11 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   function pausa(noAndar: boolean): void {
     abrir('pausa', [
       titulo('Pausa'),
-      nota('WASD anda · Shift corre · C agacha · E interage · F lanterna · V troca a visão · Tab diário · botão direito + clique fotografa'),
+      nota(
+        acoes.toque()
+          ? 'Joystick à esquerda anda (até a borda, corre) · arraste à direita para olhar · botões redondos: foto, lanterna, visão, agachar · ☰ diário'
+          : 'WASD anda · Shift corre · C agacha · E interage · F lanterna · V troca a visão · Tab diário · botão direito + clique fotografa',
+      ),
       el('nav', 'lista', [
         botao('Continuar', () => acoes.retomar()),
         botao('Configurações', () => opcoes(() => pausa(noAndar))),

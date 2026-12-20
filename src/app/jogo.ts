@@ -16,6 +16,8 @@ import { Renderizador } from '../render/renderizador';
 import { criarFigura } from '../render/vulto';
 import { DESENHOS, TEXTOS } from '../textos';
 import { criarHud } from '../ui/hud';
+import { criarToque } from '../ui/toque';
+import { aparelhoDeToque, fovParaTela, modoDeToque } from '../core/toque';
 import { resumoDoArquivo } from '../ui/resumo';
 import { criarTelas } from '../ui/telas';
 import { criarGaleria, type Galeria } from './galeria';
@@ -39,7 +41,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   const deposito = criarDeposito(armazenamentoDoNavegador());
   let opcoes: Opcoes = deposito.carregarOpcoes();
   let save: Save = deposito.carregar();
-  const render = new Renderizador(canvas);
+  const aparelho = aparelhoDeToque();
+  let toqueLigado = modoDeToque(opcoes.toque, aparelho);
+  const render = new Renderizador(canvas, aparelho);
   const camera = new CameraJogo();
   const motor = new Motor();
   const efeitos = new Efeitos(motor);
@@ -71,8 +75,30 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     () => estado === 'diario',
   );
 
+  const toque = criarToque(raiz, entrada);
+
+  function aplicarToque(): void {
+    toqueLigado = modoDeToque(opcoes.toque, aparelho);
+    hud.modoToque(toqueLigado);
+    toque.definirTamanho(opcoes.tamanhoToque);
+    raiz.classList.toggle('modo-toque', toqueLigado);
+    toque.mostrar(toqueLigado && estado === 'jogando');
+  }
+
+  /** Celular: tela cheia e deitado, se o navegador deixar (iPhone não deixa; o jogo funciona igual). */
+  function imersivo(): void {
+    if (!toqueLigado) return;
+    const orientacao = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
+    void document.documentElement
+      .requestFullscreen()
+      .then(() => orientacao.lock?.('landscape'))
+      .catch(() => undefined); // Recusar é normal; o jogo continua em janela.
+  }
+
   const telas = criarTelas(raiz, {
+    toque: () => toqueLigado,
     entrar() {
+      imersivo();
       motor.iniciar(opcoes);
       abrirMenu();
     },
@@ -112,6 +138,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       const mudouQualidade = novas.qualidade !== opcoes.qualidade;
       opcoes = novas;
       terceira = novas.vista === 'terceira';
+      aplicarToque();
       deposito.gravarOpcoes(novas);
       motor.volumes(novas);
       if (mudouQualidade) render.definirQualidade(novas.qualidade);
@@ -158,6 +185,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     estado = 'jogando';
     telas.fechar();
     hud.visivel(true);
+    toque.mostrar(toqueLigado);
     motor.retomar();
     const tenso = nivel.sim instanceof Andar1 && !nivel.sim.resolvido;
     musica.usarTema(tenso ? 'dreamcore' : 'zumbido');
@@ -165,7 +193,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     entrada.soltarTudo();
     entrada.consumirComandos();
     entrada.consumirOlhar();
-    entrada.travar();
+    if (!toqueLigado) entrada.travar();
   }
 
   function parar(novoEstado: Estado): void {
@@ -173,6 +201,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     guardarTempo();
     paradoEm = performance.now();
     hud.visivel(false);
+    toque.mostrar(false);
     entrada.soltarTudo();
     entrada.soltarMouse();
     tinhaTrava = false;
@@ -257,7 +286,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   }
 
   const reacoes: { [T in Evento['tipo']]: (e: Extract<Evento, { tipo: T }>) => void } = {
-    mensagem: (e) => hud.mensagem(e.texto),
+    mensagem: (e) => hud.mensagem(toqueLigado && e.texto === TEXTOS.pegouCamera ? TEXTOS.pegouCameraToque : e.texto),
     legenda: (e) => hud.legenda(e.pos ? `${e.texto}, ${direcaoDe(e.pos)}` : e.texto),
     som: (e) => efeitos.tocar(e.nome, e.pos),
     pista: () => {},
@@ -358,7 +387,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const andar = sim instanceof Andar1 ? sim : null;
     // Euforia: o campo de visão abre um pouco quando o medo passa da metade.
     const euforia = 4 * limitar((medo - 0.5) / 0.25, 0, 1);
-    render.definirFov(entrada.mirando && andar?.temCamera ? opcoes.fov * 0.75 : opcoes.fov + euforia);
+    render.definirFov(fovParaTela(entrada.mirando && andar?.temCamera ? opcoes.fov * 0.75 : opcoes.fov + euforia, render.camera.aspect));
     if (nivel.id === 'menu') {
       camaraDoMenu();
       nivel.cena.terceira(false);
@@ -407,10 +436,17 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       folego: nivel.sim.jogador.folego / JOGADOR.folego,
       mirando: entrada.mirando && Boolean(andar?.temCamera),
     });
+    toque.atualizar({
+      acao: nivel.sim.acaoDisponivel()?.rotulo ?? null,
+      temCamera: Boolean(andar?.temCamera),
+      lanterna: lanterna.ligada(),
+      terceira,
+    });
     desenhar(dt);
   }
 
   function iniciar(): void {
+    aplicarToque();
     nivel.cena.scene.add(render.camera, figura.malha);
     render.usarCena(nivel.cena.scene);
     render.definirQualidade(opcoes.qualidade);
@@ -442,6 +478,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       salaZero: comecarSalaZero,
       andar: carregarAndar,
       terceira: (ver: boolean) => (terceira = ver),
+      toque: () => toqueLigado,
       aviso: () => TEXTOS,
     },
   };

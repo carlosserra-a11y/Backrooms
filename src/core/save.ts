@@ -39,6 +39,9 @@ export interface Opcoes {
   vista: 'primeira' | 'terceira';
   /** Vultos que aparecem de repente. */
   sustos: boolean;
+  /** Botões na tela: automático liga só em aparelho de toque. */
+  toque: 'auto' | 'sim' | 'nao';
+  tamanhoToque: number;
 }
 
 export const savePadrao = (): Save => ({ versao: 1, concluidos: [], lembrancas: [], olhos: [], andar: null });
@@ -58,6 +61,8 @@ export const opcoesPadrao = (): Opcoes => ({
   reduzirFlashes: false,
   vista: 'primeira',
   sustos: true,
+  toque: 'auto',
+  tamanhoToque: 1,
 });
 
 const CHAVE = 'portazero.save';
@@ -117,6 +122,8 @@ function lerOpcoes(bruto: string | null): Opcoes {
     reduzirFlashes: logico('reduzirFlashes'),
     vista: o.vista === 'terceira' ? 'terceira' : 'primeira',
     sustos: logico('sustos'),
+    toque: o.toque === 'sim' || o.toque === 'nao' ? o.toque : 'auto',
+    tamanhoToque: numero('tamanhoToque', 0.7, 1.5),
   };
 }
 

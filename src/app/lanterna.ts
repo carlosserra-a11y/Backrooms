@@ -9,6 +9,7 @@ export function criarLanterna(camera: THREE.Camera) {
   luz.visible = false;
   return {
     alternar: () => (luz.visible = !luz.visible),
+    ligada: (): boolean => luz.visible,
     desligar: () => (luz.visible = false),
   };
 }

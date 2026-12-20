@@ -6,6 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Qualidade } from '../core/save';
+import { limiteDeResolucao, nivelInicial } from '../core/toque';
 import { SHADER_DO_MEDO } from './shader';
 
 type Nivel = Exclude<Qualidade, 'auto'>;
@@ -42,13 +43,18 @@ export class Renderizador {
   private readonly passeCena: RenderPass;
   private readonly bloom: UnrealBloomPass;
   private readonly efeito: ShaderPass;
-  private nivel: Nivel = 'alto';
+  private nivel: Nivel;
   private automatico = true;
   private quadrosLentos = 0;
   /** Luz ambiente de estúdio, bem fraca: dá reflexo a metal, vidro e piso. */
   private readonly ambiente: THREE.Texture;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  /** `celular`: aparelho de toque. Começa mais leve e desenha em resolução menor. */
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    private readonly celular = false,
+  ) {
+    this.nivel = nivelInicial(celular);
     this.webgl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.type = THREE.PCFShadowMap;
@@ -57,8 +63,9 @@ export class Renderizador {
     pmrem.dispose();
     this.composer = new EffectComposer(this.webgl);
     // O composer desenha fora da tela: sem isto as bordas ficam serrilhadas.
-    this.composer.renderTarget1.samples = 4;
-    this.composer.renderTarget2.samples = 4;
+    const amostras = celular ? 2 : 4;
+    this.composer.renderTarget1.samples = amostras;
+    this.composer.renderTarget2.samples = amostras;
     this.passeCena = new RenderPass(new THREE.Scene(), this.camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.5, 0.92);
     this.efeito = new ShaderPass(SHADER_DO_MEDO);
@@ -76,7 +83,7 @@ export class Renderizador {
 
   definirQualidade(qualidade: Qualidade): void {
     this.automatico = qualidade === 'auto';
-    this.nivel = qualidade === 'auto' ? 'alto' : qualidade;
+    this.nivel = qualidade === 'auto' ? nivelInicial(this.celular) : qualidade;
     this.aplicarNivel();
   }
 
@@ -102,7 +109,7 @@ export class Renderizador {
   redimensionar(): void {
     const largura = Math.max(1, window.innerWidth);
     const altura = Math.max(1, window.innerHeight);
-    const proporcao = Math.min(window.devicePixelRatio, 1.5) * NIVEIS[this.nivel].escala;
+    const proporcao = limiteDeResolucao(window.devicePixelRatio, this.celular) * NIVEIS[this.nivel].escala;
     this.webgl.setPixelRatio(proporcao);
     this.webgl.setSize(largura, altura, false);
     this.composer.setPixelRatio(proporcao);

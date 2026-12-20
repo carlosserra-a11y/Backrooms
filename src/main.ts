@@ -18,8 +18,19 @@ if (!canvas || !raiz) {
 } else {
   const jogo = criarJogo(canvas, raiz);
   jogo.iniciar();
+  registrarOffline();
   if (import.meta.env.DEV) {
     // Ferramentas de teste: ficam de fora da versão publicada.
     Object.assign(window, { __jogo: jogo.interno });
   }
+}
+
+/** Deixa o jogo funcionar sem internet depois da primeira visita (só na versão publicada). */
+function registrarOffline(): void {
+  if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      // Sem service worker o jogo roda igual, só não funciona offline.
+    });
+  });
 }

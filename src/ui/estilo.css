@@ -635,3 +635,361 @@ body {
     animation: none !important;
   }
 }
+
+/* ===== Celular e toque ===== */
+html,
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#tela {
+  height: 100dvh;
+  touch-action: none;
+}
+
+.tela {
+  padding-top: max(6vh, env(safe-area-inset-top));
+  padding-right: max(6vw, env(safe-area-inset-right));
+  padding-bottom: max(6vh, env(safe-area-inset-bottom));
+  padding-left: max(6vw, env(safe-area-inset-left));
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Controles na tela. */
+.toque {
+  --escala: 1;
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+}
+
+.toque.visivel {
+  display: block;
+}
+
+.toque-zona {
+  position: absolute;
+  inset: 0;
+}
+
+.joy-base {
+  position: absolute;
+  left: var(--x, calc(env(safe-area-inset-left) + 22vw));
+  top: var(--y, calc(100% - 26vh));
+  width: calc(108px * var(--escala));
+  height: calc(108px * var(--escala));
+  border: 2px solid rgba(244, 233, 193, 0.32);
+  border-radius: 50%;
+  background: rgba(16, 10, 24, 0.28);
+  opacity: 0.4;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  transition: opacity 150ms;
+}
+
+.joy-base.ativo {
+  opacity: 0.95;
+}
+
+.joy-base.correndo {
+  border-color: var(--rosa);
+}
+
+.joy-botao {
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: rgba(244, 233, 193, 0.4);
+  box-shadow: 0 0 0.8rem rgba(0, 0, 0, 0.5);
+}
+
+.toque-botao {
+  display: grid;
+  place-items: center;
+  width: calc(54px * var(--escala));
+  height: calc(54px * var(--escala));
+  padding: 0;
+  border: 2px solid rgba(244, 233, 193, 0.45);
+  border-radius: 50%;
+  background: rgba(16, 10, 24, 0.5);
+  color: var(--papel);
+  font: calc(22px * var(--escala)) / 1 var(--fita);
+  text-shadow: 0 1px 4px #000;
+  touch-action: manipulation;
+  transition:
+    background 120ms,
+    border-color 120ms;
+}
+
+.toque-botao[hidden] {
+  display: none;
+}
+
+.toque-botao:active,
+.toque-botao.ligada,
+.toque-botao[aria-pressed='true'] {
+  border-color: var(--rosa);
+  background: rgba(150, 30, 80, 0.65);
+}
+
+.toque-lateral {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 14px);
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 10px;
+}
+
+.toque-foto {
+  border-color: rgba(214, 58, 74, 0.9);
+  color: #ff6a78;
+}
+
+.toque-interagir {
+  position: absolute;
+  right: calc(env(safe-area-inset-right) + 14px + 130px * var(--escala));
+  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  width: auto;
+  max-width: 46vw;
+  padding: 0 1.1rem;
+  border-radius: 2rem;
+  border-color: var(--rosa);
+  background: rgba(96, 28, 62, 0.75);
+  font-size: calc(15px * var(--escala));
+}
+
+.toque-topo {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 10px);
+  right: calc(env(safe-area-inset-right) + 12px);
+  display: flex;
+  gap: 10px;
+}
+
+.toque-topo .toque-botao {
+  width: calc(44px * var(--escala));
+  height: calc(44px * var(--escala));
+  font-size: calc(18px * var(--escala));
+}
+
+.toque-gire {
+  display: none;
+}
+
+@media (orientation: portrait) {
+  .toque-gire {
+    display: block;
+    position: absolute;
+    top: 14%;
+    right: 0;
+    left: 0;
+    padding: 0 1rem;
+    color: var(--mofo);
+    font-size: 0.85rem;
+    text-align: center;
+    text-shadow: 0 1px 4px #000;
+    pointer-events: none;
+    opacity: 0.8;
+  }
+
+  .toque-lateral {
+    bottom: calc(env(safe-area-inset-bottom) + 90px);
+  }
+
+  .toque-interagir {
+    right: auto;
+    left: 50%;
+    bottom: calc(env(safe-area-inset-bottom) + 20px);
+    transform: translateX(-50%);
+  }
+}
+
+/* Com o dedo, as mensagens sobem para não ficarem sob os polegares. */
+.modo-toque .hud-mensagem {
+  top: 10vh;
+  bottom: auto;
+  font-size: 1.05rem;
+}
+
+.modo-toque .hud-legenda {
+  top: 17vh;
+  bottom: auto;
+}
+
+.modo-toque .hud-polaroid {
+  top: 14vh;
+  right: auto;
+  bottom: auto;
+  left: 3vw;
+  width: min(9rem, 24vw);
+}
+
+.modo-toque .hud-mira {
+  inset: 14vh 22vw;
+}
+
+.modo-toque .hud-folego {
+  bottom: 2vh;
+}
+
+/* Dedo não tem "passar o mouse": evita o realce que gruda depois do toque. */
+@media (hover: none) {
+  .botao:hover:not(:disabled),
+  .cartao:hover,
+  .porta-do-menu:hover .folha {
+    transform: none;
+    border-bottom-color: transparent;
+    color: inherit;
+  }
+
+  .botao.destaque:hover:not(:disabled) {
+    background: none;
+    color: var(--papel);
+  }
+
+  .botao:active:not(:disabled) {
+    color: var(--rosa);
+  }
+
+  .espia {
+    opacity: 1;
+  }
+}
+
+@media (pointer: coarse) {
+  .botao,
+  .aba {
+    min-height: 44px;
+  }
+
+  .opcao input[type='range'] {
+    width: 11rem;
+    height: 1.6rem;
+  }
+
+  .opcao input[type='checkbox'] {
+    width: 1.6rem;
+    height: 1.6rem;
+  }
+
+  .opcao select {
+    min-height: 40px;
+    font-size: 1rem;
+  }
+}
+
+/* Celular deitado: pouca altura. */
+@media (max-height: 520px) {
+  .tela {
+    padding-top: max(3vh, env(safe-area-inset-top));
+    padding-bottom: max(3vh, env(safe-area-inset-bottom));
+  }
+
+  .quadro {
+    gap: 0.5rem;
+  }
+
+  .titulo {
+    font-size: clamp(1.8rem, 11vh, 3.2rem);
+  }
+
+  .botao {
+    padding-top: 0.2rem;
+    padding-bottom: 0.2rem;
+    font-size: 1rem;
+  }
+
+  .botao.destaque {
+    padding: 0.35rem 1.2rem;
+    font-size: 1.05rem;
+  }
+
+  .nota {
+    font-size: 0.8rem;
+    line-height: 1.4;
+  }
+
+  .porta-do-menu {
+    width: 5rem;
+    height: 8.5rem;
+  }
+
+  .cartoes {
+    gap: 0.5rem;
+  }
+
+  .cartao {
+    padding: 0.5rem 0.7rem;
+  }
+
+  .painel {
+    gap: 0.5rem;
+  }
+
+  .painel .opcoes {
+    min-height: 0;
+    gap: 0.35rem;
+  }
+
+  .foto {
+    width: 7rem;
+  }
+}
+
+/* Celular em pé. */
+@media (max-width: 640px) {
+  .tela {
+    padding-right: max(5vw, env(safe-area-inset-right));
+    padding-left: max(5vw, env(safe-area-inset-left));
+  }
+
+  .quadro {
+    width: 100%;
+  }
+
+  .duas-colunas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .opcoes,
+  .cartoes {
+    width: 100%;
+  }
+
+  .opcao {
+    gap: 0.6rem;
+  }
+
+  .opcao > span {
+    min-width: 0;
+  }
+
+  .opcao input[type='range'] {
+    width: 8rem;
+  }
+
+  .fileira {
+    gap: 0.4rem 1rem;
+  }
+
+  .hud-mensagem,
+  .hud-legenda {
+    width: 92vw;
+  }
+}
+
+/* Em pé, o fundo escuro vem de cima para baixo (o desenho é de lado, não cabe). */
+@media (max-width: 640px) {
+  .tela.menu {
+    background:
+      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px),
+      linear-gradient(180deg, rgba(5, 1, 8, 0.94) 0%, rgba(8, 2, 10, 0.8) 55%, rgba(8, 2, 10, 0.3) 100%);
+  }
+}

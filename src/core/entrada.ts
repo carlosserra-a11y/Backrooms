@@ -1,4 +1,5 @@
 import type { Intencao } from '../player/jogador';
+import type { VetorDeMovimento } from './toque';
 
 export type Comando = 'interagir' | 'vista' | 'diario' | 'pausa' | 'lanterna' | 'foto';
 
@@ -19,11 +20,15 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
   let olharY = 0;
   let botaoEsquerdo = false;
   let mirando = false;
+  let eixosDeToque: VetorDeMovimento = { frente: 0, lado: 0, correr: false };
+  let agacharDeToque = false;
 
   const soltarTudo = (): void => {
     teclas.clear();
     botaoEsquerdo = false;
     mirando = false;
+    eixosDeToque = { frente: 0, lado: 0, correr: false };
+    agacharDeToque = false;
   };
 
   window.addEventListener('keydown', (e) => {
@@ -64,19 +69,28 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
 
   const eixo = (mais: string[], menos: string[]): number =>
     (mais.some((t) => teclas.has(t)) ? 1 : 0) - (menos.some((t) => teclas.has(t)) ? 1 : 0);
+  const somar = (teclado: number, toque: number): number => Math.max(-1, Math.min(1, teclado + toque));
 
   return {
     travar,
     soltarTudo,
+    /** Entradas da tela de toque: entram junto com o teclado. */
+    comandar: (c: Comando) => void comandos.push(c),
+    girar(dx: number, dy: number): void {
+      olharX += dx;
+      olharY += dy;
+    },
+    definirMovimento: (v: VetorDeMovimento) => void (eixosDeToque = v),
+    definirAgachar: (agachar: boolean) => void (agacharDeToque = agachar),
     soltarMouse: () => document.pointerLockElement && document.exitPointerLock(),
     get mirando() {
       return mirando;
     },
     intencao: (): Intencao => ({
-      frente: eixo(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']),
-      lado: eixo(['KeyD'], ['KeyA']),
-      correr: teclas.has('ShiftLeft') || teclas.has('ShiftRight'),
-      agachar: teclas.has('KeyC'),
+      frente: somar(eixo(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), eixosDeToque.frente),
+      lado: somar(eixo(['KeyD'], ['KeyA']), eixosDeToque.lado),
+      correr: teclas.has('ShiftLeft') || teclas.has('ShiftRight') || eixosDeToque.correr,
+      agachar: teclas.has('KeyC') || agacharDeToque,
     }),
     giroPorSetas: (): number => eixo(['ArrowLeft'], ['ArrowRight']),
     consumirOlhar(): { x: number; y: number } {

@@ -18,7 +18,7 @@ Um jogo 3D de **suspense psicológico**, em primeira e terceira pessoa, em que v
 
 - **Título provisório:** PORTA ZERO (o repositório se chama Backrooms)
 - **Sensação principal:** apreensão. "Estou em um lugar bonito e tem alguma coisa errada."
-- **Plataforma:** navegador de computador (teclado + mouse e controle). Celular fica para depois.
+- **Plataforma:** navegador de computador (teclado + mouse e controle) e de celular (toque), com instalação como app.
 - **Duração:** 8 a 12 minutos por andar, cerca de 2 horas no total
 - **Público:** 16+
 - **Idioma:** português do Brasil, com textos separados em arquivo para traduzir depois
@@ -200,6 +200,14 @@ Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenh
 
 Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agachar (Ctrl+W fecha a aba). Teclas remapeáveis.
 
+### 8.1 Celular (toque)
+- **Detecção:** liga sozinho em aparelho cujo ponteiro principal é o dedo (`pointer: coarse`); em Opções > Controles dá para forçar "Sempre" ou "Nunca". `?toque=1` no endereço força, para testar no computador.
+- **Joystick flutuante** na metade esquerda da tela (aparece onde o dedo toca; empurrar até a borda corre). **Arrastar na metade direita** olha ao redor. Dois dedos funcionam ao mesmo tempo.
+- **Botões:** interagir (aparece só quando há o que fazer, com o nome da ação), foto (só com a câmera), lanterna, trocar visão, agachar (liga e desliga), diário e pausa. Tamanho ajustável de 70% a 150%.
+- **Conforto:** tela cheia e deitado ao tocar em "Abrir a porta" (quando o navegador deixa); em pé o jogo funciona com o campo de visão alargado.
+- **Desempenho:** celular começa na qualidade média, desenha em no máximo 1,25 pixel por ponto, usa MSAA 2x; o modo automático ainda baixa se passar de lento.
+- **Instalável (PWA):** manifesto, ícone original e cache offline depois da primeira visita.
+
 ## 9. Interatividade (o algo a mais)
 
 1. **Câmera instantânea:** a foto revela pistas invisíveis, registra o Olho e vai para um álbum.
@@ -230,7 +238,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 - **Galeria:** mostra o seu personagem e as 11 entidades em 3D, se mexendo.
 - Menu: Continuar, Jogar, Escolher andar (liberados), Galeria, Opções, Créditos.
 - **Antes de entrar:** escolher a visão (1ª ou 3ª pessoa, gravada nas opções) e um dos **3 arquivos de save**, com andar, luzes, desenhos e tempo jogado. Apagar pede confirmação.
-- Configurações em abas: Vídeo (qualidade, visão, campo de visão, tela cheia), Áudio, Controles e Conforto.
+- Configurações em abas: Vídeo (qualidade, visão, campo de visão, tela cheia), Áudio, Controles (botões na tela, tamanho dos botões, sensibilidade) e Conforto.
 - **Aviso de fotossensibilidade** antes do menu e opção **Reduzir flashes e distorção**.
 - Opções de conforto: tremor de câmera, balanço de cabeça, efeitos psicodélicos (0 a 100%), sensibilidade, inverter Y, campo de visão.
 - Legendas para falas e sons importantes, com a direção ("respiração à esquerda").

@@ -11,6 +11,8 @@ export function criarHud(raiz: HTMLElement) {
   const flash = el('div', 'hud-flash');
   const foto = el('img', 'hud-polaroid');
   foto.alt = 'Última fotografia';
+  const atalhos = el('div', 'hud-atalhos', 'Tab diário · V visão · Esc pausa');
+  const miraDica = mira.querySelector('.hud-mira-dica')!;
   const painel = el('div', 'hud', [
     el('div', 'hud-ponto'),
     acao,
@@ -20,10 +22,11 @@ export function criarHud(raiz: HTMLElement) {
     mira,
     foto,
     flash,
-    el('div', 'hud-atalhos', 'Tab diário · V visão · Esc pausa'),
+    atalhos,
   ]);
   raiz.append(painel);
 
+  let toque = false;
   let fimMensagem = 0;
   let fimLegenda = 0;
   let fimFoto = 0;
@@ -33,6 +36,12 @@ export function criarHud(raiz: HTMLElement) {
 
   return {
     visivel: (ver: boolean) => mostrar(painel, ver),
+    /** No celular os botões na tela substituem os atalhos e o "[E]". */
+    modoToque(ligado: boolean): void {
+      toque = ligado;
+      atalhos.hidden = ligado;
+      miraDica.textContent = ligado ? 'toque no obturador' : 'clique para fotografar';
+    },
     mensagem(texto: string): void {
       mensagem.textContent = texto;
       fimMensagem = relogio + 3 + texto.length * 0.045;
@@ -53,7 +62,7 @@ export function criarHud(raiz: HTMLElement) {
     },
     atualizar(dt: number, estado: { acao: string | null; folego: number; mirando: boolean }): void {
       relogio += dt;
-      acao.textContent = estado.acao ? `[E] ${estado.acao}` : '';
+      acao.textContent = estado.acao && !toque ? `[E] ${estado.acao}` : '';
       barra.style.transform = `scaleX(${estado.folego})`;
       mostrar(folego, estado.folego < 0.99);
       mostrar(mira, estado.mirando);
