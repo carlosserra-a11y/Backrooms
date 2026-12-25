@@ -1,13 +1,12 @@
 import { ARQUIVOS, type Arquivo, type Opcoes } from '../core/save';
 import { ANDARES } from '../floors/registro';
+import type { PaginaDoDiario } from '../floors/tipos';
 import { FICHAS } from '../app/galeria';
-import { PISTAS } from '../textos';
 import { botao, el } from './dom';
 import { painelDeOpcoes } from './opcoes';
 import { confirmaApagar, type Resumo } from './resumo';
 
 export interface AcoesDeMenu {
-  entrar(): void;
   /** Entra no arquivo escolhido: continua a partida ou começa uma nova. */
   jogarArquivo(n: Arquivo): void;
   recomecar(n: Arquivo): void;
@@ -23,16 +22,15 @@ export interface AcoesDeMenu {
   verEntidade(indice: number): void;
   opcoes(): Opcoes;
   mudarOpcoes(o: Opcoes): void;
+  /** O navegador recusou gravar: o progresso não fica. */
+  semSave(): boolean;
   /** Os botões na tela estão ligados (celular). */
   toque(): boolean;
 }
 
-export interface Diario {
-  pistas: readonly number[];
-  desenhos: readonly string[];
+export interface Diario extends PaginaDoDiario {
   fotos: readonly string[];
   olho: boolean;
-  lembranca: boolean;
 }
 
 const VISOES = [
@@ -77,20 +75,6 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     );
   }
 
-  function aviso(semSave: boolean): void {
-    const porta = botao('', () => acoes.entrar(), 'porta-do-menu');
-    porta.setAttribute('aria-label', 'Abrir a porta e entrar');
-    porta.append(el('span', 'espia'), el('span', 'folha', [el('span', 'macaneta')]));
-    abrir('aviso', [
-      titulo('Porta Zero'),
-      el('p', 'chamada', 'não abra se estiver sozinho'),
-      porta,
-      botao('Abrir a porta', () => acoes.entrar(), 'botao destaque'),
-      nota('Este jogo tem cores fortes, imagem ondulando e sons que sobem de repente. Se você é sensível a luzes, ative "Reduzir flashes" nas opções. Use fones se puder.'),
-      ...(semSave ? [nota('Seu navegador bloqueou o armazenamento: o progresso vale só até fechar a página.')] : []),
-    ], '.porta-do-menu');
-  }
-
   function principal(): void {
     const n = acoes.arquivoAtual();
     const resumo = acoes.resumo(n);
@@ -108,6 +92,8 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
         botao('Opções', () => opcoes(() => principal())),
         botao('Créditos', () => creditos()),
       ]),
+      nota('Cores fortes, imagem ondulando e sons que sobem de repente. Sensível a luzes? Ative "Reduzir flashes" nas opções.'),
+      ...(acoes.semSave() ? [nota('Seu navegador bloqueou o armazenamento: o progresso vale só até fechar a página.')] : []),
     ]);
   }
 
@@ -217,36 +203,36 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   }
 
   function diario(d: Diario): void {
-    const pistas = PISTAS.map((texto, i) => el('li', d.pistas.includes(i) ? '' : 'faltando', d.pistas.includes(i) ? texto : '· · · página em branco · · ·'));
+    const pistas = d.pistas.map((texto) => el('li', texto ? '' : 'faltando', texto ?? '· · · página em branco · · ·'));
     const fotos = d.fotos.map((url, i) => {
       const img = el('img', 'foto');
       img.src = url;
       img.alt = `Fotografia ${i + 1}`;
       return img;
     });
-    const desenhos = d.desenhos.map((frase) => el('li', '', `"${frase}"`));
+    const achados = d.achados.frases.map((frase) => el('li', '', `"${frase}"`));
     abrir('diario', [
       titulo('Diário'),
       el('ul', 'pistas', pistas),
-      secao('Desenhos encontrados'),
-      desenhos.length ? el('ul', 'pistas', desenhos) : nota('Nenhum ainda. Há um em cada casa.'),
+      secao(d.achados.titulo),
+      achados.length ? el('ul', 'pistas', achados) : nota(d.achados.vazio),
       secao('Fotografias'),
       el('div', 'album', fotos.length ? fotos : [nota('Nenhuma foto ainda.')]),
-      nota(`Lembrança: ${d.lembranca ? 'a caixinha de música' : 'ainda não encontrada'} · O Olho: ${d.olho ? 'registrado' : 'não fotografado'}`),
+      nota(`Lembrança: ${d.lembranca ?? 'ainda não encontrada'} · O Olho: ${d.olho ? 'registrado' : 'não fotografado'}`),
       botao('Fechar', () => acoes.retomar()),
     ]);
   }
 
-  function fim(): void {
+  /** Venceu o último andar que existe. */
+  function fim(vencido: string): void {
     abrir('menu', [
-      titulo('Andar 1 vencido'),
-      nota('A porta de cima leva ao andar 2, Backroom, que chega na próxima atualização.'),
+      titulo(`${vencido} vencido`),
+      nota('A próxima porta ainda está trancada. O andar de cima chega numa próxima atualização.'),
       botao('Voltar ao menu', () => acoes.sair()),
     ]);
   }
 
   return {
-    aviso,
     principal,
     pausa,
     diario,

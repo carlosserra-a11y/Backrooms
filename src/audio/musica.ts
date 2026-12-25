@@ -1,7 +1,7 @@
 import { camadasMusica } from '../fear/medo';
 import type { Motor } from './motor';
 
-export type Tema = 'zumbido' | 'dreamcore' | 'terror' | 'silencio';
+export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'terror' | 'silencio';
 
 /** Melodia original do menu: caixinha quebrada em ré menor, com o trítono rondando. */
 const TERROR = [0, null, 6, 5, null, 1, 0, null, 8, null, 7, 6, null, null, 1, null, 12, null, 11, 6, null, 5, 3, null, 1, null, 0, null, -6, null, null, null];

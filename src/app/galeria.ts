@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TRAJE_PADRAO, type CorDoTraje } from '../core/traje';
 import { v } from '../core/math';
 import type { FaseSim } from '../floors/tipos';
 import { criarJogador } from '../player/jogador';
@@ -6,9 +7,11 @@ import { ENTIDADES, type Ficha, type Modelo } from '../render/entidades';
 import { descartarCena, fosco, malha } from '../render/malhas';
 import { criarProtagonista } from '../render/personagens';
 
+let trajeAtual: CorDoTraje = TRAJE_PADRAO;
+
 /** O seu personagem no palco: anda no lugar e, de vez em quando, corre. */
-function voce(): Modelo {
-  const boneco = criarProtagonista();
+function voce(traje: CorDoTraje): Modelo {
+  const boneco = criarProtagonista(traje);
   const base = criarJogador(v(0, 0));
   const grupo = new THREE.Group();
   grupo.add(boneco.grupo);
@@ -25,7 +28,7 @@ function voce(): Modelo {
 }
 
 export const FICHAS: readonly Ficha[] = [
-  { andar: 'Seu personagem', nome: 'Quem abriu a porta', texto: 'Casaco, cachecol vermelho e uma mochila.', altura: 1.8, criar: voce },
+  { andar: 'Seu personagem', nome: 'Quem abriu a porta', texto: 'Casaco, cachecol vermelho e uma mochila.', altura: 1.8, criar: () => voce(trajeAtual) },
   ...ENTIDADES.map((e, i) => ({ ...e, andar: `Andar ${i + 1} · ${e.andar}` })),
 ];
 
@@ -86,7 +89,8 @@ export function criarGaleria() {
         modelo.grupo.rotation.y = Math.sin(tempo * 0.45) * 0.6;
       },
     },
-    mostrar(indice: number): void {
+    mostrar(indice: number, traje: CorDoTraje): void {
+      trajeAtual = traje;
       if (modelo) {
         scene.remove(modelo.grupo);
         descartarCena(modelo.grupo);

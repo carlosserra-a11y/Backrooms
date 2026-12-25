@@ -7,7 +7,7 @@ export interface Andar {
 
 export const ANDARES: readonly Andar[] = [
   { id: 'dreamcore', nome: 'Dream Core', disponivel: true },
-  { id: 'backroom', nome: 'Backroom', disponivel: false },
+  { id: 'backroom', nome: 'Backroom', disponivel: true },
   { id: 'poolroom', nome: 'Pool Room', disponivel: false },
   { id: 'liminal', nome: 'Liminal Space', disponivel: false },
   { id: 'kidcore', nome: 'Kid Core', disponivel: false },
@@ -18,3 +18,18 @@ export const ANDARES: readonly Andar[] = [
   { id: 'weedcore', nome: 'Weed Core', disponivel: false },
   { id: 'darkfantasy', nome: 'Dark Fantasy', disponivel: false },
 ];
+
+export const andarPorId = (id: string): Andar | undefined => ANDARES.find((a) => a.id === id);
+export const numeroDoAndar = (id: string): number => ANDARES.findIndex((a) => a.id === id) + 1;
+
+/** O andar de cima, se já existir. */
+export function proximoAndar(id: string): Andar | null {
+  const proximo = ANDARES[numeroDoAndar(id)];
+  return proximo?.disponivel ? proximo : null;
+}
+
+/** Para onde vai quem já venceu alguma coisa: o primeiro andar pronto ainda não vencido. */
+export function andarPendente(concluidos: readonly string[]): Andar | null {
+  if (!concluidos.length) return null;
+  return ANDARES.find((a) => a.disponivel && !concluidos.includes(a.id)) ?? null;
+}

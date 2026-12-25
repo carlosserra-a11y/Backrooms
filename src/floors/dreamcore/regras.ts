@@ -5,16 +5,23 @@ import { acharCaminho, comprimentoCaminho, criarGrade, type Grade } from '../../
 import { capturou, criarEntidade, passoEntidade, type ContextoEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
 import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
-import { DESENHOS, TEXTOS } from '../../textos';
-import type { Acao, Evento, FaseSim } from '../tipos';
+import { DESENHOS, PISTAS, TEXTOS } from '../../textos';
+import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Fresta, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar1, type Interativo } from './acoes';
 import { CASAS, dentroDe, naSoleira, pontosDaCasa, portaDe } from './casas';
 import { fotografar, type Foto } from './foto';
-import { CAIXAS_FIXAS, CASA, dentroDaCasa, LIMITES, PONTOS, PORTA_DA_CASA, PORTAO_FECHADO } from './layout';
+import { ARVORES, CAIXAS_FIXAS, CASA, dentroDaCasa, LIMITES, PONTOS, PORTA_DA_CASA, PORTAO_FECHADO } from './layout';
 import { lerEstado, type EstadoAndar1, type Zona } from './estado';
 
+const TRONCOS: readonly Esconderijo[] = ARVORES.map(({ x, z, tamanho }) => ({ tipo: 'quina', pos: v(x, z), raio: 0.25 * tamanho }));
+
 /** Toda a simulação do andar 1, sem nada de tela: testável e determinística. */
-export class Andar1 implements FaseSim {
+export class Andar1 implements AndarSim {
+  readonly id = 'dreamcore';
+  readonly tema = 'dreamcore';
+  readonly assinatura = { som: 'batidasLonge', legenda: TEXTOS.legendaBatidas, pausa: 4.5 } as const;
+  /** Porta que um vulto está abrindo: só a cena usa. */
+  fresta: Fresta | null = null;
   jogador: Jogador;
   entidade: Entidade = criarEntidade(PONTOS.surgimentos[0]);
   medo = 0;
@@ -65,6 +72,10 @@ export class Andar1 implements FaseSim {
     this.resolvido = true;
     this.portaAberta = false;
     this.entidade = { ...criarEntidade(PONTOS.centroCasa), modo: 'vencida' };
+  }
+
+  get aSalvo(): boolean {
+    return this.zona === 'fundos';
   }
 
   /** Dentro da casa e nos fundos a câmera não pode subir acima do teto. */
@@ -332,10 +343,27 @@ export class Andar1 implements FaseSim {
     return [{ tipo: 'som', nome: 'janela' }];
   }
 
-  fotografar(): Foto {
+  fotografar(): Foto & FotoTirada {
     const foto = fotografar(this);
     if (foto.olho) this.olho = true;
-    return foto;
+    return { ...foto, aviso: foto.olho ? TEXTOS.fotoDoOlho : foto.escrita ? TEXTOS.fotoDaEscrita : null };
+  }
+
+  diario(): PaginaDoDiario {
+    return {
+      pistas: PISTAS.map((texto, i) => (this.pistas.includes(i) ? texto : null)),
+      achados: { titulo: 'Desenhos encontrados', frases: this.desenhos.map((i) => DESENHOS[i]!), vazio: 'Nenhum ainda. Há um em cada casa.' },
+      lembranca: this.lembranca ? 'a caixinha de música' : null,
+    };
+  }
+
+  /** De onde um vulto pode espiar: troncos e portas fechadas das casas. */
+  esconderijos(): readonly Esconderijo[] {
+    if (this.zona !== 'fora') return [];
+    const portas = CASAS.flatMap((casa, indice): Esconderijo[] =>
+      this.portas[indice] || dentroDe(casa, this.jogador.pos) ? [] : [{ tipo: 'porta', pos: pontosDaCasa(casa).porta, fora: v(0, 1), indice }],
+    );
+    return [...TRONCOS, ...portas];
   }
 }
 

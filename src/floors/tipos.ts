@@ -1,6 +1,9 @@
+import type { Tema } from '../audio/musica';
 import type { Caixa } from '../core/colisao';
 import type { Vec2 } from '../core/math';
+import type { Entidade } from '../entity/entidade';
 import type { Intencao, Jogador } from '../player/jogador';
+import type { Cena } from '../render/malhas';
 
 export type NomeSom =
   | 'porta'
@@ -10,7 +13,8 @@ export type NomeSom =
   | 'telefone'
   | 'janela'
   | 'vitoria'
-  | 'obturador' | 'batidas' | 'vulto';
+  | 'obturador' | 'batidas' | 'batidasLonge' | 'vulto' | 'rangido'
+  | 'zumbido' | 'disjuntor' | 'erro' | 'apagao';
 
 /** O que a simulação conta para a interface, o áudio e o save. */
 export type Evento =
@@ -30,6 +34,18 @@ export interface Acao {
   rotulo: string;
 }
 
+/** Lugar de onde um vulto espia: atrás de um tronco/pilar ou por uma porta entreaberta. */
+export type Esconderijo =
+  | { tipo: 'quina'; pos: Vec2; raio: number }
+  /** `fora`: direção (unitária) de dentro para fora; `indice`: qual porta abre. */
+  | { tipo: 'porta'; pos: Vec2; fora: Vec2; indice: number };
+
+/** Porta que um vulto está abrindo devagar (0 fechada, 1 aberta). Só visual. */
+export interface Fresta {
+  indice: number;
+  abertura: number;
+}
+
 export interface FaseSim {
   jogador: Jogador;
   readonly medo: number;
@@ -38,4 +54,48 @@ export interface FaseSim {
   interagir(): Evento[];
   mirar(yaw: number, pitch: number): void;
   caixas(): readonly Caixa[];
+  esconderijos?(): readonly Esconderijo[];
+  fresta?: Fresta | null;
+}
+
+export interface FotoTirada {
+  /** Frase mostrada quando a foto revela algo. */
+  aviso: string | null;
+}
+
+/** O que o diário mostra, igual em todos os andares. */
+export interface PaginaDoDiario {
+  /** null = página ainda em branco. */
+  pistas: readonly (string | null)[];
+  achados: { titulo: string; frases: readonly string[]; vazio: string };
+  /** Nome da Lembrança, se já foi achada. */
+  lembranca: string | null;
+}
+
+/** Um andar de verdade: tem entidade, save, câmera e diário. O jogo só conhece isto. */
+export interface AndarSim extends FaseSim {
+  readonly id: string;
+  readonly tema: Tema;
+  /** O som que denuncia a entidade, de tempos em tempos. */
+  readonly assinatura: { som: NomeSom; legenda: string; pausa: number };
+  readonly entidade: Entidade;
+  readonly temCamera: boolean;
+  readonly resolvido: boolean;
+  readonly lembranca: boolean;
+  readonly olho: boolean;
+  /** A câmera não pode subir acima do teto. */
+  readonly tetoBaixo: boolean;
+  /** Na Sala dos Fundos: a entidade não entra. */
+  readonly aSalvo: boolean;
+  salvar(): unknown;
+  destravar(): Evento[];
+  fotografar(): FotoTirada;
+  diario(): PaginaDoDiario;
+}
+
+export const ehAndar = (sim: FaseSim): sim is AndarSim => 'salvar' in sim;
+
+export interface CenaDeFase extends Cena {
+  /** Mostra ou esconde o corpo do jogador. */
+  terceira(ver: boolean): void;
 }

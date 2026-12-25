@@ -1,10 +1,12 @@
 import type { Save } from '../core/save';
+import { lerEstado2, TOTAL_DE_RECADOS } from '../floors/backroom/estado';
 import { CASAS } from '../floors/dreamcore/casas';
 import { lerEstado } from '../floors/dreamcore/estado';
+import { andarPendente, andarPorId, numeroDoAndar } from '../floors/registro';
 
 export interface Resumo {
   vazio: boolean;
-  /** Andar já vencido: entrar de novo recomeça. */
+  /** Tudo que existe já foi vencido: entrar de novo recomeça. */
   vencido?: boolean;
   titulo: string;
   detalhe: string;
@@ -19,15 +21,27 @@ export function tempoLegivel(segundos = 0): string {
 /** Um duplo clique (ou tecla presa) não vale como "sim, apague". */
 export const confirmaApagar = (armadoEm: number, agora: number): boolean => agora - armadoEm > 600;
 
+/** O que já foi feito em cada andar, em poucas palavras. */
+const PROGRESSO: Record<string, (estado: unknown) => string> = {
+  dreamcore(bruto) {
+    const e = lerEstado(bruto);
+    return `luzes ${e.luzes.filter(Boolean).length}/3 · desenhos ${e.desenhos.length}/${CASAS.length}`;
+  },
+  backroom(bruto) {
+    const e = lerEstado2(bruto);
+    return `disjuntores ${e.desligados}/3 · recados ${e.recados.length}/${TOTAL_DE_RECADOS}`;
+  },
+};
+
+const tituloDe = (id: string): string => `Andar ${numeroDoAndar(id)} · ${andarPorId(id)!.nome}`;
+
 export function resumoDoArquivo(save: Save): Resumo {
-  if (save.andar?.id === 'dreamcore') {
-    const estado = lerEstado(save.andar.estado);
-    const luzes = estado.luzes.filter(Boolean).length;
-    const detalhe = `luzes ${luzes}/3 · desenhos ${estado.desenhos.length}/${CASAS.length} · ${tempoLegivel(save.tempo)}`;
-    return { vazio: false, titulo: 'Andar 1 · Dream Core', detalhe };
+  const id = save.andar?.id;
+  if (id && PROGRESSO[id]) {
+    return { vazio: false, titulo: tituloDe(id), detalhe: `${PROGRESSO[id](save.andar!.estado)} · ${tempoLegivel(save.tempo)}` };
   }
-  if (save.concluidos.includes('dreamcore')) {
-    return { vazio: false, vencido: true, titulo: 'Andar 1 vencido', detalhe: tempoLegivel(save.tempo) };
-  }
-  return { vazio: true, titulo: 'Vazio', detalhe: 'Começar do zero' };
+  if (!save.concluidos.length) return { vazio: true, titulo: 'Vazio', detalhe: 'Começar do zero' };
+  const pendente = andarPendente(save.concluidos);
+  if (pendente) return { vazio: false, titulo: tituloDe(pendente.id), detalhe: `na porta de entrada · ${tempoLegivel(save.tempo)}` };
+  return { vazio: false, vencido: true, titulo: 'Todos os andares vencidos', detalhe: tempoLegivel(save.tempo) };
 }

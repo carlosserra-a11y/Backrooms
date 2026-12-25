@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import {
   grelha, luminaria, materiaisDaSala, METROS, PE_DIREITO, portaDeMadeira, reflexoAmarelo, tomada,
 } from '../../render/fluorescente';
-import { bloco, placa, type Cena } from '../../render/malhas';
+import type { CorDoTraje } from '../../core/traje';
+import { bloco, placa } from '../../render/malhas';
 import { criarProtagonista } from '../../render/personagens';
+import type { CenaDeFase } from '../tipos';
 import type { SalaZero } from './regras';
 
 const ALTURA = PE_DIREITO;
@@ -43,7 +45,7 @@ function cascas(scene: THREE.Scene): void {
   );
 }
 
-export function criarCenaSalaZero(sala: SalaZero): Cena & { terceira: (ver: boolean) => void } {
+export function criarCenaSalaZero(sala: SalaZero, traje: CorDoTraje): CenaDeFase {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0c0a05');
   scene.fog = new THREE.Fog('#0c0a05', 6, 22);
@@ -57,7 +59,7 @@ export function criarCenaSalaZero(sala: SalaZero): Cena & { terceira: (ver: bool
   const frente = luminaria(0.3, -1.8, 15, true);
   const fundo = luminaria(0.3, 1.8, 15);
   const corredor = [luminaria(0.3, -7.2, 7), luminaria(0.3, -12, 7)];
-  const protagonista = criarProtagonista();
+  const protagonista = criarProtagonista(traje);
   protagonista.grupo.visible = false;
   scene.add(
     dobradica,

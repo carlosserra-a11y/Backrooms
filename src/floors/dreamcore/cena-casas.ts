@@ -413,7 +413,10 @@ export function criarCasas() {
     grupo,
     atualizar(dt: number, tempo: number, andar: Andar1): void {
       girar(dobradica, andar.portaAberta, dt);
-      portas.forEach((porta, i) => girar(porta, andar.portas[i] === true, dt));
+      portas.forEach((porta, i) => {
+        if (andar.fresta?.indice === i) porta.rotation.y = 1.65 * andar.fresta.abertura;
+        else girar(porta, andar.portas[i] === true, dt);
+      });
       desenhos.forEach(({ brilho }, i) => {
         brilho.visible = !andar.desenhos.includes(i);
         brilho.rotation.y = tempo * 2;

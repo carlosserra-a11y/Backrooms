@@ -1,6 +1,5 @@
 import type { Efeitos } from '../audio/efeitos';
-import type { Evento, FaseSim } from '../floors/tipos';
-import { Andar1 } from '../floors/dreamcore/regras';
+import { ehAndar, type Evento, type FaseSim } from '../floors/tipos';
 import { TEXTOS } from '../textos';
 
 /** Passos, coração, respiração e a assinatura sonora da entidade, no ritmo de cada um. */
@@ -38,12 +37,12 @@ export function criarSensacoes(efeitos: Efeitos) {
       }
     }
     presenca -= dt;
-    if (!(sim instanceof Andar1) || presenca > 0 || sim.resolvido || sim.entidade.modo === 'ausente') return eventos;
-    presenca = sim.entidade.modo === 'perseguindo' ? 1.8 : 4.5;
-    if (sim.zona !== 'fora') return eventos;
-    efeitos.batidas(sim.entidade.pos, 0.5);
+    if (!ehAndar(sim) || presenca > 0 || sim.resolvido || sim.entidade.modo === 'ausente') return eventos;
+    presenca = sim.entidade.modo === 'perseguindo' ? 1.8 : sim.assinatura.pausa;
+    if (sim.aSalvo) return eventos;
+    efeitos.tocar(sim.assinatura.som, sim.entidade.pos);
     if (avisoBatidas <= 0) {
-      eventos.push({ tipo: 'legenda', texto: TEXTOS.legendaBatidas, pos: sim.entidade.pos });
+      eventos.push({ tipo: 'legenda', texto: sim.assinatura.legenda, pos: sim.entidade.pos });
       avisoBatidas = 6;
     }
     return eventos;

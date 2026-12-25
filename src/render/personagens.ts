@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TRAJE_PADRAO, type CorDoTraje } from '../core/traje';
 import type { Entidade } from '../entity/entidade';
 import type { Jogador } from '../player/jogador';
 import { capsula, cone, esfera, grupoEm, osso, torneado } from './anatomia';
@@ -114,7 +115,7 @@ function pernaDe(p: Paleta, lado: -1 | 1) {
  * Protagonista articulado: quadril, coluna, ombros, cotovelos, joelhos e tornozelos.
  * Os ângulos vêm de `pose` e são suavizados a cada quadro.
  */
-export function criarProtagonista() {
+export function criarProtagonista(_traje: CorDoTraje = TRAJE_PADRAO) {
   const p = paleta();
   const pernas = [pernaDe(p, -1), pernaDe(p, 1)] as const;
   const bracos = [bracoDe(p, -1), bracoDe(p, 1)] as const;

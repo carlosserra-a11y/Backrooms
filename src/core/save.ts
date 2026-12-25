@@ -1,4 +1,5 @@
 import { limitar } from './math';
+import { ehCorDoTraje, TRAJE_PADRAO, type CorDoTraje } from './traje';
 
 export interface Armazenamento {
   getItem(chave: string): string | null;
@@ -37,6 +38,8 @@ export interface Opcoes {
   psicodelia: number;
   reduzirFlashes: boolean;
   vista: 'primeira' | 'terceira';
+  /** Cor do traje do personagem. */
+  traje: CorDoTraje;
   /** Vultos que aparecem de repente. */
   sustos: boolean;
   /** Botões na tela: automático liga só em aparelho de toque. */
@@ -60,6 +63,7 @@ export const opcoesPadrao = (): Opcoes => ({
   psicodelia: 1,
   reduzirFlashes: false,
   vista: 'primeira',
+  traje: TRAJE_PADRAO,
   sustos: true,
   toque: 'auto',
   tamanhoToque: 1,
@@ -121,6 +125,7 @@ function lerOpcoes(bruto: string | null): Opcoes {
     psicodelia: numero('psicodelia', 0, 1),
     reduzirFlashes: logico('reduzirFlashes'),
     vista: o.vista === 'terceira' ? 'terceira' : 'primeira',
+    traje: ehCorDoTraje(o.traje) ? o.traje : base.traje,
     sustos: logico('sustos'),
     toque: o.toque === 'sim' || o.toque === 'nao' ? o.toque : 'auto',
     tamanhoToque: numero('tamanhoToque', 0.7, 1.5),

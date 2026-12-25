@@ -16,9 +16,14 @@ describe('resumo de um arquivo no menu', () => {
     expect(resumoDoArquivo(save)).toEqual({ vazio: false, titulo: 'Andar 1 · Dream Core', detalhe: 'luzes 2/3 · desenhos 2/9 · 12 min' });
   });
 
-  test('andar vencido', () => {
+  test('venceu o andar 1: o arquivo espera na porta do andar 2', () => {
     const save = { ...savePadrao(), concluidos: ['dreamcore'], tempo: 3725 };
-    expect(resumoDoArquivo(save)).toEqual({ vazio: false, vencido: true, titulo: 'Andar 1 vencido', detalhe: '1 h 02 min' });
+    expect(resumoDoArquivo(save)).toEqual({ vazio: false, titulo: 'Andar 2 · Backroom', detalhe: 'na porta de entrada · 1 h 02 min' });
+  });
+
+  test('venceu tudo que existe', () => {
+    const save = { ...savePadrao(), concluidos: ['dreamcore', 'backroom'], tempo: 60 };
+    expect(resumoDoArquivo(save)).toEqual({ vazio: false, vencido: true, titulo: 'Todos os andares vencidos', detalhe: '1 min' });
   });
 
   test('tempo legível', () => {

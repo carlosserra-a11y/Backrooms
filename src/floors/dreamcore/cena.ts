@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bloco, fosco, malha, type Cena } from '../../render/malhas';
+import { bloco, fosco, malha } from '../../render/malhas';
 import { criarProtagonista, criarVizinho } from '../../render/personagens';
 import { criarObra } from '../../render/obra';
 import { portaDeMadeira } from '../../render/fluorescente';
@@ -8,6 +8,9 @@ import { criarCasas } from './cena-casas';
 import { criarFundos } from './cena-fundos';
 import { criarMundo } from './cena-mundo';
 import { PONTOS } from './layout';
+import type { CorDoTraje } from '../../core/traje';
+import type { CenaDeFase } from '../tipos';
+import { criarRecados } from './cena-recados';
 import type { Andar1 } from './regras';
 
 /** Cadeira com a câmera, portão, porta amarela, Lembrança e porta de saída. */
@@ -75,20 +78,21 @@ function luzes(scene: THREE.Scene) {
   };
 }
 
-export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera) {
+export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje: CorDoTraje) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#dcaeb4', 28, 210);
   const mundo = criarMundo();
   const casas = criarCasas();
   const fundos = criarFundos();
-  const protagonista = criarProtagonista();
+  const recados = criarRecados();
+  const protagonista = criarProtagonista(traje);
   const vizinho = criarVizinho();
   const seguirSombra = luzes(scene);
   const coisas = objetos(scene);
-  scene.add(mundo.grupo, casas.grupo, fundos.grupo, protagonista.grupo, vizinho.grupo);
+  scene.add(mundo.grupo, casas.grupo, fundos.grupo, recados.grupo, protagonista.grupo, vizinho.grupo);
   protagonista.grupo.visible = false;
 
-  const cena: Cena & { terceira: (ver: boolean) => void } = {
+  const cena: CenaDeFase = {
     scene,
     reflexo: mundo.reflexo(andar.noite),
     terceira: (ver) => (protagonista.grupo.visible = ver),
@@ -97,6 +101,7 @@ export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera) {
       seguirSombra(andar.jogador.pos.x, andar.jogador.pos.z);
       casas.atualizar(dt, tempo, andar);
       fundos.atualizar(tempo);
+      recados.atualizar(tempo, andar);
       protagonista.atualizar(andar.jogador, dt, andar.medo, tempo);
       vizinho.atualizar(andar.entidade, dt, tempo);
       coisas.camera.visible = !andar.temCamera;

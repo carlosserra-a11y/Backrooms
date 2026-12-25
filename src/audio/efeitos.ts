@@ -78,6 +78,12 @@ export class Efeitos {
       janela: () => this.tocarEm('efeitos', pos, [], [{ filtro: 1200, ate: 300, dur: 0.5, vol: 0.35 }]),
       vitoria: () => this.tocarEm('efeitos', pos, [523, 659, 784, 1047, 1319].map((freq, i) => ({ freq, dur: 1.4, vol: 0.22, atraso: i * 0.22 }))),
       batidas: () => this.batidas(pos, 0.9),
+      batidasLonge: () => this.batidas(pos, 0.5),
+      rangido: () => this.tocarEm('efeitos', pos, [{ freq: 210, ate: 150, dur: 1.6, vol: 0.08, forma: 'sawtooth' }], [{ filtro: 700, ate: 420, dur: 1.6, vol: 0.08 }]),
+      zumbido: () => this.tocarEm('efeitos', pos, [{ freq: 120, dur: 0.9, vol: 0.25, forma: 'sawtooth' }]),
+      disjuntor: () => this.tocarEm('efeitos', pos, [{ freq: 90, ate: 40, dur: 0.25, vol: 0.8 }], [{ filtro: 1800, dur: 0.06, vol: 0.6 }]),
+      erro: () => this.tocarEm('efeitos', pos, [{ freq: 160, dur: 0.4, vol: 0.3, forma: 'square' }]),
+      apagao: () => this.tocarEm('efeitos', pos, [{ freq: 120, ate: 28, dur: 1.8, vol: 0.6 }]),
       // Um sopro que passa e duas cordas desafinadas: assusta sem estourar o ouvido.
       vulto: () =>
         this.tocarEm(

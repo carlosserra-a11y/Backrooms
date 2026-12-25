@@ -1,5 +1,6 @@
 import { temLinhaDeVisao, type Caixa } from '../core/colisao';
 import { direitaDe, frenteDe, v, yawPara, type Vec2 } from '../core/math';
+import type { Esconderijo, Fresta } from '../floors/tipos';
 
 /**
  * Vultos: aparições de um instante, só para assustar. Não colidem, não atacam
@@ -10,6 +11,9 @@ export interface Vulto {
   yaw: number;
   resta: number;
   duracao: number;
+  /** Como aparece: cruza correndo, espia atrás de algo ou por uma porta. */
+  jeito: 'passa' | 'atras' | 'porta';
+  fresta?: Fresta;
   /** Atravessa a vista enquanto some. */
   vel: Vec2;
 }
@@ -23,6 +27,8 @@ export interface EstadoVultos {
 export interface ContextoVultos {
   jogador: { pos: Vec2; yaw: number };
   caixas: readonly Caixa[];
+  /** Lugares de onde dá para espiar devagar. */
+  esconderijos?: readonly Esconderijo[];
   rng: () => number;
   /** Falso durante perseguição ou captura: susto em cima de susto não. */
   calmo: boolean;
@@ -51,7 +57,7 @@ function aparecer({ jogador, caixas, rng }: ContextoVultos): Vulto | null {
     const lado = direitaDe(rumo);
     const pressa = (rng() < 0.5 ? -1 : 1) * (2 + rng() * 4);
     const duracao = entre(rng, DURACAO);
-    return { pos, yaw: yawPara(pos, jogador.pos), resta: duracao, duracao, vel: v(lado.x * pressa, lado.z * pressa) };
+    return { jeito: 'passa', pos, yaw: yawPara(pos, jogador.pos), resta: duracao, duracao, vel: v(lado.x * pressa, lado.z * pressa) };
   }
   return null;
 }
