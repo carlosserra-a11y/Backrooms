@@ -5,6 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import type { Reflexo } from './malhas';
 import type { Qualidade } from '../core/save';
 import { limiteDeResolucao, nivelInicial } from '../core/toque';
 import { SHADER_DO_MEDO } from './shader';
@@ -47,7 +48,10 @@ export class Renderizador {
   private automatico = true;
   private quadrosLentos = 0;
   /** Luz ambiente de estúdio, bem fraca: dá reflexo a metal, vidro e piso. */
-  private readonly ambiente: THREE.Texture;
+  private readonly estudio: THREE.Texture;
+  private readonly pmrem: THREE.PMREMGenerator;
+  /** Reflexo da cena atual, descartado na troca de fase. */
+  private reflexo: THREE.WebGLRenderTarget | null = null;
 
   /** `celular`: aparelho de toque. Começa mais leve e desenha em resolução menor. */
   constructor(
@@ -58,14 +62,9 @@ export class Renderizador {
     this.webgl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.type = THREE.PCFShadowMap;
-    const pmrem = new THREE.PMREMGenerator(this.webgl);
-    this.ambiente = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    pmrem.dispose();
+    this.pmrem = new THREE.PMREMGenerator(this.webgl);
+    this.estudio = this.pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.composer = new EffectComposer(this.webgl);
-    // O composer desenha fora da tela: sem isto as bordas ficam serrilhadas.
-    const amostras = celular ? 2 : 4;
-    this.composer.renderTarget1.samples = amostras;
-    this.composer.renderTarget2.samples = amostras;
     this.passeCena = new RenderPass(new THREE.Scene(), this.camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.5, 0.92);
     this.efeito = new ShaderPass(SHADER_DO_MEDO);
@@ -74,9 +73,11 @@ export class Renderizador {
     this.aplicarNivel();
   }
 
-  usarCena(scene: THREE.Scene): void {
-    scene.environment = this.ambiente;
-    scene.environmentIntensity = 0.14;
+  usarCena(scene: THREE.Scene, reflexo?: Reflexo): void {
+    this.reflexo?.dispose();
+    this.reflexo = reflexo ? this.pmrem.fromScene(reflexo.cena, 0.03, 0.1, 500) : null;
+    scene.environment = this.reflexo?.texture ?? this.estudio;
+    scene.environmentIntensity = reflexo?.forca ?? 0.14;
     this.passeCena.scene = scene;
     this.aplicarSombras();
   }
@@ -89,6 +90,13 @@ export class Renderizador {
 
   private aplicarNivel(): void {
     this.bloom.enabled = NIVEIS[this.nivel].bloom;
+    // O composer desenha fora da tela: sem isto as bordas ficam serrilhadas.
+    const amostras = this.celular || this.nivel === 'baixo' ? 2 : 4;
+    for (const alvo of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (alvo.samples === amostras) continue;
+      alvo.samples = amostras;
+      alvo.dispose();
+    }
     this.aplicarSombras();
     this.redimensionar();
   }
@@ -97,7 +105,10 @@ export class Renderizador {
     const tamanho = NIVEIS[this.nivel].sombra;
     this.webgl.shadowMap.enabled = tamanho > 0;
     this.passeCena.scene.traverse((objeto) => {
-      if (objeto instanceof THREE.DirectionalLight && objeto.castShadow && tamanho > 0) {
+      // Vegetação: cada cena diz quantas mudas mostrar do nível baixo ao ultra.
+      const mudas = objeto.userData.porQualidade as readonly number[] | undefined;
+      if (mudas && objeto instanceof THREE.InstancedMesh) objeto.count = mudas[ORDEM.indexOf(this.nivel)]!;
+      if ((objeto instanceof THREE.DirectionalLight || objeto instanceof THREE.SpotLight) && objeto.castShadow && tamanho > 0) {
         objeto.shadow.map?.dispose();
         objeto.shadow.map = null;
         objeto.shadow.mapSize.set(tamanho, tamanho);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { aberturaDoOlho, aproximarOlho, olhinhosAbertos } from './olho-regras';
+import type { Reflexo } from '../../render/malhas';
 import { PONTOS } from './layout';
 
 /** Céu vivo (nuvens, sol, estrelas) e os olhos, tudo desenhado por shader. */
@@ -45,8 +46,8 @@ function domo() {
         vec3 d = normalize(p);
         float h = clamp(d.y, 0.0, 1.0);
         vec3 horizonte = vec3(1.05, 0.68, 0.6);
-        vec3 rosa = vec3(0.9, 0.45, 0.68);
-        vec3 meio = vec3(0.38, 0.46, 0.9);
+        vec3 rosa = vec3(0.86, 0.52, 0.64);
+        vec3 meio = vec3(0.4, 0.5, 0.8);
         vec3 topo = vec3(0.09, 0.08, 0.34);
         vec3 cor = mix(horizonte, rosa, smoothstep(0.0, 0.14, h));
         cor = mix(cor, meio, smoothstep(0.1, 0.38, h));
@@ -57,8 +58,8 @@ function domo() {
         cor += vec3(0.1, 0.35, 0.4) * smoothstep(0.55, 0.85, faixa) * smoothstep(0.3, 0.6, h) * (1.0 - smoothstep(0.7, 1.0, h));
 
         vec2 celula = vec2(atan(d.z, d.x) * 90.0, d.y * 160.0);
-        float estrela = step(0.985, acaso(floor(celula))) * smoothstep(0.35, 0.05, length(fract(celula) - 0.5));
-        cor += vec3(1.4) * estrela * smoothstep(0.32, 0.62, h) * (0.6 + 0.4 * sin(tempo * 2.0 + acaso(floor(celula)) * 30.0));
+        float estrela = step(0.992, acaso(floor(celula))) * smoothstep(0.35, 0.05, length(fract(celula) - 0.5));
+        cor += vec3(0.8) * estrela * smoothstep(0.32, 0.62, h) * (0.6 + 0.4 * sin(tempo * 2.0 + acaso(floor(celula)) * 30.0));
 
         vec3 sol = normalize(vec3(25.0, 16.0, 18.0));
         float brilho = max(dot(d, sol), 0.0);
@@ -68,9 +69,12 @@ function domo() {
         float densa = nevoa(plano * 1.25 + vec2(tempo * 0.012, tempo * 0.004));
         float fina = nevoa(plano * 3.1 - vec2(tempo * 0.02, 0.0));
         float nuvem = smoothstep(0.46, 0.74, densa * 0.78 + fina * 0.22) * smoothstep(0.015, 0.14, h) * (1.0 - smoothstep(0.55, 0.9, h));
-        vec3 sombra = vec3(0.55, 0.36, 0.7);
-        vec3 clara = vec3(1.15, 0.82, 0.86) + vec3(0.25, 0.1, 0.0) * brilho;
-        cor = mix(cor, mix(sombra, clara, smoothstep(0.5, 0.85, fina + densa * 0.4)), nuvem * 0.92);
+        // Volume: onde há mais nuvem na direção do sol, este ponto está na sombra dela.
+        float rumoAoSol = nevoa(plano * 1.25 + normalize(sol.xz) * 0.16 + vec2(tempo * 0.012, tempo * 0.004));
+        float luz = clamp(0.62 + (densa - rumoAoSol) * 3.4 + (fina - 0.5) * 0.35, 0.0, 1.0);
+        vec3 sombra = mix(vec3(0.5, 0.42, 0.62), vec3(0.72, 0.5, 0.6), 1.0 - h);
+        vec3 clara = vec3(1.12, 0.92, 0.88) + vec3(0.55, 0.32, 0.12) * pow(brilho, 3.0);
+        cor = mix(cor, mix(sombra, clara, luz), nuvem * 0.94);
 
         cor = mix(cor, cor * vec3(0.6, 0.3, 0.42), medo * 0.75);
         cor = mix(cor, cor * vec3(0.2, 0.09, 0.2), noite);
@@ -191,6 +195,17 @@ export function criarCeu() {
 
   return {
     grupo,
+    /** O mesmo céu, com o verde do gramado embaixo, para iluminar sombras e vidros. */
+    reflexo(noite: number): Reflexo {
+      const cena = new THREE.Scene();
+      const { malha, u } = domo();
+      u.noite!.value = noite;
+      u.medo!.value = noite;
+      const chao = new THREE.Mesh(new THREE.CircleGeometry(390, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: noite ? '#05040a' : '#6f7d52', fog: false }));
+      chao.position.y = -14;
+      cena.add(malha, chao);
+      return { cena, forca: noite ? 0.3 : 0.62 };
+    },
     atualizar(dt: number, tempo: number, camera: THREE.Camera, { medo, luzes, noite }: EstadoDoCeu): void {
       fundo.malha.position.copy(camera.position);
       fundo.u.tempo!.value = tempo;

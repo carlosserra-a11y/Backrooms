@@ -221,10 +221,11 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 9. **Modo Foto** e **Modo Pesadelo** (sem Sala dos Fundos segura), liberados depois de zerar.
 
 ## 10. Imagem
-**Realismo:** relevo nas superfícies, sombra de contato sob quem está em pé, reflexo ambiente fraco, acabamento de cor de filme (nitidez, contraste, sombra fria e luz quente). O protagonista é articulado (quadril, coluna, ombros, cotovelos, joelhos, tornozelos), com passada, corrida, agachar, respiração e piscar suavizados. As entidades têm silhueta de filme de terror, com desenho original: nenhuma copia personagem existente.
+**Realismo:** cada superfície tem cor, relevo e aspereza próprios (`src/render/superficies.ts`), com cantos escurecidos, umidade e escorridos (`src/render/desgaste.ts`). O reflexo ambiente vem da própria cena (céu ou sala), as luminárias são embutidas no forro, móveis têm quina chanfrada, a grama acompanha a câmera e as copas são feitas de folhas. Sombra de contato sob quem está em pé, acabamento de cor de filme (nitidez, contraste, sombra fria e luz quente). O protagonista é articulado (quadril, coluna, ombros, cotovelos, joelhos, tornozelos), com passada, corrida, agachar, respiração e piscar suavizados. As entidades têm silhueta de filme de terror, com desenho original: nenhuma copia personagem existente.
 
 - Objetivo: aparência de render de sonho/liminal, com luz macia, névoa, reflexos e cor forte.
-- Materiais PBR, iluminação assada (lightmaps) no que é fixo, poucas luzes dinâmicas, sombras só onde importam.
+- Materiais PBR, poucas luzes dinâmicas (cada uma custa em todos os pixels, mesmo longe), sombras só onde importam.
+- Referências visuais de cada andar em `docs/REFERENCIAS.md`.
 - Pós-processamento por andar: tabela de cor (LUT), bloom, vinheta, grão, névoa; VHS só no `analog`.
 - Água com reflexo e refração no `poolroom`.
 - Entidades desenhadas como **silhuetas e formas fortes**, que ficam boas sem precisar de modelo realista.

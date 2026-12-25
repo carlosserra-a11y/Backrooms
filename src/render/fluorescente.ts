@@ -1,0 +1,130 @@
+import * as THREE from 'three';
+import { desgastar, type Comodo } from './desgaste';
+import { bloco, fosco, malha, placa, type Reflexo } from './malhas';
+import { acabado } from './superficies';
+import { textura } from './texturas';
+
+/** Peças comuns às salas amarelas: Sala Zero, corredor e Sala dos Fundos. */
+export const PE_DIREITO = 3;
+
+/** Difusor prismático: miolo claro, tubos marcados e borda mais escura. */
+const difusor = () =>
+  textura(128, 256, (g, w, h) => {
+    g.fillStyle = '#cfc7a2';
+    g.fillRect(0, 0, w, h);
+    for (const x of [0.28, 0.72]) {
+      const tubo = g.createLinearGradient((x - 0.24) * w, 0, (x + 0.24) * w, 0);
+      tubo.addColorStop(0, 'rgba(255,252,232,0)');
+      tubo.addColorStop(0.5, 'rgba(255,253,240,1)');
+      tubo.addColorStop(1, 'rgba(255,252,232,0)');
+      g.fillStyle = tubo;
+      g.fillRect(0, 6, w, h - 12);
+    }
+    g.fillStyle = 'rgba(120,105,60,0.13)';
+    for (let y = 0; y < h; y += 6) g.fillRect(0, y, w, 1.5);
+    for (let x = 0; x < w; x += 6) g.fillRect(x, 0, 1.5, h);
+  });
+
+/**
+ * Luminária embutida no forro. A luz desce em cone aberto: o teto só recebe o
+ * rebatido do carpete, como numa sala de verdade, e não estoura. Com força 0 fica só o painel aceso, e
+ * uma vizinha pode iluminar pelas duas (`xDaLuz`).
+ */
+export function luminaria(x: number, z: number, forca: number, sombra = false, xDaLuz = x) {
+  const grupo = new THREE.Group();
+  const aro = fosco('#d9d2b4', { roughness: 0.4 });
+  const vidro = new THREE.MeshBasicMaterial({ map: difusor() });
+  const [l, c] = [0.6, 1.2];
+  const y = PE_DIREITO;
+  const chapa = new THREE.Mesh(new THREE.PlaneGeometry(l, c).rotateX(Math.PI / 2), vidro);
+  chapa.position.set(x, y - 0.012, z);
+  grupo.add(chapa);
+  for (const s of [-1, 1]) {
+    grupo.add(bloco(0.035, 0.03, c + 0.035, aro, x + (s * l) / 2, y - 0.012, z), bloco(l + 0.035, 0.03, 0.035, aro, x, y - 0.012, z + (s * c) / 2));
+  }
+  const luz = new THREE.SpotLight('#ffedb8', forca, 13, 1.42, 1, 1.25);
+  luz.position.set(xDaLuz, y - 0.05, z);
+  luz.target.position.set(xDaLuz, 0, z);
+  luz.castShadow = sombra;
+  luz.shadow.bias = -0.002;
+  luz.shadow.normalBias = 0.04;
+  luz.shadow.radius = 5;
+  // Só o painel: cada luz da cena custa em todos os pixels, mesmo os de longe.
+  if (forca > 0) grupo.add(luz, luz.target);
+  /** 1 = acesa por inteiro. */
+  const brilho = (v: number): void => {
+    luz.intensity = forca * v;
+    vidro.color.setScalar(0.2 + 1.15 * v);
+  };
+  brilho(1);
+  return { grupo, brilho };
+}
+
+/** Materiais de um cômodo, já com cantos escurecidos, umidade e escorridos. */
+export function materiaisDaSala(comodo: Comodo) {
+  return {
+    papel: desgastar(acabado('papel'), { comodo, sujeira: 0.75 }),
+    carpete: desgastar(acabado('carpete'), { comodo, umido: 0.85 }),
+    forro: desgastar(acabado('forro'), { comodo, sujeira: 0 }),
+    rodape: desgastar(acabado('madeira', { color: '#8d7440' }), { comodo }),
+  };
+}
+
+export const METROS = { papel: 1.2, carpete: 1.1, forro: 1.2, rodape: 0.7 } as const;
+
+/** Tomada de parede com espelho amarelado, virada para +x ou -x. */
+export function tomada(x: number, z: number, lado: 1 | -1): THREE.Group {
+  const g = new THREE.Group();
+  g.add(bloco(0.012, 0.115, 0.072, fosco('#d8cba0', { roughness: 0.35 }), 0, 0, 0));
+  for (const y of [-0.026, 0.026]) for (const dz of [-0.009, 0.009]) g.add(bloco(0.004, 0.012, 0.003, fosco('#2a2415'), lado * 0.006, y, dz));
+  g.position.set(x, 0.34, z);
+  return g;
+}
+
+/** Grelha de ar no forro. */
+export function grelha(x: number, z: number): THREE.Group {
+  const g = new THREE.Group();
+  const lata = fosco('#cfc6a4', { roughness: 0.45, metalness: 0.2 });
+  g.add(bloco(0.56, 0.01, 0.56, fosco('#1c180d'), 0, -0.004, 0));
+  for (let i = -6; i <= 6; i++) {
+    const aleta = bloco(0.56, 0.004, 0.04, lata, 0, -0.018, i * 0.042);
+    aleta.rotation.x = 0.6;
+    g.add(aleta);
+  }
+  for (const s of [-1, 1]) g.add(bloco(0.03, 0.022, 0.6, lata, s * 0.285, -0.014, 0), bloco(0.6, 0.022, 0.03, lata, 0, -0.014, s * 0.285));
+  g.position.set(x, PE_DIREITO, z);
+  return g;
+}
+
+/** Porta de madeira com almofadas em relevo e maçaneta; a dobradiça fica em x = 0. */
+export function portaDeMadeira(cor: string, largura = 1.2, altura = 2.2): THREE.Group {
+  const g = new THREE.Group();
+  const lisa = acabado('madeira', { color: cor });
+  const funda = acabado('madeira', { color: new THREE.Color(cor).multiplyScalar(0.72) });
+  const latao = fosco('#c9a354', { metalness: 0.9, roughness: 0.32 });
+  const m = 0.9;
+  g.add(placa(largura, altura, 0.05, funda, largura / 2, altura / 2, 0, m));
+  const [vert, trav] = [0.15, 0.16];
+  for (const x of [vert / 2, largura - vert / 2]) g.add(placa(vert, altura, 0.085, lisa, x, altura / 2, 0, m));
+  for (const y of [trav / 2 + 0.02, altura * 0.42, altura - trav / 2]) g.add(placa(largura - vert * 2, trav, 0.084, lisa, largura / 2, y, 0, m));
+  g.add(placa(0.12, altura, 0.083, lisa, largura / 2, altura / 2, 0, m));
+  for (const s of [-1, 1]) {
+    const roseta = malha(new THREE.CylinderGeometry(0.034, 0.036, 0.012, 24).rotateX(Math.PI / 2), latao, largura - 0.08, altura * 0.46, s * 0.048);
+    const haste = malha(new THREE.CylinderGeometry(0.011, 0.011, 0.05, 12).rotateX(Math.PI / 2), latao, largura - 0.08, altura * 0.46, s * 0.07);
+    const bola = malha(new THREE.SphereGeometry(0.03, 24, 16).scale(1, 1, 0.8), latao, largura - 0.08, altura * 0.46, s * 0.102);
+    g.add(roseta, haste, bola);
+  }
+  return g;
+}
+
+/** Reflexo de uma sala amarela acesa por cima. */
+export function reflexoAmarelo(): Reflexo {
+  const cena = new THREE.Scene();
+  const lado = (cor: string, forca: number) => new THREE.MeshBasicMaterial({ color: new THREE.Color(cor).multiplyScalar(forca), side: THREE.BackSide });
+  const parede = lado('#b39a4c', 0.5);
+  cena.add(new THREE.Mesh(new THREE.BoxGeometry(6, 3, 8), [parede, parede, lado('#c9bb8a', 0.42), lado('#6f5f30', 0.3), parede, parede]));
+  const painel = new THREE.Mesh(new THREE.PlaneGeometry(1, 2).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(7, 6.4, 4.6) }));
+  painel.position.y = 1.45;
+  cena.add(painel);
+  return { cena, forca: 0.62 };
+}

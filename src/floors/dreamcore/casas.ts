@@ -87,15 +87,15 @@ export const MOVEIS: Record<Tema, readonly Movel[]> = {
 const casa = (x: number, z: number, tema: Tema, cor: string, telhado: string): Casa => ({ centro: v(x, z), tema, cor, telhado });
 
 export const CASAS: readonly Casa[] = [
-  casa(-18, -24, 'sala', '#f7c5d5', '#9c4f74'),
-  casa(-28, 12, 'quarto', '#bcdcf7', '#5d6fa8'),
-  casa(-13, 9, 'cozinha', '#f9e7a6', '#b9704a'),
-  casa(-7, -22, 'brinquedos', '#cdeebd', '#4f8a6b'),
-  casa(22, -28, 'musica', '#ddcaf5', '#6b4f97'),
-  casa(28, 4, 'estudo', '#ffd9b8', '#a8533f'),
-  casa(18, 18, 'quarto', '#c4ece6', '#3f7f86'),
-  casa(-22, 28, 'sala', '#fbd0c4', '#a04a5a'),
-  casa(26, 28, 'cozinha', '#d7e4ff', '#54609a'),
+  casa(-18, -24, 'sala', '#e6bcc8', '#7d5264'),
+  casa(-28, 12, 'quarto', '#b3cbdd', '#56627f'),
+  casa(-13, 9, 'cozinha', '#e9d9a2', '#96604a'),
+  casa(-7, -22, 'brinquedos', '#bfd6b0', '#50705f'),
+  casa(22, -28, 'musica', '#cdbfdd', '#62547c'),
+  casa(28, 4, 'estudo', '#ebcaae', '#8c5343'),
+  casa(18, 18, 'quarto', '#b5d3ce', '#476d72'),
+  casa(-22, 28, 'sala', '#e8c3b7', '#85505a'),
+  casa(26, 28, 'cozinha', '#c9d3e6', '#525c7d'),
 ];
 
 /** Paredes da casa; a da frente tem o vão da porta no meio. */

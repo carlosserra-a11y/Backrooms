@@ -174,7 +174,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     nivel.cena.scene.add(render.camera, figura.malha); // A lanterna é filha da câmera.
     // Na Sala Zero o primeiro susto vem cedo, já no corredor.
     vultos = criarVultos(novo.id === 'salazero' ? 6 : 14);
-    render.usarCena(nivel.cena.scene);
+    render.usarCena(nivel.cena.scene, nivel.cena.reflexo);
     hud.limpar();
     lanterna.desligar();
     branco = 1;
@@ -448,7 +448,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   function iniciar(): void {
     aplicarToque();
     nivel.cena.scene.add(render.camera, figura.malha);
-    render.usarCena(nivel.cena.scene);
+    render.usarCena(nivel.cena.scene, nivel.cena.reflexo);
     render.definirQualidade(opcoes.qualidade);
     telas.aviso(!deposito.persistente);
     document.addEventListener('visibilitychange', () => document.hidden && pausar());
@@ -470,6 +470,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     iniciar,
     /** Usado só pela depuração em desenvolvimento. */
     interno: {
+      render,
       nivel: () => nivel,
       estado: () => estado,
       comando,

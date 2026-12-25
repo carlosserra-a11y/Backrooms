@@ -5,7 +5,14 @@ import { grao, sombraMacia } from './texturas';
 /** O que o laço principal precisa de uma cena. */
 export interface Cena {
   readonly scene: THREE.Scene;
+  /** O que aparece nos reflexos e ilumina as sombras; sem isto vale um estúdio neutro. */
+  readonly reflexo?: Reflexo;
   atualizar(dt: number, tempo: number): void;
+}
+
+export interface Reflexo {
+  cena: THREE.Scene;
+  forca: number;
 }
 
 let graoComum: THREE.Texture | null = null;
@@ -55,6 +62,26 @@ export const bloco = (
   y = 0,
   z = 0,
 ) => malha(new THREE.BoxGeometry(largura, altura, fundo), material, x, y, z);
+
+/** Textura do mesmo tamanho em qualquer peça: projeta pela posição no mundo. */
+export function projetarUv(g: THREE.BufferGeometry, metros: number): void {
+  const p = g.getAttribute('position');
+  const n = g.getAttribute('normal');
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < p.count; i++) {
+    const [nx, ny, nz] = [Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i))];
+    const u = nx > ny && nx > nz ? p.getZ(i) : p.getX(i);
+    const v = ny >= nx && ny >= nz ? p.getZ(i) : p.getY(i);
+    uv.setXY(i, u / metros, v / metros);
+  }
+}
+
+/** Bloco com a textura em tamanho real: `metros` é quanto cobre uma repetição. */
+export function placa(l: number, a: number, p: number, material: THREE.Material, x: number, y: number, z: number, metros: number): THREE.Mesh {
+  const g = new THREE.BoxGeometry(l, a, p).translate(x, y, z);
+  projetarUv(g, metros);
+  return malha(g, material);
+}
 
 /** Parede visível a partir da mesma caixa usada na colisão. */
 export const parede = (c: Caixa, altura: number, material: THREE.Material) =>

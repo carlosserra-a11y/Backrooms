@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { bloco, fosco, malha, type Cena } from '../../render/malhas';
 import { criarProtagonista, criarVizinho } from '../../render/personagens';
-import { madeira } from '../../render/texturas';
+import { criarObra } from '../../render/obra';
+import { portaDeMadeira } from '../../render/fluorescente';
+import { acabado } from '../../render/superficies';
 import { criarCasas } from './cena-casas';
 import { criarFundos } from './cena-fundos';
 import { criarMundo } from './cena-mundo';
@@ -10,14 +12,21 @@ import type { Andar1 } from './regras';
 
 /** Cadeira com a câmera, portão, porta amarela, Lembrança e porta de saída. */
 function objetos(scene: THREE.Scene) {
-  const branco = fosco('#f6efe6');
+  const branco = acabado('madeira', { color: '#f3ece0' });
   const { cadeira, portao, lembranca, saidaAndar, portaAmarelaCentro: amarela } = PONTOS;
-  scene.add(bloco(0.6, 0.08, 0.6, branco, cadeira.x, 0.5, cadeira.z), bloco(0.6, 0.6, 0.08, branco, cadeira.x, 0.82, cadeira.z + 0.28));
-  for (const dx of [-0.25, 0.25]) {
-    for (const dz of [-0.25, 0.25]) scene.add(bloco(0.06, 0.5, 0.06, branco, cadeira.x + dx, 0.25, cadeira.z + dz));
+  const obra = criarObra();
+  const assento = obra.em(cadeira.x, cadeira.z);
+  const pau = '#e9dfd0';
+  assento.caixa(0.5, 0.045, 0.48, pau, 0, 0.5, 0, 'madeira');
+  for (const dx of [-0.21, 0.21]) {
+    assento.caixa(0.045, 0.5, 0.045, pau, dx, 0.25, -0.2, 'madeira');
+    assento.caixa(0.045, 1.08, 0.045, pau, dx, 0.54, 0.22, 'madeira');
+    assento.cil(0.012, 0.012, 0.42, pau, dx, 0.2, 0, 'madeira', [Math.PI / 2, 0, 0]);
   }
+  for (const y of [0.72, 0.87, 1.02]) assento.caixa(0.4, 0.08, 0.02, pau, 0, y, 0.22, 'madeira');
+  scene.add(obra.construir());
   const camera = new THREE.Group();
-  camera.position.set(cadeira.x, 0.66, cadeira.z);
+  camera.position.set(cadeira.x, 0.64, cadeira.z);
   const lente = malha(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 16), fosco('#222533', { metalness: 0.7, roughness: 0.2 }), 0, 0, 0.14);
   lente.rotation.x = Math.PI / 2;
   camera.add(bloco(0.34, 0.22, 0.18, fosco('#f4f1ea')), bloco(0.34, 0.04, 0.19, fosco('#e0663c'), 0, -0.04, 0), lente);
@@ -26,10 +35,11 @@ function objetos(scene: THREE.Scene) {
   for (let x = -2.6; x <= 2.6; x += 0.5) grade.add(bloco(0.1, 1.1, 0.1, branco, x, 0.55, portao.z));
   grade.add(bloco(5.6, 0.1, 0.08, branco, 0, 0.9, portao.z));
 
-  const amarelo = fosco('#ffffff', { map: madeira('#e8c428') });
-  const batente = fosco('#f6efe6');
+  const batente = acabado('madeira', { color: '#f3ece0' });
+  const portaAmarela = portaDeMadeira('#e2bd2e');
+  portaAmarela.position.set(amarela.x - 0.6, 0, amarela.z);
   scene.add(
-    bloco(1.2, 2.2, 0.1, amarelo, amarela.x, 1.1, amarela.z),
+    portaAmarela,
     bloco(0.14, 2.4, 0.2, batente, amarela.x - 0.67, 1.2, amarela.z),
     bloco(0.14, 2.4, 0.2, batente, amarela.x + 0.67, 1.2, amarela.z),
     bloco(1.5, 0.14, 0.2, batente, amarela.x, 2.33, amarela.z),
@@ -46,18 +56,19 @@ function objetos(scene: THREE.Scene) {
   return { camera, grade, caixinha, saida };
 }
 
-const DIRECAO_DO_SOL = new THREE.Vector3(25, 40, 18);
+const DIRECAO_DO_SOL = new THREE.Vector3(30, 27, 20);
 
 /** A sombra acompanha o jogador: mais nítida perto, sem cobrir o mapa inteiro. */
 function luzes(scene: THREE.Scene) {
-  const sol = new THREE.DirectionalLight('#ffd9b0', 2);
+  const sol = new THREE.DirectionalLight('#ffd3a0', 3.4);
   sol.castShadow = true;
   Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, far: 110 });
   sol.shadow.bias = -0.0004;
-  sol.shadow.normalBias = 0.03;
-  const rebatida = new THREE.DirectionalLight('#9fb4ff', 0.35);
+  sol.shadow.normalBias = 0.05;
+  sol.shadow.radius = 3;
+  const rebatida = new THREE.DirectionalLight('#a9b8ff', 0.25);
   rebatida.position.set(-20, 18, -25);
-  scene.add(sol, sol.target, rebatida, new THREE.HemisphereLight('#cdd4ff', '#8a5f70', 0.95));
+  scene.add(sol, sol.target, rebatida, new THREE.HemisphereLight('#d6d8f4', '#8f8068', 0.5));
   return (x: number, z: number): void => {
     sol.target.position.set(x, 0, z);
     sol.position.copy(sol.target.position).add(DIRECAO_DO_SOL);
@@ -66,7 +77,7 @@ function luzes(scene: THREE.Scene) {
 
 export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#f4b8c0', 45, 190);
+  scene.fog = new THREE.Fog('#dcaeb4', 28, 210);
   const mundo = criarMundo();
   const casas = criarCasas();
   const fundos = criarFundos();
@@ -79,6 +90,7 @@ export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera) {
 
   const cena: Cena & { terceira: (ver: boolean) => void } = {
     scene,
+    reflexo: mundo.reflexo(andar.noite),
     terceira: (ver) => (protagonista.grupo.visible = ver),
     atualizar(dt, tempo) {
       mundo.atualizar(dt, tempo, camera, andar);
