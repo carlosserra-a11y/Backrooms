@@ -1,4 +1,4 @@
-# Porta Zero
+# Backroom
 
 - Responder em português do Brasil.
 - `PROMPT.md` é o design oficial do jogo. Mudou o jogo, atualize o PROMPT.md no mesmo commit.

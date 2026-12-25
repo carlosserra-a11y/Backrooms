@@ -54,8 +54,10 @@ function domo() {
         cor = mix(cor, topo, smoothstep(0.34, 0.95, h));
 
         // Faixas de aurora bem leves, lá no alto.
-        float faixa = nevoa(vec2(atan(d.z, d.x) * 3.0, d.y * 9.0 - tempo * 0.03));
-        cor += vec3(0.1, 0.35, 0.4) * smoothstep(0.55, 0.85, faixa) * smoothstep(0.3, 0.6, h) * (1.0 - smoothstep(0.7, 1.0, h));
+        if (h > 0.3) {
+          float faixa = nevoa(vec2(atan(d.z, d.x) * 3.0, d.y * 9.0 - tempo * 0.03));
+          cor += vec3(0.1, 0.35, 0.4) * smoothstep(0.55, 0.85, faixa) * smoothstep(0.3, 0.6, h) * (1.0 - smoothstep(0.7, 1.0, h));
+        }
 
         vec2 celula = vec2(atan(d.z, d.x) * 90.0, d.y * 160.0);
         float estrela = step(0.992, acaso(floor(celula))) * smoothstep(0.35, 0.05, length(fract(celula) - 0.5));
@@ -65,6 +67,8 @@ function domo() {
         float brilho = max(dot(d, sol), 0.0);
         cor += vec3(1.0, 0.72, 0.45) * (pow(brilho, 600.0) * 2.2 + pow(brilho, 12.0) * 0.28);
 
+        // Abaixo do horizonte e no topo não há nuvem: nem calcula.
+        if (h > 0.015 && h < 0.9) {
         vec2 plano = d.xz / (h + 0.16);
         float densa = nevoa(plano * 1.25 + vec2(tempo * 0.012, tempo * 0.004));
         float fina = nevoa(plano * 3.1 - vec2(tempo * 0.02, 0.0));
@@ -75,6 +79,7 @@ function domo() {
         vec3 sombra = mix(vec3(0.5, 0.42, 0.62), vec3(0.72, 0.5, 0.6), 1.0 - h);
         vec3 clara = vec3(1.12, 0.92, 0.88) + vec3(0.55, 0.32, 0.12) * pow(brilho, 3.0);
         cor = mix(cor, mix(sombra, clara, luz), nuvem * 0.94);
+        }
 
         cor = mix(cor, cor * vec3(0.6, 0.3, 0.42), medo * 0.75);
         cor = mix(cor, cor * vec3(0.2, 0.09, 0.2), noite);
@@ -82,7 +87,10 @@ function domo() {
         ${FIM}
       }`,
   });
-  return { malha: new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), material), u: material.uniforms };
+  const malha = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 20), material);
+  // Por último entre os opacos: o que casa, chão e árvore já taparam não paga as nuvens.
+  malha.renderOrder = 1;
+  return { malha, u: material.uniforms };
 }
 
 const OLHO = /* glsl */ `

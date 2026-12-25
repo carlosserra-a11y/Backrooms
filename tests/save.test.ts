@@ -1,6 +1,9 @@
 import { describe, expect, test } from 'vitest';
 import { criarDeposito, opcoesPadrao, savePadrao, type Armazenamento } from '../src/core/save';
+import { CORES_DO_TRAJE, TRAJE_PADRAO } from '../src/core/traje';
 
+// As chaves continuam `portazero.*` de propósito: o jogo mudou de nome para Backroom,
+// mas trocar a chave faria todo save antigo sumir. Estes testes travam isso.
 function memoria(): Armazenamento & { dados: Map<string, string> } {
   const dados = new Map<string, string>();
   return {
@@ -120,6 +123,28 @@ describe('arquivos de save', () => {
     expect(criarDeposito(m).carregarOpcoes().vista).toBe('terceira');
     m.setItem('portazero.opcoes', JSON.stringify({ vista: 'segunda' }));
     expect(criarDeposito(m).carregarOpcoes().vista).toBe('primeira');
+  });
+});
+
+describe('cor do traje', () => {
+  const comTraje = (traje: unknown) => {
+    const m = memoria();
+    m.setItem('portazero.opcoes', JSON.stringify({ traje, fov: 90 }));
+    return criarDeposito(m).carregarOpcoes();
+  };
+
+  test('a cor escolhida volta depois de fechar o jogo', () => {
+    const m = memoria();
+    for (const { id } of CORES_DO_TRAJE) {
+      criarDeposito(m).gravarOpcoes({ ...opcoesPadrao(), traje: id });
+      expect(criarDeposito(m).carregarOpcoes().traje).toBe(id);
+    }
+  });
+
+  test('cor inválida ou ausente vira a padrão, sem perder o resto', () => {
+    for (const ruim of ['dourado', '', 7, null, undefined, {}, ['azul'], 'constructor']) {
+      expect(comTraje(ruim)).toMatchObject({ traje: TRAJE_PADRAO, fov: 90 });
+    }
   });
 });
 

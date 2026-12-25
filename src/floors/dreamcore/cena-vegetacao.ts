@@ -19,10 +19,18 @@ const VENTO = /* glsl */ `
 function mascaraDoTerreno(): THREE.DataTexture {
   const lado = 256;
   const dados = new Uint8Array(lado * lado);
+  const metro = (i: number): number => ((i + 0.5) / lado) * MEIO_MAPA * 2 - MEIO_MAPA;
+  const livre = (i: number, j: number): number => (terrenoLivre({ x: metro(i), z: metro(j) }) ? 255 : 0);
+  // Casas e trilhas são bem maiores que um bloco: com os quatro cantos iguais, o miolo é igual.
+  const passo = 4;
+  const n = lado / passo + 1;
+  const cantos = Uint8Array.from({ length: n * n }, (_, k) => livre((k % n) * passo, Math.floor(k / n) * passo));
   for (let j = 0; j < lado; j++) {
     for (let i = 0; i < lado; i++) {
-      const p = { x: ((i + 0.5) / lado) * MEIO_MAPA * 2 - MEIO_MAPA, z: ((j + 0.5) / lado) * MEIO_MAPA * 2 - MEIO_MAPA };
-      dados[j * lado + i] = terrenoLivre(p) ? 255 : 0;
+      const k = Math.floor(j / passo) * n + Math.floor(i / passo);
+      const canto = cantos[k]!;
+      const igual = canto === cantos[k + 1] && canto === cantos[k + n] && canto === cantos[k + n + 1];
+      dados[j * lado + i] = igual ? canto : livre(i, j);
     }
   }
   const t = new THREE.DataTexture(dados, lado, lado, THREE.RedFormat);

@@ -13,11 +13,23 @@ const BATIDA = 60 / 70;
 const MELODIA = [0, 7, 3, null, 10, 7, 12, null, 3, 5, 7, 3, 0, null, -2, null];
 const BASE_HZ = 440;
 
+/** 60 BPM: uma batida por segundo, notas de meio em meio segundo. */
+const PASSO_DO_BACKROOM = 0.5;
+/** Uma oitava acima dos 60 Hz da rede: a melodia nasce afinada com o zumbido. */
+const REDE_HZ = 120;
+/** Melodia original, cheia de vazio: a lâmpada tentando lembrar uma cantiga (semitons; null = pausa). */
+const CORRENTE = [
+  12, null, null, 15, null, null, 14, null, 10, null, null, null, 7, null, null, null,
+  12, null, null, 15, null, 19, 18, null, 14, null, null, null, 11, null, null, null,
+];
+/** Em quantos passos o zumbido vira melodia (cerca de 40 s). */
+const PASSOS_ATE_CANTAR = 80;
+
 /** Três camadas sincronizadas: base (caixinha), pulso e distorção, dosadas pelo medo. */
 export class Musica {
   private tema: Tema = 'silencio';
   private nos: AudioNode[] = [];
-  private ganhos: Partial<Record<'volume' | 'base' | 'pulso' | 'distorcao', GainNode>> = {};
+  private ganhos: Partial<Record<'volume' | 'base' | 'pulso' | 'distorcao' | 'rede', GainNode>> = {};
   private eco: AudioNode | null = null;
   private proxima = 0;
   private passo = 0;
@@ -26,6 +38,7 @@ export class Musica {
 
   usarTema(tema: Tema): void {
     if (tema === this.tema) return;
+    if (this.tema === 'backroom') this.emudecer();
     this.parar();
     const ctx = this.motor.ctx;
     const saida = this.motor.saida('musica');
@@ -37,6 +50,7 @@ export class Musica {
     this.proxima = ctx.currentTime + 0.1;
     this.passo = 0;
     if (tema === 'terror') this.abrirTerror(volume);
+    else if (tema === 'backroom') this.abrirBackroom();
     else if (tema === 'zumbido') this.zumbido([60, 120, 182], this.ganhos.base!, 0.05);
     else this.zumbido([55, 58.3, 82.4], this.ganhos.distorcao!, 0.09, 'sawtooth');
   }
@@ -172,6 +186,62 @@ export class Musica {
     if (this.passo % 2 === 0) this.tom(pulso!, 64, quando, 0.28, 0.55);
   }
 
+  /** Zumbido da rede (60 Hz e harmônicos) e, para o medo, a mesma corrente fora do tom. */
+  private abrirBackroom(): void {
+    const ctx = this.motor.ctx!;
+    const { volume, base, distorcao } = this.ganhos;
+    volume!.gain.setValueAtTime(0.0001, ctx.currentTime);
+    const rede = this.ganho(base!, 1);
+    this.ganhos.rede = rede;
+    this.zumbido([60, 120, 120.4, 180, 240.7], rede, 0.05);
+    this.zumbido([120, 240.3], rede, 0.012, 'sawtooth');
+    // A camada do medo treme uma vez e pouco por segundo, sem estourar.
+    const tremor = this.ganho(distorcao!, 0.7);
+    this.zumbido([60, 63.6, 127.1, 169.7], tremor, 0.075, 'sawtooth');
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 1.3;
+    const alcance = ctx.createGain();
+    alcance.gain.value = 0.3;
+    lfo.connect(alcance).connect(tremor.gain);
+    lfo.start();
+    this.nos.push(lfo, alcance);
+  }
+
+  /** Nota que cresce devagar, com timbre de reator: parece sair da própria lâmpada. */
+  private corrente(destino: AudioNode, freq: number, quando: number, vol: number, desafino: number): void {
+    const ctx = this.motor.ctx!;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = 'lowpass';
+    filtro.frequency.value = freq * 3;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, quando);
+    g.gain.linearRampToValueAtTime(vol, quando + 0.22);
+    g.gain.setTargetAtTime(0, quando + 0.5, 0.55);
+    filtro.connect(g).connect(destino);
+    for (const [forma, afino] of [['triangle', desafino], ['sawtooth', desafino + 7]] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = forma;
+      osc.frequency.value = freq;
+      osc.detune.value = afino;
+      osc.connect(filtro);
+      osc.start(quando);
+      osc.stop(quando + 3.4);
+    }
+  }
+
+  private passoDoBackroom(quando: number): void {
+    const { base, pulso, rede } = this.ganhos;
+    const canto = Math.min(1, this.passo / PASSOS_ATE_CANTAR);
+    const i = this.passo % CORRENTE.length;
+    const grau = CORRENTE[i];
+    const bambo = Math.sin(this.passo * 0.29) * 12;
+    rede!.gain.setTargetAtTime(1 - 0.55 * canto, quando, 1);
+    if (grau !== null && grau !== undefined) this.corrente(base!, REDE_HZ * 2 ** (grau / 12), quando, 0.012 + 0.075 * canto, bambo);
+    if (i % 16 === 0) this.corrente(base!, REDE_HZ * (i ? 2 ** (-2 / 12) : 1), quando, 0.05 * canto, -bambo);
+    if (this.passo % 2 === 0) this.tom(pulso!, 60, quando, 0.34, 0.42);
+    if (this.passo % 4 === 3) this.tom(pulso!, 90, quando, 0.16, 0.14);
+  }
+
   /** Chamado a cada quadro: agenda as próximas notas e ajusta as camadas. */
   atualizar(medo: number, psicodelia: number): void {
     const ctx = this.motor.ctx;
@@ -181,13 +251,14 @@ export class Musica {
       this.agendar(t, PASSO_DO_TERROR, (quando) => this.passoDoTerror(quando));
       return;
     }
-    if (this.tema !== 'dreamcore') return;
+    if (this.tema !== 'dreamcore' && this.tema !== 'backroom') return;
     const c = camadasMusica(medo);
     this.ganhos.volume!.gain.setTargetAtTime(c.volume, t, 0.1);
     this.ganhos.base!.gain.setTargetAtTime(c.base, t, 0.1);
     this.ganhos.pulso!.gain.setTargetAtTime(c.pulso, t, 0.1);
     this.ganhos.distorcao!.gain.setTargetAtTime(c.distorcao * (0.4 + 0.6 * psicodelia), t, 0.1);
-    this.agendar(t, BATIDA / 2, (quando) => this.tocarPasso(quando));
+    if (this.tema === 'backroom') this.agendar(t, PASSO_DO_BACKROOM, (quando) => this.passoDoBackroom(quando));
+    else this.agendar(t, BATIDA / 2, (quando) => this.tocarPasso(quando));
   }
 
   private agendar(agora: number, intervalo: number, tocar: (quando: number) => void): void {
@@ -197,6 +268,19 @@ export class Musica {
       this.proxima += intervalo;
       this.passo++;
     }
+  }
+
+  /** Larga os sons do andar 2 sumindo por uns 4 s, em vez de cortar: o silêncio chega aos poucos. */
+  private emudecer(): void {
+    const t = this.motor.ctx!.currentTime;
+    const { nos } = this;
+    const volume = this.ganhos.volume!;
+    volume.gain.cancelScheduledValues(t);
+    volume.gain.setTargetAtTime(0, t, 0.9);
+    const osciladores = nos.filter((no) => no instanceof OscillatorNode);
+    osciladores.forEach((osc) => osc.stop(t + 5));
+    osciladores[0]!.onended = () => nos.forEach((no) => no.disconnect());
+    this.nos = [];
   }
 
   parar(): void {

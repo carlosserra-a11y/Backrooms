@@ -24,13 +24,24 @@ export function criarHud(raiz: HTMLElement) {
     flash,
     atalhos,
   ]);
-  raiz.append(painel);
+  // Fora do painel: aparece também com o resto escondido, vindo do menu. A opacidade
+  // anima no compositor do navegador e segue viva mesmo num quadro demorado.
+  const carregando = el('div');
+  carregando.setAttribute('role', 'status');
+  carregando.style.cssText =
+    'position:fixed;left:0;right:0;bottom:14vh;text-align:center;letter-spacing:0.12em;pointer-events:none;opacity:0;transition:opacity 400ms';
+  const pulso = carregando.animate?.([{ opacity: 0.35 }, { opacity: 0.9 }], { duration: 1100, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
+  pulso?.cancel();
+  raiz.append(painel, carregando);
 
   let toque = false;
   let fimMensagem = 0;
   let fimLegenda = 0;
   let fimFoto = 0;
   let relogio = 0;
+
+  let textoDaAcao = '';
+  let larguraDoFolego = '';
 
   const mostrar = (no: HTMLElement, visivel: boolean): void => void no.classList.toggle('visivel', visivel);
 
@@ -50,20 +61,32 @@ export function criarHud(raiz: HTMLElement) {
       legenda.textContent = `[${texto}]`;
       fimLegenda = relogio + 4;
     },
-    polaroid(url: string, comFlash: boolean): void {
-      foto.src = url;
-      fimFoto = relogio + 3.5;
+    /** O clarão sai na hora do clique; a imagem chega depois, em `polaroid`. */
+    clarao(): void {
       flash.classList.remove('ativo');
       void flash.offsetWidth; // Reinicia a animação.
-      if (comFlash) flash.classList.add('ativo');
+      flash.classList.add('ativo');
+    },
+    polaroid(url: string): void {
+      foto.src = url;
+      fimFoto = relogio + 3.5;
+    },
+    carregando(ver: boolean): void {
+      if (ver) carregando.textContent = 'Abrindo a porta…';
+      carregando.style.opacity = ver ? '0.8' : '0';
+      if (ver) pulso?.play();
+      else pulso?.cancel();
     },
     limpar(): void {
       fimMensagem = fimLegenda = fimFoto = 0;
     },
     atualizar(dt: number, estado: { acao: string | null; folego: number; mirando: boolean }): void {
       relogio += dt;
-      acao.textContent = estado.acao && !toque ? `[E] ${estado.acao}` : '';
-      barra.style.transform = `scaleX(${estado.folego})`;
+      // Reescrever o mesmo texto obriga o navegador a refazer o layout a cada quadro.
+      const novaAcao = estado.acao && !toque ? `[E] ${estado.acao}` : '';
+      if (novaAcao !== textoDaAcao) acao.textContent = textoDaAcao = novaAcao;
+      const largura = `scaleX(${estado.folego.toFixed(3)})`;
+      if (largura !== larguraDoFolego) barra.style.transform = larguraDoFolego = largura;
       mostrar(folego, estado.folego < 0.99);
       mostrar(mira, estado.mirando);
       mostrar(mensagem, relogio < fimMensagem);

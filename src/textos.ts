@@ -18,6 +18,24 @@ export const DESENHOS = [
   'Se ele voltar, deixa entrar. E fecha a porta por fora.',
 ] as const;
 
+/** Recados de quem esteve na vila antes. As quebras de linha são as da parede. */
+export const RECADOS_DA_VILA = {
+  camera: 'Pegue a câmera.\nSem ela o portão\nnão abre.',
+  portaAberta: 'Só uma casa\nestá de\nporta aberta.',
+  abajures: 'Lá dentro tem\ntrês abajures.\nAcenda os três.',
+  batidas: 'Três batidas?\nNão abra.\nPorta fechada,\nele desiste.',
+  rosto: 'No lugar do rosto\nele tem uma\njanela acesa.',
+  contagem: 'Uma luz: ele olha.\nDuas: ele vem.\nTrês: ele entra.',
+  cansaco: 'Ele não corre.\nMas não cansa.\nEu canso.',
+  ninguemAbriu: 'Ele não é mau.\nSó ninguém nunca\nabriu a porta.',
+  amarela: 'Porta amarela\nno meio do\ncampo: lá ele\nnão entra.',
+  nosDois: 'Fechei a porta\ncom nós dois\ndentro. Ela\nse abriu.',
+  estaCasa: 'É esta.\nDeixe acesa,\ndeixe aberta.',
+  janela: 'Ele usa a porta.\nEu usei\na janela.',
+  porFora: 'Dê a volta.\nTranque ele\npor fora.',
+  trilha: 'Quando ele\nficar, nasce\noutra porta no\nfim da trilha.',
+} as const;
+
 export const TEXTOS = {
   rotulos: {
     porta: 'Abrir a porta',
@@ -36,9 +54,11 @@ export const TEXTOS = {
     lembranca: 'Pegar a Lembrança',
     saida: 'Ir para o próximo andar',
     desenho: 'Olhar o desenho',
+    recado: 'Ler o recado',
   },
-  pegouCamera: 'Uma câmera instantânea. O portão se abriu. (Botão direito mira, clique fotografa.)',
-  pegouCameraToque: 'Uma câmera instantânea. O portão se abriu. (Toque no botão redondo para fotografar.)',
+  objetivo: 'O portão está trancado. Há uma câmera na cadeira: pegue.',
+  pegouCamera: 'O portão se abriu. Procure a casa de porta aberta. (Botão direito mira, clique fotografa.)',
+  pegouCameraToque: 'O portão se abriu. Procure a casa de porta aberta. (Toque no botão redondo para fotografar.)',
   luzAcesa: (n: number) => `Luz acesa (${n} de 3).`,
   todasAcesas: 'A casa está acesa. Alguém vai querer entrar.',
   naoPrende: 'A porta bate e volta a abrir. A casa ainda não está acesa o bastante.',
@@ -64,6 +84,10 @@ export const TEXTOS = {
   algoSegura: 'Algo segura a porta.',
   saiaDaSoleira: 'Saia da frente da porta para fechar.',
   achouDesenho: (n: number, total: number, frase: string) => `Desenho ${n} de ${total}: "${frase}"`,
+  achouRecado: (n: number, total: number, frase: string) => `Recado ${n} de ${total}: "${frase}"`,
+  tituloAchados: (desenhos: number, casas: number, recados: number, total: number) =>
+    `Desenhos (${desenhos} de ${casas}) e recados (${recados} de ${total})`,
+  semAchados: 'Nada ainda. Há um desenho em cada casa e recados pelas paredes.',
   todosDesenhos: 'Você lembra agora: a casa acesa era a sua.',
   legendaOfegante: 'sua respiração está ofegante',
   legendaSurgiu: 'três batidas leves, muito longe',

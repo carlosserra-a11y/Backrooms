@@ -1,5 +1,5 @@
-// Desenha o ícone e o papel de parede do Porta Zero por traçado de raios (sem arquivos de terceiros).
-// Uso: node gerar.mjs previa | icone | parede
+// Desenha o ícone e o papel de parede do Backroom por traçado de raios (sem arquivos de terceiros).
+// Uso: node gerar.mjs previa | icone | parede (o modo icone também grava os ícones do app em public/icones)
 import { deflateSync } from 'node:zlib';
 import { writeFileSync } from 'node:fs';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -168,19 +168,25 @@ if (!isMainThread) {
     px[i + 3] = Math.round(255 * Math.min(1, Math.max(0, 0.5 - d))); } return px; };
   const reduzir = (px, N, n) => { const o = new Uint8Array(n * n * 4), k = N / n; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const s = [0, 0, 0, 0]; let q = 0; for (let j = Math.floor(y * k); j < (y + 1) * k; j++) for (let i = Math.floor(x * k); i < (x + 1) * k; i++) { const p = (j * N + i) * 4, a = px[p + 3]; s[0] += px[p] * a; s[1] += px[p + 1] * a; s[2] += px[p + 2] * a; s[3] += a; q++; } const p = (y * n + x) * 4; for (let c = 0; c < 3; c++) o[p + c] = s[3] ? s[c] / s[3] : 0; o[p + 3] = s[3] / q; } return o; };
 
+  const aqui = (nome) => new URL(nome, import.meta.url);
   const modo = process.argv[2] ?? 'previa', t0 = Date.now();
   const tom = { icone: { exp: 1.25, vinheta: 0.45, grao: 0 }, parede: { exp: 1.2, vinheta: 0.95, grao: 0.022 } };
   if (modo === 'previa') {
-    writeFileSync('previa-icone.png', png(arredondar(revelar(await render('icone', 384, 384, 2), 384, 384, tom.icone), 384), 384, 384));
-    writeFileSync('previa-parede.png', png(revelar(await render('parede', 960, 540, 1), 960, 540, tom.parede), 960, 540));
+    writeFileSync(aqui('previa-icone.png'), png(arredondar(revelar(await render('icone', 384, 384, 2), 384, 384, tom.icone), 384), 384, 384));
+    writeFileSync(aqui('previa-parede.png'), png(revelar(await render('parede', 960, 540, 1), 960, 540, tom.parede), 960, 540));
   } else if (modo === 'icone') {
-    const N = 1024, px = arredondar(revelar(await render('icone', N, N, 2), N, N, tom.icone), N);
-    writeFileSync('porta-zero.png', png(px, N, N));
+    const N = 1024, inteiro = revelar(await render('icone', N, N, 2), N, N, tom.icone), px = arredondar(inteiro.slice(), N);
+    writeFileSync(aqui('backroom.png'), png(px, N, N));
     const ns = [256, 128, 64, 48, 32, 24, 16], im = ns.map((n) => png(reduzir(px, N, n), n, n)), c = Buffer.alloc(6 + 16 * ns.length);
     c.writeUInt16LE(1, 2); c.writeUInt16LE(ns.length, 4); let p = c.length;
     ns.forEach((n, i) => { const o = 6 + i * 16; c[o] = c[o + 1] = n & 255; c.writeUInt16LE(1, o + 4); c.writeUInt16LE(32, o + 6); c.writeUInt32LE(im[i].length, o + 8); c.writeUInt32LE(p, o + 12); p += im[i].length; });
-    writeFileSync('porta-zero.ico', Buffer.concat([c, ...im]));
-    
-  } else writeFileSync('papel-de-parede.png', png(revelar(await render('parede', 1920, 1080, 2), 1920, 1080, tom.parede), 1920, 1080));
+    writeFileSync(aqui('backroom.ico'), Buffer.concat([c, ...im]));
+    const app = (nome, base, n) => writeFileSync(aqui(`../public/icones/${nome}.png`), png(reduzir(base, N, n), n, n));
+    app('icone-192', px, 192);
+    app('icone-512', px, 512);
+    // iPhone e Android recortam o ícone sozinhos: estes vão até a borda, sem transparência.
+    app('apple-touch-icon', inteiro, 180);
+    app('icone-mascara-512', inteiro, 512);
+  } else writeFileSync(aqui('papel-de-parede.png'), png(revelar(await render('parede', 1920, 1080, 2), 1920, 1080, tom.parede), 1920, 1080));
   console.log(modo, ((Date.now() - t0) / 1000).toFixed(1) + 's');
 }

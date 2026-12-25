@@ -10,6 +10,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return no;
 }
 
+/** Para onde a seta leva numa grade de botões; null se a tecla não é uma seta. */
+export function vizinhoNaGrade(tecla: string, atual: number, total: number, colunas: number): number | null {
+  const passos: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: colunas, ArrowUp: -colunas };
+  const passo = passos[tecla];
+  return passo === undefined ? null : (atual + passo + total) % total;
+}
+
 export function botao(rotulo: string, aoClicar: () => void, classe = 'botao'): HTMLButtonElement {
   const b = el('button', classe, rotulo);
   b.type = 'button';

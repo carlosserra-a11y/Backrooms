@@ -1,0 +1,456 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { Group, PerspectiveCamera, Scene } from 'three';
+import { Motor } from '../src/audio/motor';
+import { caixa, moverComColisao, type Caixa } from '../src/core/colisao';
+import { criarEntrada } from '../src/core/entrada';
+import { v, type Vec2 } from '../src/core/math';
+import { criarRng } from '../src/core/rng';
+import { savePadrao, type Save } from '../src/core/save';
+import { vetorDoJoystick } from '../src/core/toque';
+import { CASAS, pontosDaCasa } from '../src/floors/dreamcore/casas';
+import { PONTOS } from '../src/floors/dreamcore/layout';
+import { Andar1 } from '../src/floors/dreamcore/regras';
+import { ANDARES, proximoAndar } from '../src/floors/registro';
+import { SalaZero } from '../src/floors/salazero/regras';
+import { criarJogador, passoJogador } from '../src/player/jogador';
+import { CameraJogo } from '../src/render/camera';
+import { resumoDoArquivo } from '../src/ui/resumo';
+import { criarToque } from '../src/ui/toque';
+
+/*
+ * Vistoria (docs/VISTORIA-BUGS.md). `test.fails` = defeito confirmado que ainda
+ * existe: quando alguém corrigir, o teste "quebra" e deve virar `test` comum.
+ */
+
+const DT = 1 / 60;
+const parado = { frente: 0, lado: 0, correr: false, agachar: false };
+
+// ---------- Página de mentira: só o que o jogo usa do navegador ----------
+
+class No extends EventTarget {
+  filhos: (No | string)[] = [];
+  className = '';
+  hidden = false;
+  disabled = false;
+  offsetWidth = 0;
+  atributos: Record<string, string> = {};
+  style = { setProperty: () => {}, removeProperty: () => {} };
+  classList = {
+    toggle: (c: string, liga?: boolean) => this.marcar(c, liga ?? !this.classes().includes(c)),
+    add: (c: string) => this.marcar(c, true),
+    remove: (...cs: string[]) => cs.forEach((c) => this.marcar(c, false)),
+  };
+  constructor(readonly tag = 'div') {
+    super();
+  }
+  classes = (): string[] => this.className.split(' ').filter(Boolean);
+  private marcar(c: string, liga: boolean): void {
+    this.className = [...this.classes().filter((x) => x !== c), ...(liga ? [c] : [])].join(' ');
+  }
+  append(...nos: (No | string)[]): void {
+    this.filhos.push(...nos);
+  }
+  replaceChildren(...nos: (No | string)[]): void {
+    this.filhos = nos;
+  }
+  setAttribute(nome: string, valor: string): void {
+    this.atributos[nome] = valor;
+  }
+  focus(): void {}
+  setPointerCapture(): void {}
+  requestPointerLock(): void {}
+  get firstElementChild(): No | undefined {
+    return this.todos()[0];
+  }
+  get textContent(): string {
+    return this.filhos.map((f) => (typeof f === 'string' ? f : f.textContent)).join('');
+  }
+  set textContent(texto: string) {
+    this.filhos = [texto];
+  }
+  todos(): No[] {
+    return this.filhos.flatMap((f) => (typeof f === 'string' ? [] : [f, ...f.todos()]));
+  }
+  querySelector(seletor: string): No | null {
+    return this.todos().find((n) => n.classes().includes(seletor.slice(1))) ?? null;
+  }
+}
+
+const evento = (tipo: string, dados: object = {}): Event => Object.assign(new Event(tipo, { cancelable: true }), dados);
+
+let janela: EventTarget;
+let documento: EventTarget & { hidden: boolean; documentElement: { requestFullscreen?: () => Promise<void> } };
+let guardado: Map<string, string>;
+
+function abrirPagina(toque = false): void {
+  guardado = new Map();
+  const localStorage = {
+    getItem: (k: string) => guardado.get(k) ?? null,
+    setItem: (k: string, valor: string) => void guardado.set(k, valor),
+    removeItem: (k: string) => void guardado.delete(k),
+  };
+  janela = Object.assign(new EventTarget(), {
+    localStorage,
+    innerWidth: 800,
+    location: { search: '' },
+    matchMedia: () => ({ matches: toque }),
+  });
+  documento = Object.assign(new EventTarget(), {
+    hidden: false,
+    pointerLockElement: null,
+    exitPointerLock: () => {},
+    createElement: (tag: string) => new No(tag),
+    documentElement: { requestFullscreen: () => Promise.resolve() } as { requestFullscreen?: () => Promise<void> },
+  });
+  vi.stubGlobal('window', janela);
+  vi.stubGlobal('document', documento);
+  vi.stubGlobal('screen', {});
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+}
+
+// ---------- O que depende da placa de vídeo ou de arquivos de outros agentes ----------
+
+const desenhar = vi.hoisted(() => vi.fn());
+
+vi.mock('../src/render/renderizador', () => ({
+  Renderizador: class {
+    camera = new PerspectiveCamera();
+    desenhar = desenhar;
+    usarCena(): void {}
+    definirQualidade(): void {}
+    definirFov(): void {}
+    fotografar = (): string => 'foto';
+  },
+}));
+vi.mock('../src/render/vulto', () => ({ criarFigura: () => ({ malha: new Group(), atualizar: () => {} }) }));
+vi.mock('../src/app/galeria', () => ({ FICHAS: [], criarGaleria: () => ({}) }));
+vi.mock('../src/app/nivel', () => {
+  const cena = () => ({ scene: new Scene(), terceira: () => {}, atualizar: () => {} });
+  const andar = (id: string, salvo?: unknown) => Object.assign(new Andar1(criarRng(1), salvo), { id });
+  return {
+    criarMenu: () => ({ id: 'menu', sim: andar('dreamcore'), cena: cena() }),
+    criarSalaZero: () => ({ id: 'salazero', sim: new SalaZero(), cena: cena() }),
+    // As regras do andar 2 têm testes próprios: aqui só interessa a passagem.
+    criarAndar: (id: string, _camera: unknown, _traje: unknown, salvo?: unknown) => ({ id: 'andar', sim: andar(id, salvo), cena: cena() }),
+  };
+});
+
+async function ligarJogo(save?: Save) {
+  if (save) guardado.set('portazero.save', JSON.stringify(save));
+  const { criarJogo } = await import('../src/app/jogo');
+  const raiz = new No();
+  const jogo = criarJogo(new No('canvas') as unknown as HTMLCanvasElement, raiz as unknown as HTMLElement);
+  jogo.iniciar();
+  return {
+    raiz,
+    ...jogo.interno,
+    sim: () => jogo.interno.nivel().sim as Andar1,
+    salvo: () => JSON.parse(guardado.get('portazero.save') ?? 'null') as Save,
+    clicar(texto: string): void {
+      const b = raiz.todos().find((n) => n.tag === 'button' && n.textContent.includes(texto));
+      if (!b) throw new Error(`Sem botão "${texto}"`);
+      b.dispatchEvent(evento('click'));
+    },
+  };
+}
+type JogoLigado = Awaited<ReturnType<typeof ligarJogo>>;
+
+const VENCIDO = { temCamera: true, luzes: [true, true, true], resolvido: true };
+
+function sairDoAndar(jogo: JogoLigado): void {
+  jogo.sim().jogador = criarJogador(PONTOS.saidaAndar);
+  jogo.comando('interagir');
+}
+
+beforeEach(() => {
+  abrirPagina();
+  desenhar.mockClear();
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+// ---------- Passagem de andar e saves ----------
+
+describe('passagem de andar', () => {
+  test('sair do andar 1 abre o andar 2 e já grava os dois fatos', async () => {
+    const jogo = await ligarJogo({ ...savePadrao(), andar: { id: 'dreamcore', estado: VENCIDO } });
+    jogo.clicar('Continuar');
+    sairDoAndar(jogo);
+    expect(jogo.sim().id).toBe('backroom');
+    expect(jogo.estado()).toBe('jogando');
+    expect(jogo.salvo()).toMatchObject({ concluidos: ['dreamcore'], andar: { id: 'backroom' } });
+  });
+
+  test('apertar E várias vezes na saída não pula o andar 2', async () => {
+    const jogo = await ligarJogo({ ...savePadrao(), andar: { id: 'dreamcore', estado: VENCIDO } });
+    jogo.clicar('Continuar');
+    jogo.sim().jogador = criarJogador(PONTOS.saidaAndar);
+    for (let i = 0; i < 4; i++) janela.dispatchEvent(evento('keydown', { code: 'KeyE' }));
+    jogo.quadro(DT);
+    expect(jogo.sim().id).toBe('backroom');
+    expect(jogo.salvo().concluidos).toEqual(['dreamcore']);
+  });
+
+  test('save antigo de quem já venceu o andar 1 continua no andar 2', async () => {
+    const jogo = await ligarJogo({ ...savePadrao(), concluidos: ['dreamcore'], tempo: 600 });
+    jogo.clicar('Continuar');
+    expect(jogo.sim().id).toBe('backroom');
+    expect(jogo.salvo()).toMatchObject({ concluidos: ['dreamcore'], tempo: 600 });
+  });
+
+  test('vencer o último andar que existe mostra o fim e não trava', async () => {
+    const jogo = await ligarJogo({ ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'backroom', estado: VENCIDO } });
+    jogo.clicar('Continuar');
+    sairDoAndar(jogo);
+    expect(jogo.estado()).toBe('fim');
+    expect(jogo.salvo()).toMatchObject({ concluidos: ['dreamcore', 'backroom'], andar: null });
+    jogo.clicar('Voltar ao menu');
+    expect(jogo.estado()).toBe('menu');
+  });
+
+  test('save apontando para um andar que ainda não existe não quebra', async () => {
+    const save = { ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'poolroom', estado: {} } };
+    expect(resumoDoArquivo(save).titulo).toContain('Andar 2');
+    const jogo = await ligarJogo(save);
+    jogo.clicar('Continuar');
+    expect(jogo.sim().id).toBe('backroom');
+  });
+
+  // DEFEITO: o save guarda um andar só; "Escolher andar" grava o novo por cima, sem avisar.
+  test('escolher outro andar no menu não apaga a partida em andamento', async () => {
+    const jogo = await ligarJogo({
+      ...savePadrao(),
+      concluidos: ['dreamcore'],
+      andar: { id: 'backroom', estado: { temCamera: true, luzes: [true, true, false] } },
+    });
+    jogo.clicar('Escolher andar');
+    jogo.clicar('1. Dream Core');
+    jogo.comando('pausa');
+    jogo.clicar('Sair para o menu');
+    jogo.clicar('Escolher andar');
+    jogo.clicar('2. Backroom');
+    expect(jogo.sim().luzes).toEqual([true, true, false]);
+  });
+
+  // DEFEITO: id desconhecido dá número 0, e ANDARES[0] é o andar 1.
+  test('um andar desconhecido não tem próximo', () => {
+    expect(proximoAndar('nao-existe')).toBeNull();
+  });
+
+  test('o último da lista não tem próximo', () => {
+    expect(proximoAndar(ANDARES.at(-1)!.id)).toBeNull();
+  });
+});
+
+// ---------- Pausa, foco, diário e toque ----------
+
+describe('pausa, foco e diário', () => {
+  const tecla = (code: string, repeat = false): void => void janela.dispatchEvent(evento('keydown', { code, repeat }));
+
+  test('pausar solta as teclas e segurar E não repete a ação', async () => {
+    const entrada = criarEntrada(new No() as unknown as HTMLCanvasElement, () => true, () => false);
+    tecla('KeyW');
+    tecla('KeyE');
+    tecla('KeyE', true);
+    expect(entrada.consumirComandos()).toEqual(['interagir']);
+    expect(entrada.intencao().frente).toBe(1);
+    janela.dispatchEvent(evento('blur'));
+    expect(entrada.intencao()).toEqual(parado);
+  });
+
+  test('o tempo do andar não corre com o diário aberto, e Tab fecha', async () => {
+    const jogo = await ligarJogo();
+    jogo.andar('dreamcore', { temCamera: true });
+    const antes = jogo.sim().jogador.pos;
+    tecla('Tab');
+    jogo.quadro(DT);
+    expect(jogo.estado()).toBe('diario');
+    tecla('KeyW');
+    for (let i = 0; i < 30; i++) jogo.quadro(DT);
+    expect(jogo.sim().jogador.pos).toEqual(antes);
+    tecla('Tab');
+    jogo.quadro(DT);
+    expect(jogo.estado()).toBe('jogando');
+  });
+
+  // DEFEITO: o quadro sai antes de desenhar em pausa, e mudar o tamanho apaga o canvas: fundo preto.
+  test('girar o celular (ou mudar a janela) em pausa redesenha o fundo', async () => {
+    const jogo = await ligarJogo();
+    jogo.andar('dreamcore', { temCamera: true });
+    jogo.quadro(DT);
+    jogo.comando('pausa');
+    expect(jogo.estado()).toBe('pausado');
+    desenhar.mockClear();
+    janela.dispatchEvent(evento('resize'));
+    jogo.quadro(DT);
+    expect(desenhar).toHaveBeenCalled();
+  });
+
+  // DEFEITO: só o estado "jogando" reage à aba escondida; no menu a música de terror segue tocando.
+  test('esconder a aba no menu silencia o jogo', async () => {
+    const suspender = vi.spyOn(Motor.prototype, 'suspender');
+    await ligarJogo();
+    documento.hidden = true;
+    documento.dispatchEvent(evento('visibilitychange'));
+    expect(suspender).toHaveBeenCalled();
+  });
+
+  test('esconder a aba jogando pausa e silencia', async () => {
+    const suspender = vi.spyOn(Motor.prototype, 'suspender');
+    const jogo = await ligarJogo();
+    jogo.andar('dreamcore', { temCamera: true });
+    documento.hidden = true;
+    documento.dispatchEvent(evento('visibilitychange'));
+    expect(jogo.estado()).toBe('pausado');
+    expect(suspender).toHaveBeenCalled();
+  });
+});
+
+describe('celular', () => {
+  const primeiroToque = async (): Promise<number> => {
+    const iniciar = vi.spyOn(Motor.prototype, 'iniciar');
+    await ligarJogo();
+    // Num EventTarget o erro do ouvinte não volta para cá: vira exceção solta. Por isso o ouvinte é chamado direto.
+    try {
+      ouvintesDeToque.forEach((f) => f());
+    } catch {
+      // O navegador também só registraria o erro no console.
+    }
+    return iniciar.mock.calls.length;
+  };
+  let ouvintesDeToque: (() => void)[] = [];
+
+  beforeEach(() => {
+    abrirPagina(true);
+    ouvintesDeToque = [];
+    const original = janela.addEventListener.bind(janela);
+    janela.addEventListener = ((tipo: string, f: () => void, o?: AddEventListenerOptions) => {
+      if (tipo === 'pointerup' && o?.once) ouvintesDeToque.push(f);
+      else original(tipo, f, o);
+    }) as typeof janela.addEventListener;
+  });
+
+  test('o primeiro toque liga o som onde existe tela cheia', async () => {
+    expect(await primeiroToque()).toBe(1);
+  });
+
+  // DEFEITO: o iPhone não tem requestFullscreen; a chamada estoura antes de motor.iniciar e o jogo fica mudo.
+  test('o primeiro toque liga o som também no iPhone', async () => {
+    delete documento.documentElement.requestFullscreen;
+    expect(await primeiroToque()).toBe(1);
+  });
+
+  function controles() {
+    const entrada = criarEntrada(new No() as unknown as HTMLCanvasElement, () => true, () => false);
+    const raiz = new No();
+    const toque = criarToque(raiz as unknown as HTMLElement, entrada);
+    toque.mostrar(true);
+    return { entrada, raiz, toque };
+  }
+
+  // DEFEITO: entrada.soltarTudo zera o agachar, mas o botão continua "apertado": o próximo toque não faz nada.
+  test('o botão de agachar não mente depois que a janela perde o foco', () => {
+    const { entrada, raiz } = controles();
+    const agachar = raiz.querySelector('.toque-agachar')!;
+    agachar.dispatchEvent(evento('pointerdown'));
+    expect(entrada.intencao().agachar).toBe(true);
+    janela.dispatchEvent(evento('blur'));
+    expect(agachar.atributos['aria-pressed']).toBe(String(entrada.intencao().agachar));
+  });
+
+  test('esconder os controles solta joystick e agachar', () => {
+    const { entrada, raiz, toque } = controles();
+    const zona = raiz.querySelector('.toque-zona')!;
+    zona.dispatchEvent(evento('pointerdown', { pointerId: 1, clientX: 100, clientY: 200 }));
+    zona.dispatchEvent(evento('pointermove', { pointerId: 1, clientX: 100, clientY: 140 }));
+    raiz.querySelector('.toque-agachar')!.dispatchEvent(evento('pointerdown'));
+    expect(entrada.intencao()).toMatchObject({ frente: 1, agachar: true });
+    toque.mostrar(false);
+    expect(entrada.intencao()).toEqual(parado);
+  });
+
+  // DEFEITO: `velocidade` ignora a força do joystick: passos e pernas em ritmo cheio andando devagarinho.
+  test('com o joystick pela metade a velocidade informada é a real', () => {
+    const { frente, lado } = vetorDoJoystick(0, -27, 54);
+    const antes = criarJogador(v(0, 0));
+    const depois = passoJogador(antes, { ...parado, frente, lado }, 1, []);
+    expect(depois.velocidade).toBeCloseTo(Math.abs(depois.pos.z));
+  });
+});
+
+// ---------- Câmera em 3ª pessoa ----------
+
+describe('câmera em 3ª pessoa', () => {
+  function filmar(caixas: Caixa[], pitch = 0, tetoBaixo = false) {
+    const camera = new PerspectiveCamera(75, 16 / 9, 0.1);
+    const jogo = new CameraJogo();
+    jogo.aplicar(camera, { ...criarJogador(v(0, 0)), pitch }, 1, { terceira: true, caixas, balanco: false, tremor: 0, tetoBaixo });
+    return { pos: camera.position, corpoVisivel: jogo.emTerceira };
+  }
+
+  // DEFEITO: a folga é 8% do braço, não uma distância: raspando a parede a câmera a corta e se vê do outro lado.
+  test('andando rente à parede da direita, a imagem não corta a parede', () => {
+    const parede = caixa(0.36, -10, 0.66, 10);
+    const meiaLarguraDoCorte = 0.1 * Math.tan((75 * Math.PI) / 360) * (16 / 9);
+    expect(parede.minX - filmar([parede]).pos.x).toBeGreaterThan(meiaLarguraDoCorte);
+  });
+
+  // DEFEITO: o braço ignora tudo com menos de 1,6 m, mesmo quando a câmera desce até o chão.
+  test('olhando para cima, a câmera não entra num móvel baixo', () => {
+    const sofa = caixa(-1, 0.8, 1.5, 2.5, 1);
+    const { pos } = filmar([sofa], 0.6);
+    const dentro = pos.x > sofa.minX && pos.x < sofa.maxX && pos.z > sofa.minZ && pos.z < sofa.maxZ && pos.y < sofa.altura;
+    expect(dentro).toBe(false);
+  });
+
+  // DEFEITO: teto baixo é sempre 2,7 m, mas o forro rebaixado do andar 2 fica a 2,2 m.
+  test('sob o forro rebaixado do andar 2 a câmera não passa do forro', async () => {
+    const { ALTURA_REBAIXADA } = await import('../src/floors/backroom/layout');
+    expect(filmar([], -0.4, true).pos.y).toBeLessThan(ALTURA_REBAIXADA);
+  });
+
+  // DEFEITO: o tamanho do braço só conta o plano do chão.
+  test('olhando para os próprios pés o corpo não some', () => {
+    const { pos, corpoVisivel } = filmar([], -1.45);
+    expect(pos.y).toBeGreaterThan(3);
+    expect(corpoVisivel).toBe(true);
+  });
+});
+
+// ---------- Paredes e portas ----------
+
+describe('paredes e portas', () => {
+  const invasao = (p: Vec2, caixas: readonly Caixa[]): number =>
+    Math.max(0, ...caixas.map((c) => 0.35 - Math.hypot(Math.max(c.minX - p.x, 0, p.x - c.maxX), Math.max(c.minZ - p.z, 0, p.z - c.maxZ))));
+
+  test('correndo a esmo pelo andar 1, nunca atravessa parede nem sai do mapa', () => {
+    const andar = new Andar1(criarRng(1), { temCamera: true });
+    andar.portas = andar.portas.map(() => true);
+    const caixas = andar.caixas();
+    const rng = criarRng(3);
+    for (const casa of CASAS) {
+      let p: Vec2 = pontosDaCasa(casa).dentroDaPorta;
+      let rumo = 0;
+      for (let i = 0; i < 900; i++) {
+        if (i % 40 === 0) rumo = rng() * Math.PI * 2;
+        p = moverComColisao(p, v(Math.cos(rumo) * 0.075, Math.sin(rumo) * 0.075), 0.35, caixas);
+        expect(invasao(p, caixas)).toBeLessThan(0.1);
+        expect(Math.max(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(40);
+      }
+    }
+  });
+
+  test('porta de casa nunca fecha em cima do jogador', () => {
+    const casa = CASAS[0]!;
+    const { porta } = pontosDaCasa(casa);
+    for (let dz = -1.4; dz <= 1.4; dz += 0.05) {
+      const andar = new Andar1(criarRng(1), { temCamera: true });
+      andar.portas = andar.portas.map(() => true);
+      andar.jogador = criarJogador(v(porta.x, porta.z + dz));
+      andar.alternarPortaDaCasa(0);
+      expect(invasao(andar.jogador.pos, andar.caixas())).toBeLessThan(0.001);
+    }
+  });
+});

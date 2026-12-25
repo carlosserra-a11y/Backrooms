@@ -5,7 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import type { Reflexo } from './malhas';
+import { descartarCena, type Reflexo } from './malhas';
 import type { Qualidade } from '../core/save';
 import { limiteDeResolucao, nivelInicial } from '../core/toque';
 import { SHADER_DO_MEDO } from './shader';
@@ -30,6 +30,47 @@ export function contarLentidao(acumulado: number, dt: number): number {
   return dt > QUADRO_LENTO ? acumulado + dt : Math.max(0, acumulado - dt);
 }
 
+/** Trabalho em fatias: `yield` devolve o quadro; uma promessa pede para esperar por ela. */
+export type Trabalho = Generator<Promise<unknown> | undefined, void>;
+
+const FOTO = { largura: 320, altura: 240 } as const;
+/** Camada usada só para aquecer: a sonda enxerga apenas as malhas da vez. */
+const CAMADA_DE_AQUECIMENTO = 31;
+const MALHAS_POR_FATIA = 6;
+
+type ComMaterial = THREE.Mesh | THREE.Points | THREE.Line | THREE.Sprite;
+const temMaterial = (o: THREE.Object3D): o is ComMaterial => 'material' in o && Boolean(o.material);
+const materiaisDe = (o: ComMaterial): THREE.Material[] => [o.material].flat();
+
+function desenhaveisDe(raizes: readonly THREE.Object3D[]): ComMaterial[] {
+  const lista: ComMaterial[] = [];
+  for (const raiz of raizes) raiz.traverse((o) => void (temMaterial(o) && lista.push(o)));
+  return lista;
+}
+
+/** Texturas de um material, inclusive as passadas por uniforme. */
+export function texturasDe(material: THREE.Material): THREE.Texture[] {
+  const uniformes = material instanceof THREE.ShaderMaterial ? Object.values(material.uniforms).map((u) => u.value as unknown) : [];
+  return [...(Object.values(material) as unknown[]), ...uniformes].filter(
+    (t): t is THREE.Texture => t instanceof THREE.Texture && !t.isRenderTargetTexture,
+  );
+}
+
+/** O WebGL entrega a linha de baixo primeiro; o canvas quer a de cima. Sai opaca. */
+export function virarDeCabecaParaBaixo(pixels: Uint8Array, largura: number, altura: number): Uint8ClampedArray<ArrayBuffer> {
+  const saida = new Uint8ClampedArray(largura * altura * 4);
+  const linha = largura * 4;
+  for (let y = 0; y < altura; y++) saida.set(pixels.subarray(y * linha, (y + 1) * linha), (altura - 1 - y) * linha);
+  for (let i = 3; i < saida.length; i += 4) saida[i] = 255;
+  return saida;
+}
+
+/** O que cada cena já recebeu, para não refazer (nem recompilar) à toa. */
+interface Ajuste {
+  nivel: Nivel;
+  sombra: number;
+}
+
 export interface Efeitos {
   tempo: number;
   medo: number;
@@ -50,8 +91,22 @@ export class Renderizador {
   /** Luz ambiente de estúdio, bem fraca: dá reflexo a metal, vidro e piso. */
   private readonly estudio: THREE.Texture;
   private readonly pmrem: THREE.PMREMGenerator;
-  /** Reflexo da cena atual, descartado na troca de fase. */
-  private reflexo: THREE.WebGLRenderTarget | null = null;
+  /** Reflexo pronto de cada cena viva, solto em `soltarCena`. */
+  private readonly reflexos = new Map<THREE.Scene, { alvo: THREE.WebGLRenderTarget; origem: THREE.Scene }>();
+  private readonly ajustes = new WeakMap<THREE.Scene, Ajuste>();
+  /** Destino minúsculo no mesmo formato do real: compilar para outro formato recompilaria tudo depois. */
+  private readonly ensaio = new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType });
+  private readonly sonda = new THREE.PerspectiveCamera(75, 1, 0.1, 800);
+  private readonly programasUsados = new WeakSet<object>();
+  private readonly foto = {
+    luz: new THREE.WebGLRenderTarget(FOTO.largura, FOTO.altura, { type: THREE.HalfFloatType, samples: 4 }),
+    papel: new THREE.WebGLRenderTarget(FOTO.largura, FOTO.altura, { depthBuffer: false }),
+    /** Mesma conversão de cor da tela, com o mesmo shader já compilado. */
+    revelar: new OutputPass(),
+  };
+  /** Falso enquanto um andar é preparado: essa lentidão é passageira. */
+  vigiar = true;
+  private baixando = false;
 
   /** `celular`: aparelho de toque. Começa mais leve e desenha em resolução menor. */
   constructor(
@@ -62,6 +117,9 @@ export class Renderizador {
     this.webgl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.type = THREE.PCFShadowMap;
+    // Conferir erros obriga a esperar a placa em cada shader; só vale a pena desenvolvendo.
+    this.webgl.debug.checkShaderErrors = import.meta.env.DEV;
+    this.sonda.layers.set(CAMADA_DE_AQUECIMENTO);
     this.pmrem = new THREE.PMREMGenerator(this.webgl);
     this.estudio = this.pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.composer = new EffectComposer(this.webgl);
@@ -74,12 +132,133 @@ export class Renderizador {
   }
 
   usarCena(scene: THREE.Scene, reflexo?: Reflexo): void {
-    this.reflexo?.dispose();
-    this.reflexo = reflexo ? this.pmrem.fromScene(reflexo.cena, 0.03, 0.1, 500) : null;
-    scene.environment = this.reflexo?.texture ?? this.estudio;
-    scene.environmentIntensity = reflexo?.forca ?? 0.14;
+    this.iluminar(scene, reflexo);
     this.passeCena.scene = scene;
-    this.aplicarSombras();
+    this.ajustarCena(scene);
+  }
+
+  /** As sombras mudam os shaders: quem foi compilado com outro valor precisa compilar de novo. */
+  get comSombra(): boolean {
+    return NIVEIS[this.nivel].sombra > 0;
+  }
+
+  private iluminar(scene: THREE.Scene, reflexo?: Reflexo): void {
+    if (scene.environment) return;
+    if (reflexo) this.reflexos.set(scene, { alvo: this.pmrem.fromScene(reflexo.cena, 0.03, 0.1, 500), origem: reflexo.cena });
+    scene.environment = this.reflexos.get(scene)?.alvo.texture ?? this.estudio;
+    scene.environmentIntensity = reflexo?.forca ?? 0.14;
+  }
+
+  /** Solta o que o renderizador guardou para a cena. As malhas ficam por conta de `descartarCena`. */
+  soltarCena(scene: THREE.Scene): void {
+    const reflexo = this.reflexos.get(scene);
+    scene.environment = null;
+    if (!reflexo) return;
+    reflexo.alvo.dispose();
+    descartarCena(reflexo.origem);
+    this.reflexos.delete(scene);
+  }
+
+  /** Roda `fazer` como se desenhasse no destino real do jogo, e devolve tudo ao lugar. */
+  private noEnsaio(fazer: () => void): void {
+    const anterior = this.webgl.getRenderTarget();
+    this.webgl.setRenderTarget(this.ensaio);
+    try {
+      fazer();
+    } finally {
+      this.webgl.setRenderTarget(anterior);
+    }
+  }
+
+  /**
+   * Pede a compilação de algumas malhas com as luzes e a névoa da cena. É o começo do
+   * `compileAsync` do three; a espera fica em `programasProntos`, comum a todos os lotes.
+   */
+  private pedirShaders(scene: THREE.Scene, malhas: readonly ComMaterial[]): void {
+    const lote = new THREE.Object3D();
+    // As malhas continuam no lugar delas. Mostrar só a lista evita contar as luzes duas vezes.
+    lote.traverse = (visitar) => malhas.forEach((m) => visitar(m));
+    lote.traverseVisible = () => {};
+    this.noEnsaio(() => this.webgl.compile(lote, this.camera, scene));
+  }
+
+  private async programasProntos(): Promise<void> {
+    type Programa = { program?: unknown; isReady?: () => boolean };
+    const falta = (p: Programa): boolean => p.program !== undefined && p.isReady?.() === false;
+    while ((this.webgl.info.programs as Programa[] | null)?.some(falta)) await new Promise((r) => setTimeout(r, 12));
+  }
+
+  /** O primeiro uso de um programa lê os uniformes dele e trava: paga um por vez. */
+  private *estrearProgramas(): Trabalho {
+    yield this.programasProntos();
+    for (const p of [...(this.webgl.info.programs ?? [])]) {
+      if (this.programasUsados.has(p) || p.program === undefined) continue;
+      this.programasUsados.add(p);
+      p.getUniforms();
+      p.getAttributes();
+      yield;
+    }
+  }
+
+  *prepararReflexo(scene: THREE.Scene, reflexo?: Reflexo): Trabalho {
+    if (reflexo && !scene.environment) {
+      this.pedirShaders(reflexo.cena, desenhaveisDe([reflexo.cena]));
+      yield* this.estrearProgramas();
+    }
+    this.iluminar(scene, reflexo);
+  }
+
+  /** `extras`: o que só entra na cena durante o jogo. `luz`: uma luz que o jogador ainda pode acender. */
+  *prepararShaders(scene: THREE.Scene, extras: readonly THREE.Object3D[] = [], luz?: THREE.Light): Trabalho {
+    if (!luz) this.ajustarCena(scene);
+    const vistos = new Set<string>();
+    const unicas = desenhaveisDe([scene, ...extras]).filter((m) => {
+      const chave = `${materiaisDe(m).map((x) => x.id)}|${m instanceof THREE.InstancedMesh ? Number(m.instanceColor !== null) : ''}`;
+      return !vistos.has(chave) && Boolean(vistos.add(chave));
+    });
+    for (let i = 0; i < unicas.length; i += 2) {
+      if (luz) scene.add(luz);
+      this.pedirShaders(scene, unicas.slice(i, i + 2));
+      luz?.removeFromParent();
+      yield;
+    }
+    yield* this.estrearProgramas();
+  }
+
+  *enviarTexturas(scene: THREE.Scene, extras: readonly THREE.Object3D[] = []): Trabalho {
+    const enviadas = new Set<THREE.Texture>();
+    for (const malha of desenhaveisDe([scene, ...extras])) {
+      for (const t of materiaisDe(malha).flatMap(texturasDe)) {
+        if (enviadas.has(t)) continue;
+        enviadas.add(t);
+        this.webgl.initTexture(t);
+        yield;
+      }
+    }
+  }
+
+  /** Desenha a cena num canto invisível, poucas malhas por vez: sobem as geometrias e o mapa de sombra. */
+  *aquecer(scene: THREE.Scene): Trabalho {
+    const malhas: ComMaterial[] = [];
+    scene.traverseVisible((o) => {
+      // As luzes ficam nas duas camadas: com outra conta de luzes os shaders seriam outros.
+      if (o instanceof THREE.Light && o.layers.test(this.camera.layers)) o.layers.enable(CAMADA_DE_AQUECIMENTO);
+      else if (temMaterial(o)) malhas.push(o);
+    });
+    for (let i = 0; i < malhas.length; i += MALHAS_POR_FATIA) {
+      const lote = malhas.slice(i, i + MALHAS_POR_FATIA);
+      const recorte = lote.map((m) => m.frustumCulled);
+      for (const m of lote) {
+        m.layers.enable(CAMADA_DE_AQUECIMENTO);
+        m.frustumCulled = false;
+      }
+      this.noEnsaio(() => this.webgl.render(scene, this.sonda));
+      lote.forEach((m, n) => {
+        m.layers.disable(CAMADA_DE_AQUECIMENTO);
+        m.frustumCulled = recorte[n]!;
+      });
+      yield;
+    }
   }
 
   definirQualidade(qualidade: Qualidade): void {
@@ -97,23 +276,32 @@ export class Renderizador {
       alvo.samples = amostras;
       alvo.dispose();
     }
-    this.aplicarSombras();
+    this.ajustarCena(this.passeCena.scene);
     this.redimensionar();
   }
 
-  private aplicarSombras(): void {
+  private ajustarCena(scene: THREE.Scene): void {
     const tamanho = NIVEIS[this.nivel].sombra;
     this.webgl.shadowMap.enabled = tamanho > 0;
-    this.passeCena.scene.traverse((objeto) => {
+    const antes = this.ajustes.get(scene);
+    if (antes?.nivel === this.nivel) return;
+    this.ajustes.set(scene, { nivel: this.nivel, sombra: tamanho });
+    const ligouOuDesligou = antes !== undefined && antes.sombra > 0 !== tamanho > 0;
+    scene.traverse((objeto) => {
       // Vegetação: cada cena diz quantas mudas mostrar do nível baixo ao ultra.
       const mudas = objeto.userData.porQualidade as readonly number[] | undefined;
       if (mudas && objeto instanceof THREE.InstancedMesh) objeto.count = mudas[ORDEM.indexOf(this.nivel)]!;
-      if ((objeto instanceof THREE.DirectionalLight || objeto instanceof THREE.SpotLight) && objeto.castShadow && tamanho > 0) {
+      if ((objeto instanceof THREE.DirectionalLight || objeto instanceof THREE.SpotLight) && objeto.castShadow && tamanho > 0 && antes?.sombra !== tamanho) {
         objeto.shadow.map?.dispose();
         objeto.shadow.map = null;
         objeto.shadow.mapSize.set(tamanho, tamanho);
       }
-      for (const material of [(objeto as THREE.Mesh).material].flat()) if (material) material.needsUpdate = true;
+      if (!temMaterial(objeto)) return;
+      for (const material of materiaisDe(objeto)) {
+        // Sem isto o three desenha frente e verso separados e refaz as contas do material duas vezes por quadro.
+        if (material.transparent && material.side === THREE.DoubleSide) material.forceSinglePass = true;
+        if (ligouOuDesligou) material.needsUpdate = true;
+      }
     });
   }
 
@@ -137,12 +325,31 @@ export class Renderizador {
 
   /** No automático, baixa um degrau se ficar abaixo de ~45 fps por alguns segundos. */
   private vigiarDesempenho(dt: number): void {
-    if (!this.automatico || document.hidden) return;
+    if (!this.automatico || !this.vigiar || this.baixando || document.hidden) return;
     this.quadrosLentos = contarLentidao(this.quadrosLentos, dt);
     const atual = ORDEM.indexOf(this.nivel);
     if (this.quadrosLentos < SEGUNDOS_PARA_BAIXAR || atual === 0) return;
-    this.nivel = ORDEM[atual - 1]!;
     this.quadrosLentos = 0;
+    void this.baixarPara(ORDEM[atual - 1]!);
+  }
+
+  /** Tirar as sombras troca todos os shaders: compila os novos antes, com o jogo andando. */
+  private async baixarPara(novo: Nivel): Promise<void> {
+    const antigo = this.nivel;
+    if (this.comSombra && NIVEIS[novo].sombra === 0) {
+      this.baixando = true;
+      const { scene } = this.passeCena;
+      const malhas = desenhaveisDe([scene]);
+      this.webgl.shadowMap.enabled = false;
+      this.pedirShaders(scene, malhas);
+      this.webgl.shadowMap.enabled = true;
+      this.pedirShaders(scene, malhas); // Volta aos atuais, que já existem, até os novos ficarem prontos.
+      await Promise.race([this.programasProntos(), new Promise((r) => setTimeout(r, 8000))]);
+      this.baixando = false;
+    }
+    // O jogador pode ter escolhido outra qualidade enquanto isso.
+    if (!this.automatico || this.nivel !== antigo) return;
+    this.nivel = novo;
     this.aplicarNivel();
   }
 
@@ -156,19 +363,38 @@ export class Renderizador {
     this.vigiarDesempenho(dt);
   }
 
-  /** Foto instantânea: enxerga também a camada 1 (o que só aparece em fotografia). */
-  fotografar(): string {
-    this.camera.layers.enable(1);
-    this.webgl.setRenderTarget(null);
-    this.webgl.render(this.passeCena.scene, this.camera);
-    const pequena = document.createElement('canvas');
-    pequena.width = 320;
-    pequena.height = 240;
-    const g = pequena.getContext('2d');
-    const origem = this.canvas;
-    const corte = Math.min(origem.width, (origem.height * 4) / 3);
-    g?.drawImage(origem, (origem.width - corte) / 2, 0, corte, origem.height, 0, 0, 320, 240);
-    this.camera.layers.disable(1);
-    return pequena.toDataURL('image/jpeg', 0.82);
+  /**
+   * Foto instantânea: enxerga também a camada 1 (o que só aparece em fotografia).
+   * Desenha pequeno, num destino igual ao do jogo, e lê os pixels sem parar a placa.
+   */
+  async fotografar(): Promise<Blob | null> {
+    const { webgl, camera, foto } = this;
+    const { aspect } = camera;
+    const pixels = new Uint8Array(FOTO.largura * FOTO.altura * 4);
+    camera.aspect = FOTO.largura / FOTO.altura;
+    camera.updateProjectionMatrix();
+    camera.layers.enable(1);
+    webgl.shadowMap.autoUpdate = false; // As sombras do último quadro servem.
+    try {
+      webgl.setRenderTarget(foto.luz);
+      webgl.render(this.passeCena.scene, camera);
+      foto.revelar.render(webgl, foto.papel, foto.luz, 0, false);
+    } finally {
+      webgl.shadowMap.autoUpdate = true;
+      webgl.setRenderTarget(null);
+      camera.layers.disable(1);
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+    }
+    try {
+      await webgl.readRenderTargetPixelsAsync(foto.papel, 0, 0, FOTO.largura, FOTO.altura, pixels);
+    } catch {
+      return null; // A placa reiniciou no meio: fica sem a imagem, a pista já valeu.
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = FOTO.largura;
+    canvas.height = FOTO.altura;
+    canvas.getContext('2d')?.putImageData(new ImageData(virarDeCabecaParaBaixo(pixels, FOTO.largura, FOTO.altura), FOTO.largura, FOTO.altura), 0, 0);
+    return new Promise((pronta) => canvas.toBlob(pronta, 'image/jpeg', 0.82));
   }
 }

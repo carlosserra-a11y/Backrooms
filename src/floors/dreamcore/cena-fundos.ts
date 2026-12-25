@@ -1,15 +1,19 @@
 import * as THREE from 'three';
-import { luminaria, materiaisDaSala, METROS, PE_DIREITO, portaDeMadeira, tomada } from '../../render/fluorescente';
+import { luminaria, materiaisDaSala, METROS, papelDeChevron, PE_DIREITO, portaDeMadeira, tomada } from '../../render/fluorescente';
 import { fosco, malha, placa } from '../../render/malhas';
 import { criarObra } from '../../render/obra';
+import { desgastar } from '../../render/desgaste';
 import { estatica, papel } from '../../render/texturas';
+import { achatar } from '../salazero/cena';
 import { PONTOS } from './layout';
 
 /** A Sala dos Fundos: sala segura com pistas, telefone vermelho e TV de tubo. */
 function sala() {
   const grupo = new THREE.Group();
-  const m = materiaisDaSala({ min: [195, 0, -4], max: [205, PE_DIREITO, 4] });
-  const parede = (l: number, p: number, x: number, z: number) => placa(l, PE_DIREITO, p, m.papel, x, PE_DIREITO / 2, z, METROS.papel);
+  const comodo = { min: [195, 0, -4], max: [205, PE_DIREITO, 4] } as const;
+  const m = materiaisDaSala(comodo);
+  const chevron = desgastar(papelDeChevron(), { comodo, sujeira: 0.75 });
+  const parede = (l: number, p: number, x: number, z: number) => placa(l, PE_DIREITO, p, chevron, x, PE_DIREITO / 2, z, METROS.papel);
   const rodape = (l: number, p: number, x: number, z: number) => placa(l, 0.11, p, m.rodape, x, 0.075, z, METROS.rodape);
   grupo.add(
     placa(10, 0.2, 8, m.carpete, 200, -0.08, 0, METROS.carpete),
@@ -27,11 +31,18 @@ function sala() {
   );
   const luzes = [luminaria(197.7, 0.6, 30, false, 200.1), luminaria(202.5, 0.6, 0)];
   grupo.add(...luzes.map((l) => l.grupo));
-  return { grupo, luzes };
+  // A luz fica fora do grupo: sumir com ela mudaria a conta de luzes e recompilaria a vila toda.
+  const luz = new THREE.Group();
+  const soltas: THREE.Object3D[] = [];
+  grupo.traverse((o) => {
+    if (o instanceof THREE.SpotLight) soltas.push(o, o.target);
+  });
+  luz.add(...soltas);
+  return { grupo, luzes, luz };
 }
 
 export function criarFundos() {
-  const { grupo, luzes } = sala();
+  const { grupo, luzes, luz } = sala();
   const chiado = estatica();
   const { telefone: t, tv } = PONTOS;
   const obra = criarObra();
@@ -90,8 +101,10 @@ export function criarFundos() {
     malha(new THREE.BoxGeometry(0.1, 2.3, 0.1), batente, lugar.x + 0.65, 1.15, lugar.z - 0.04),
     malha(new THREE.BoxGeometry(1.4, 0.1, 0.1), batente, lugar.x, 2.26, lugar.z - 0.04),
   );
+  achatar(grupo);
   return {
     grupo,
+    luz,
     atualizar(tempo: number): void {
       luzes[1]!.brilho(Math.sin(tempo * 0.9 + 2) > 0.99 ? 0.5 : 1);
       chiado.offset.set((tempo * 7.3) % 1, (tempo * 11.9) % 1);

@@ -3,6 +3,7 @@ import { PISTAS, TEXTOS } from '../../textos';
 import type { Evento } from '../tipos';
 import { CASAS, dentroDe, pontosDaCasa } from './casas';
 import { dentroDaCasa, PONTOS } from './layout';
+import { recadoNaFrente } from './recados';
 import type { Andar1 } from './regras';
 
 export interface Interativo {
@@ -90,6 +91,12 @@ function laFora(a: Andar1): Interativo[] {
     itens.push(item('janela', r.janela, PONTOS.janelaDentro, 1.2, () => a.pularJanela()));
   }
   return itens;
+}
+
+/** Vale só quando não há porta, luz, desenho ou janela ao alcance. */
+export function recadoDoAndar1(a: Andar1): Interativo | null {
+  const recado = a.zona === 'fora' ? recadoNaFrente(a.jogador.pos, a.jogador.yaw) : null;
+  return recado && item('recado', TEXTOS.rotulos.recado, recado.pos, Infinity, () => a.lerRecado(recado.id));
 }
 
 export const interativosDoAndar1 = (a: Andar1): Interativo[] =>

@@ -79,11 +79,56 @@ export class Efeitos {
       vitoria: () => this.tocarEm('efeitos', pos, [523, 659, 784, 1047, 1319].map((freq, i) => ({ freq, dur: 1.4, vol: 0.22, atraso: i * 0.22 }))),
       batidas: () => this.batidas(pos, 0.9),
       batidasLonge: () => this.batidas(pos, 0.5),
-      rangido: () => this.tocarEm('efeitos', pos, [{ freq: 210, ate: 150, dur: 1.6, vol: 0.08, forma: 'sawtooth' }], [{ filtro: 700, ate: 420, dur: 1.6, vol: 0.08 }]),
-      zumbido: () => this.tocarEm('efeitos', pos, [{ freq: 120, dur: 0.9, vol: 0.25, forma: 'sawtooth' }]),
-      disjuntor: () => this.tocarEm('efeitos', pos, [{ freq: 90, ate: 40, dur: 0.25, vol: 0.8 }], [{ filtro: 1800, dur: 0.06, vol: 0.6 }]),
-      erro: () => this.tocarEm('efeitos', pos, [{ freq: 160, dur: 0.4, vol: 0.3, forma: 'square' }]),
-      apagao: () => this.tocarEm('efeitos', pos, [{ freq: 120, ate: 28, dur: 1.8, vol: 0.6 }]),
+      rangido: () => this.rangido(pos),
+      // Corrente que falha: três trechos com buracos no meio e um estalo entre eles.
+      zumbido: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 120, dur: 0.7, vol: 0.13, forma: 'sawtooth' },
+            { freq: 121.3, dur: 0.7, vol: 0.1, forma: 'sawtooth' },
+            { freq: 60, dur: 0.9, vol: 0.22 },
+            { freq: 240, ate: 233, dur: 0.22, vol: 0.09, forma: 'square', atraso: 0.62 },
+            { freq: 120, ate: 116, dur: 0.6, vol: 0.12, forma: 'sawtooth', atraso: 0.92 },
+          ],
+          [{ filtro: 3600, dur: 0.05, vol: 0.16, atraso: 0.6 }, { filtro: 2600, dur: 0.14, vol: 0.09, atraso: 0.88 }],
+        ),
+      // Alavanca pesada: estalo do metal, baque da caixa e a corrente que morre.
+      disjuntor: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 95, ate: 38, dur: 0.32, vol: 0.6 },
+            { freq: 740, ate: 510, dur: 0.09, vol: 0.09, forma: 'triangle' },
+            { freq: 120, ate: 41, dur: 0.95, vol: 0.12, forma: 'sawtooth', atraso: 0.06 },
+          ],
+          [{ filtro: 2100, dur: 0.05, vol: 0.5 }, { filtro: 850, dur: 0.11, vol: 0.32, atraso: 0.04 }],
+        ),
+      erro: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 155, dur: 0.24, vol: 0.13, forma: 'square' },
+            { freq: 116, dur: 0.45, vol: 0.14, forma: 'square', atraso: 0.27 },
+            { freq: 58, dur: 0.55, vol: 0.28, atraso: 0.27 },
+          ],
+          [{ filtro: 2900, dur: 0.05, vol: 0.2, atraso: 0.25 }],
+        ),
+      // As lâmpadas caem em fileira, cada vez mais longe, e o zumbido escorre até sumir.
+      apagao: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 120, ate: 27, dur: 2.4, vol: 0.34 },
+            { freq: 240, ate: 48, dur: 1.9, vol: 0.07, forma: 'sawtooth' },
+            ...[0, 0.36, 0.76, 1.22].map((atraso, i) => ({ freq: 84 - i * 7, ate: 36, dur: 0.3, vol: 0.42 - i * 0.09, atraso })),
+          ],
+          [0, 0.36, 0.76, 1.22].map((atraso, i) => ({ filtro: 1500 - i * 260, dur: 0.07, vol: 0.3 - i * 0.06, atraso })),
+        ),
       // Um sopro que passa e duas cordas desafinadas: assusta sem estourar o ouvido.
       vulto: () =>
         this.tocarEm(
@@ -99,6 +144,43 @@ export class Efeitos {
       obturador: () => this.tocarEm('efeitos', pos, [], [{ filtro: 3000, dur: 0.06, vol: 0.6 }, { filtro: 1800, dur: 0.09, vol: 0.5, atraso: 0.1 }]),
     };
     receitas[nome]();
+  }
+
+  /** Porta de madeira abrindo bem devagar: a dobradiça prende, solta e prende de novo, por 3 s. */
+  private rangido(pos?: Vec2): void {
+    const destino = this.motor.destino('efeitos', pos);
+    if (!destino) return;
+    const ctx = this.motor.ctx!;
+    const t = ctx.currentTime;
+    const dur = 3;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    const volume = ctx.createGain();
+    volume.gain.setValueAtTime(0, t);
+    osc.frequency.setValueAtTime(74, t);
+    for (let quando = 0.12; quando < dur - 0.4; ) {
+      const trecho = 0.1 + Math.random() * 0.24;
+      const andamento = quando / dur;
+      // Sobe até o meio do caminho da porta e cai no fim.
+      const forca = Math.sin(Math.PI * Math.min(1, andamento + 0.12)) * (0.55 + Math.random() * 0.45);
+      osc.frequency.linearRampToValueAtTime(74 + 58 * Math.sin(Math.PI * andamento) + Math.random() * 16, t + quando + trecho);
+      volume.gain.linearRampToValueAtTime(0.3 * forca, t + quando + trecho * 0.35);
+      volume.gain.linearRampToValueAtTime(0.05 * forca, t + quando + trecho);
+      quando += trecho;
+    }
+    volume.gain.linearRampToValueAtTime(0, t + dur);
+    // Duas ressonâncias de madeira oca.
+    for (const [freq, q] of [[310, 5], [820, 8]] as const) {
+      const caixa = ctx.createBiquadFilter();
+      caixa.type = 'bandpass';
+      caixa.frequency.value = freq;
+      caixa.Q.value = q;
+      osc.connect(caixa).connect(volume);
+    }
+    volume.connect(destino);
+    osc.start(t);
+    osc.stop(t + dur + 0.05);
+    this.chiado({ filtro: 260, ate: 420, dur, vol: 0.035 }, destino);
   }
 
   passo(correndo: boolean, agachado: boolean): void {

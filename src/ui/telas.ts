@@ -1,8 +1,9 @@
+import { CORES_DO_TRAJE, hexDoTraje } from '../core/traje';
 import { ARQUIVOS, type Arquivo, type Opcoes } from '../core/save';
-import { ANDARES } from '../floors/registro';
+import { ANDARES, andarPorId, numeroDoAndar } from '../floors/registro';
 import type { PaginaDoDiario } from '../floors/tipos';
 import { FICHAS } from '../app/galeria';
-import { botao, el } from './dom';
+import { botao, el, vizinhoNaGrade } from './dom';
 import { painelDeOpcoes } from './opcoes';
 import { confirmaApagar, type Resumo } from './resumo';
 
@@ -38,7 +39,11 @@ const VISOES = [
   { id: 'terceira', nome: '3ª pessoa', texto: 'Câmera atrás de você. Dá para olhar em volta.' },
 ] as const;
 
-/** Telas cheias: entrada, menus, pausa, opções, créditos, diário e fim do andar. */
+const NOME_DO_JOGO = 'Backroom';
+/** Igual à grade `.cores` do CSS. */
+const COLUNAS_DE_CORES = 5;
+
+/** Telas cheias: menus, personagem, pausa, opções, créditos, diário e fim do andar. */
 export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   const tela = el('div', 'tela');
   raiz.append(tela);
@@ -50,6 +55,8 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   };
   const titulo = (texto: string): HTMLElement => el('h1', 'titulo', texto);
   const nota = (texto: string): HTMLElement => el('p', 'nota', texto);
+  /** O nome do jogo, em papel de parede sob uma lâmpada cansada. */
+  const letreiro = (): HTMLElement => el('h1', 'titulo letreiro', NOME_DO_JOGO);
   const secao = (texto: string): HTMLElement => el('h2', 'secao', texto);
 
   /** Um cartão clicável; `marcado` vira o escolhido do grupo. */
@@ -83,10 +90,11 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       : [botao(resumo.vencido ? 'Jogar de novo' : 'Continuar', () => acoes.jogarArquivo(n), 'botao destaque'), nota(`Arquivo ${n} · ${resumo.titulo} · ${resumo.detalhe}`)];
     abrir('menu principal', [
       el('p', 'chamada', 'ele ainda está esperando'),
-      titulo('Porta Zero'),
+      letreiro(),
       el('nav', 'lista', [
         ...continuar,
         botao('Jogar', () => entrada(n), resumo.vazio ? 'botao destaque' : 'botao'),
+        botao('Personagem', () => personagem()),
         botao('Escolher andar', () => andares()),
         botao('Galeria', () => galeria(0)),
         botao('Opções', () => opcoes(() => principal())),
@@ -97,9 +105,73 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     ]);
   }
 
+  const corAtual = () => CORES_DO_TRAJE.find((c) => c.id === acoes.opcoes().traje)!;
+
+  /** Escolher a cor do traje, com o personagem no palco. `depois` abre outra tela por cima do menu ao voltar. */
+  function personagem(depois?: () => void): void {
+    const nome = el('p', 'cor-atual');
+    nome.setAttribute('aria-live', 'polite');
+    const bolas = CORES_DO_TRAJE.map((c, i) => {
+      const b = botao('', () => escolher(i), 'cor');
+      b.style.backgroundColor = c.cor;
+      b.setAttribute('aria-label', c.nome);
+      b.title = c.nome;
+      // As setas só levam o foco; Enter escolhe. Assim segurar a seta não refaz o boneco sem parar.
+      b.addEventListener('keydown', (e) => {
+        const destino = vizinhoNaGrade(e.key, i, CORES_DO_TRAJE.length, COLUNAS_DE_CORES);
+        if (destino === null) return;
+        e.preventDefault();
+        bolas[destino]!.focus();
+      });
+      return b;
+    });
+    const marcar = (): void => {
+      const atual = corAtual();
+      nome.textContent = `Traje: ${atual.nome}`;
+      bolas.forEach((b, i) => b.setAttribute('aria-pressed', String(CORES_DO_TRAJE[i]!.id === atual.id)));
+    };
+    function escolher(i: number): void {
+      const { id } = CORES_DO_TRAJE[i]!;
+      if (id === acoes.opcoes().traje) return;
+      acoes.mudarOpcoes({ ...acoes.opcoes(), traje: id });
+      acoes.verEntidade(0);
+      marcar();
+    }
+    marcar();
+    acoes.verEntidade(0);
+    const grade = el('div', 'cores', bolas);
+    grade.setAttribute('role', 'group');
+    grade.setAttribute('aria-label', 'Cor do traje');
+    abrir(
+      'menu personagem',
+      [
+        titulo('Personagem'),
+        nota('Escolha a cor do traje de proteção.'),
+        grade,
+        nome,
+        botao('Voltar', () => {
+          acoes.sair();
+          depois?.();
+        }),
+      ],
+      '.cor[aria-pressed="true"]',
+    );
+  }
+
+  /** A cor em uso e o atalho para trocar. */
+  function traje(voltar: () => void): HTMLElement {
+    const amostra = el('span', 'amostra');
+    amostra.style.backgroundColor = hexDoTraje(acoes.opcoes().traje);
+    return el('div', 'fileira', [
+      secao('Seu traje'),
+      el('span', 'traje-atual', [amostra, corAtual().nome]),
+      botao('Trocar cor', () => personagem(voltar), 'botao trocar-cor'),
+    ]);
+  }
+
   let apagarArmadoEm = 0;
 
-  /** Antes de entrar: a visão e o arquivo de save. */
+  /** Antes de entrar: a visão, o traje e o arquivo de save. */
   function entrada(escolhido: Arquivo, foco = '.cartao.marcado', confirmando = false): void {
     const resumo = acoes.resumo(escolhido);
     const arquivos = el(
@@ -129,6 +201,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
         titulo('Antes de entrar'),
         secao('Como você quer ver'),
         visoes(() => entrada(escolhido, `.visao-${acoes.opcoes().vista}`)),
+        traje(() => entrada(escolhido, '.trocar-cor')),
         secao('Onde guardar'),
         arquivos,
         el('nav', 'fileira', [
@@ -145,6 +218,8 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   function galeria(indice: number, foco = '.proxima'): void {
     const total = FICHAS.length;
     const ficha = FICHAS[indice]!;
+    // A ficha 0 é o personagem; as outras seguem a ordem dos andares.
+    const emBreve = indice > 0 && !ANDARES[indice - 1]?.disponivel;
     acoes.verEntidade(indice);
     abrir(
       'menu bestiario',
@@ -152,7 +227,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
         el('p', 'chamada', ficha.andar),
         titulo(ficha.nome),
         nota(ficha.texto),
-        ...(indice > 1 ? [nota('Este andar chega numa próxima atualização.')] : []),
+        ...(emBreve ? [nota('Este andar chega numa próxima atualização.')] : []),
         el('nav', 'fileira', [
           botao('Anterior', () => galeria((indice + total - 1) % total, '.anterior'), 'botao anterior'),
           botao('Próxima', () => galeria((indice + 1) % total), 'botao destaque proxima'),
@@ -164,18 +239,37 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   }
 
   function andares(): void {
+    const { emAndamento } = acoes.resumo(acoes.arquivoAtual());
     const itens = ANDARES.map((a, i) => {
-      const b = botao(`${i + 1}. ${a.disponivel ? a.nome : `${a.nome} · em breve`}`, () => acoes.escolher(a.id));
+      const situacao = !a.disponivel ? ' · em breve' : a.id === emAndamento ? ' · continuar' : '';
+      const b = botao(`${i + 1}. ${a.nome}${situacao}`, () => {
+        if (emAndamento && emAndamento !== a.id) trocarDeAndar(emAndamento, a.id);
+        else acoes.escolher(a.id);
+      });
       b.disabled = !a.disponivel;
       return b;
     });
     abrir('menu', [titulo('Andares'), el('nav', 'lista duas-colunas', itens), botao('Voltar', () => principal())]);
   }
 
+  /** O arquivo guarda um andar por vez: entrar em outro apaga o que está no meio. */
+  function trocarDeAndar(atual: string, novo: string): void {
+    const nome = (id: string): string => `andar ${numeroDoAndar(id)}, ${andarPorId(id)!.nome}`;
+    abrir('menu', [
+      titulo('Trocar de andar?'),
+      nota(`Você está no meio do ${nome(atual)}. Se entrar no ${nome(novo)}, esse progresso se perde.`),
+      el('nav', 'lista', [
+        botao(`Continuar no andar ${numeroDoAndar(atual)}`, () => acoes.escolher(atual), 'botao destaque'),
+        botao(`Ir para o andar ${numeroDoAndar(novo)}`, () => acoes.escolher(novo)),
+        botao('Voltar', () => andares()),
+      ]),
+    ]);
+  }
+
   function creditos(): void {
     abrir('menu', [
       titulo('Créditos'),
-      nota('Porta Zero: ideia e direção do dono do repositório; feito em parceria com o Claude.'),
+      nota('Backroom: ideia e direção do dono do repositório; feito em parceria com o Claude.'),
       nota('Imagens, sons e músicas são gerados pelo próprio jogo. Motor gráfico: Three.js (licença MIT).'),
       botao('Voltar', () => principal()),
     ]);
@@ -225,9 +319,15 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
 
   /** Venceu o último andar que existe. */
   function fim(vencido: string): void {
+    const trancado = ANDARES.find((a) => !a.disponivel);
     abrir('menu', [
       titulo(`${vencido} vencido`),
-      nota('A próxima porta ainda está trancada. O andar de cima chega numa próxima atualização.'),
+      nota(
+        trancado
+          ? `A porta do andar ${numeroDoAndar(trancado.id)}, ${trancado.nome}, ainda está trancada. Ela abre numa próxima atualização.`
+          : 'Não há mais portas. Por enquanto.',
+      ),
+      nota('Seu progresso está guardado. Para jogar um andar de novo, use "Escolher andar".'),
       botao('Voltar ao menu', () => acoes.sair()),
     ]);
   }
@@ -237,7 +337,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     pausa,
     diario,
     fim,
-    erro: (texto: string) => abrir('aviso', [titulo('Porta Zero'), nota(texto)]),
+    erro: (texto: string) => abrir('aviso', [letreiro(), nota(texto)]),
     fechar: () => {
       tela.className = 'tela';
       tela.replaceChildren();

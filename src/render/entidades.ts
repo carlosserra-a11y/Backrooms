@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criarRng } from '../core/rng';
 import { capsula, cone, enrugar, esfera, grupoEm, luminoso, osso, torneado } from './anatomia';
 import { bloco, fosco, malha, sombraDeContato } from './malhas';
@@ -13,6 +14,8 @@ export interface Modelo {
   animar(tempo: number, agitacao: number): void;
   /** Gesto de bater na porta, por cima da animação. */
   bater?(tempo: number): void;
+  /** O quanto ela existe agora: 0 some, 1 nítida. */
+  presenca?(valor: number): void;
 }
 
 /** Espasmo seco de vez em quando, como um quadro pulado. */
@@ -165,29 +168,172 @@ function vizinho(): Modelo {
   };
 }
 
-/** 2. O Zumbido: um homem de cabos pretos com uma lâmpada no lugar da cabeça. */
+/** Número de 0 a 1 que parece sorteado, sempre igual para o mesmo `n`. */
+const acaso = (n: number): number => {
+  const x = Math.sin(n * 12.9898) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/** Quadros por segundo do Zumbido: ele salta de pose em pose, sempre abaixo de 3 por segundo. */
+const QUADROS_DO_ZUMBIDO = 2.5;
+const ACASO_NA_PLACA = 'float zAcaso(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }';
+
+/** Material de sinal ruim: fatias que escorregam de lado e grãos que faltam conforme a presença. */
+function sinalRuim(sinal: { presenca: { value: number }; quadro: { value: number } }): THREE.MeshBasicMaterial {
+  const material = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const comum = `#include <common>\nuniform float zPresenca;\nuniform float zQuadro;\n${ACASO_NA_PLACA}`;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.zPresenca = sinal.presenca;
+    shader.uniforms.zQuadro = sinal.quadro;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', comum).replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      float zFatia = zAcaso(vec2(floor(position.y * 22.0), zQuadro));
+      transformed.x += (zFatia - 0.5) * (zFatia > 0.86 ? 0.3 : 0.03) * (1.4 - zPresenca);`,
+    );
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', comum).replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+      vec2 zGrao = floor(gl_FragCoord.xy / 2.0);
+      if (mix(zAcaso(zGrao + zQuadro), zAcaso(vec2(zGrao.y, zQuadro)), 0.35) > zPresenca) discard;`,
+    );
+  };
+  material.customProgramCacheKey = () => 'sinal-ruim';
+  return material;
+}
+
+type Ponto3 = readonly [number, number, number];
+
+function pintada(g: THREE.BufferGeometry, cor: string, forca = 1): THREE.BufferGeometry {
+  const c = new THREE.Color(cor).multiplyScalar(forca);
+  const total = g.getAttribute('position').count;
+  const dados = new Float32Array(total * 3);
+  for (let i = 0; i < total; i++) dados.set([c.r, c.g, c.b], i * 3);
+  return g.setAttribute('color', new THREE.BufferAttribute(dados, 3));
+}
+
+const filamento = (pontos: readonly Ponto3[], raio: number, claro = false): THREE.BufferGeometry =>
+  pintada(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pontos.map((p) => new THREE.Vector3(...p))), 12, raio, 4), claro ? '#c8b06a' : '#0d0b09');
+
+function juntar(pecas: THREE.BufferGeometry[], material: THREE.Material): THREE.Mesh {
+  const unida = mergeGeometries(pecas, false);
+  pecas.forEach((g) => g.dispose());
+  if (!unida) throw new Error('Não consegui montar O Zumbido.');
+  return new THREE.Mesh(unida, material);
+}
+
+/** Metade de um tubo fluorescente: apagado e lascado do lado de dentro (`lado` aponta para fora). */
+function vidroLascado(lado: number, comprimento: number): THREE.BufferGeometry {
+  const tubo = new THREE.CylinderGeometry(0.05, 0.05, comprimento, 12, 4, true);
+  const p = tubo.getAttribute('position');
+  const cores = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const angulo = Math.round((Math.atan2(p.getZ(i), p.getX(i)) / Math.PI) * 6 + 12) % 12;
+    if (p.getY(i) * lado < 0.001 - comprimento / 2) p.setY(i, p.getY(i) + lado * acaso(angulo + lado * 20) * 0.1);
+    const forca = 0.35 + 1.05 * (0.5 + (p.getY(i) * lado) / comprimento);
+    cores.set([forca, forca * 1.03, forca * 0.78], i * 3);
+  }
+  tubo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+  return tubo.rotateZ(-Math.PI / 2).translate(lado * (comprimento / 2 + 0.02), 0, 0);
+}
+
+/**
+ * 2. O Zumbido: um corpo de riscos de estática e filamentos soltos, com uma
+ * fluorescente quebrada ao meio no lugar da cabeça. Poucas malhas, nenhuma luz.
+ */
 function zumbidoEletrico(): Modelo {
-  const preto = fosco('#0b0a0d', { roughness: 0.4, metalness: 0.5 });
-  const brilho = luminoso('#e9ffd0', 3);
+  const sinal = { presenca: { value: 1 }, quadro: { value: 0 } };
+  const corpo = sinalRuim(sinal);
+  const vidro = sinalRuim(sinal);
   const rng = criarRng(22);
-  const cabos = Array.from({ length: 26 }, () => {
-    const pontos = Array.from({ length: 6 }, (_, i) => new THREE.Vector3((rng() - 0.5) * (0.5 - i * 0.03), i * 0.46, (rng() - 0.5) * 0.3));
-    return malha(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pontos), 24, 0.012 + rng() * 0.012, 5), preto);
+  const torto = (forca: number): number => (rng() - 0.5) * forca;
+  /** Risco horizontal de estática: a maioria é breu, alguns são chiado claro. */
+  const risco = (x: number, y: number, z: number, largura: number): THREE.BufferGeometry => {
+    const claro = rng() < 0.2;
+    const g = new THREE.PlaneGeometry(largura, claro ? 0.006 : 0.012 + rng() * 0.026);
+    g.rotateY(torto(2.4)).translate(x, y, z);
+    return pintada(g, claro ? '#b9c4a4' : '#0a0908', claro ? 0.4 + rng() * 0.6 : 1);
+  };
+  /** Meia largura do tronco em cada altura: ombros largos, cintura que quase some. */
+  const meiaLargura = (y: number): number => (y > 1.95 ? 0.27 - (y - 1.95) * 1.2 : 0.09 + (y - 0.95) ** 1.6 * 0.18);
+
+  const tronco: THREE.BufferGeometry[] = [];
+  for (let i = 0; i < 230; i++) {
+    const y = 0.95 + rng() * 1.16;
+    const meia = meiaLargura(y);
+    tronco.push(risco(torto(meia), y, torto(0.16), meia * (1.1 + rng() * 0.9) * (rng() < 0.05 ? 2 : 1)));
+  }
+  for (let i = 0; i < 130; i++) {
+    const y = 0.04 + rng() * 0.95;
+    const lado = i % 2 ? 1 : -1;
+    tronco.push(risco(lado * (0.09 + (0.95 - y) * 0.07) + torto(0.03), y, torto(0.08), 0.05 + y * 0.09 + rng() * 0.05));
+  }
+  for (let i = 0; i < 18; i++) {
+    const lado = i % 2 ? 1 : -1;
+    const x = torto(0.42);
+    const pontos: Ponto3[] = [
+      [torto(0.07), 2.2, torto(0.05)],
+      [x, 1.9, torto(0.18)],
+      [x * 0.4, 1.25, torto(0.16)],
+      [lado * 0.12 + torto(0.06), 0.7, torto(0.12)],
+      [lado * 0.17 + torto(0.12), 0.03 + rng() * 0.3, torto(0.16)],
+    ];
+    tronco.push(filamento(pontos, 0.006 + rng() * 0.009, i % 9 === 4));
+  }
+  const peito = juntar(tronco, corpo);
+
+  const parte = (comprimento: number, grossura: number, mao: boolean): THREE.Mesh => {
+    const pecas: THREE.BufferGeometry[] = [];
+    for (let i = 0; i < 46; i++) pecas.push(risco(torto(0.02), -rng() * comprimento, torto(0.04), grossura * (0.6 + rng() * 0.8)));
+    for (let i = 0; i < 4; i++) {
+      pecas.push(filamento([[torto(0.04), 0, torto(0.04)], [torto(0.08), -comprimento / 2, torto(0.08)], [torto(0.03), -comprimento, torto(0.03)]], 0.007 + rng() * 0.006));
+    }
+    // Dedos: pontas de fio desencapado, compridas demais.
+    for (let i = -2; mao && i <= 2; i++) {
+      pecas.push(filamento([[0, -comprimento, 0], [i * 0.035, -comprimento - 0.14, -0.03], [i * 0.05 + torto(0.03), -comprimento - 0.28 - rng() * 0.14, -0.07]], 0.007, i === 1));
+    }
+    return juntar(pecas, corpo);
+  };
+  const bracos = [-1, 1].map((lado) => {
+    const antebraco = grupoEm(0, -0.72, 0, parte(0.78, 0.07, true));
+    return { lado, antebraco, ombro: grupoEm(lado * 0.27, 1.99, 0, parte(0.72, 0.1, false), antebraco) };
   });
-  const lampada = grupoEm(0, 2.55, 0, esfera(0.2, brilho), capsula(0.09, 0.1, preto, 0, -0.22, 0));
-  const bracos = [-1, 1].map((lado) => braco(lado, 0.24, 2.05, 0.9, preto, garra(preto, preto, 1.5)));
-  const luz = new THREE.PointLight('#d8ffb0', 6, 8, 2);
-  luz.position.set(0, 2.55, 0);
-  const grupo = grupoEm(0, 0, 0, ...cabos, lampada, ...bracos.map((b) => b.ombro), luz);
+
+  const metais: THREE.BufferGeometry[] = [];
+  const vidros: THREE.BufferGeometry[] = [];
+  for (const [lado, comprimento, queda] of [[-1, 0.42, 0.2], [1, 0.33, -0.5]] as const) {
+    const pino = (raio: number, grosso: number, x: number, y: number, cor: string) =>
+      pintada(new THREE.CylinderGeometry(raio, raio, grosso, 10).rotateZ(Math.PI / 2).translate(lado * x, y, 0), cor);
+    const pecas = [pino(0.054, 0.06, comprimento + 0.04, 0, '#4d4b44'), ...[-0.02, 0.02].map((y) => pino(0.005, 0.05, comprimento + 0.09, y, '#8d7a45'))];
+    metais.push(...pecas.map((g) => g.rotateZ(queda).translate(lado * 0.045, 0, 0)));
+    vidros.push(vidroLascado(lado, comprimento).rotateZ(queda).translate(lado * 0.045, 0, 0));
+  }
+  for (let i = 0; i < 9; i++) {
+    metais.push(filamento([[torto(0.08), -0.28, torto(0.06)], [torto(0.14), -0.13, torto(0.08)], [torto(0.12), torto(0.06), torto(0.05)]], 0.006, i % 4 === 0));
+  }
+  const cabeca = grupoEm(0, 2.44, 0, juntar(metais, corpo), juntar(vidros, vidro));
+
   return {
-    grupo,
+    grupo: grupoEm(0, 0, 0, peito, ...bracos.map((b) => b.ombro), cabeca),
+    presenca: (valor) => void (sinal.presenca.value = valor),
     animar(tempo, agitacao) {
-      const pisca = Math.sin(tempo * 2.1) + Math.sin(tempo * 5.3) > 1.1 ? 0.15 : 1;
-      luz.intensity = 6 * pisca;
-      brilho.emissiveIntensity = 3 * pisca;
-      lampada.rotation.z = Math.sin(tempo * 0.8) * 0.3 + espasmo(tempo, 2) * 0.5;
-      cabos.forEach((c, i) => (c.rotation.y = espasmo(tempo, i % 5) * 0.12));
-      bracos.forEach(({ ombro }, i) => (ombro.rotation.x = agitacao * 1.3 + Math.sin(tempo + i * 2) * 0.1));
+      const conta = tempo * QUADROS_DO_ZUMBIDO;
+      const k = Math.floor(conta);
+      // Vai depressa até a pose nova e fica parado nela.
+      const f = Math.min(1, (conta - k) * 3.5);
+      const pose = (n: number): number => {
+        const antes = acaso(k - 1 + n * 31);
+        return antes + (acaso(k + n * 31) - antes) * f - 0.5;
+      };
+      sinal.quadro.value = k % 512;
+      vidro.color.setScalar(0.8 + 0.2 * Math.sin(tempo * 1.7));
+      peito.rotation.set(-0.05 - agitacao * 0.1, pose(1) * 0.16, pose(2) * 0.05);
+      cabeca.position.x = pose(3) * 0.08;
+      cabeca.rotation.set(-agitacao * 0.15, pose(4) * 0.4, pose(5) * 0.55);
+      bracos.forEach(({ lado, ombro, antebraco }, i) => {
+        ombro.rotation.set(0.05 + agitacao * 1.15 + pose(6 + i) * 0.35, 0, lado * (0.12 + agitacao * 0.1) + pose(8 + i) * 0.1);
+        antebraco.rotation.x = 0.12 + agitacao * 0.4 + pose(10 + i) * 0.3;
+      });
     },
   };
 }

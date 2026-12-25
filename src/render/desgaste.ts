@@ -17,6 +17,10 @@ interface Desgaste {
   fachada?: boolean;
   /** Gramado: tons grandes e faixas de corte, no mundo ou pela volta da colina. */
   gramado?: 'mundo' | 'volta';
+  /** Papel descolando: bolhas de umidade em relevo falso (0 a 1). */
+  bolhas?: number;
+  /** Forro que pegou goteira: manchas com anel marrom (0 a 1). */
+  goteira?: number;
 }
 
 const FUNCOES = /* glsl */ `
@@ -78,6 +82,24 @@ export function desgastar<M extends THREE.MeshStandardMaterial>(material: M, d: 
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.6, 0.5, 0.36), k);
     }`;
   }
+  if (d.bolhas) {
+    // A diferença entre dois pontos vizinhos imita a luz que vem de cima.
+    cor += `{
+      vec2 p = vec2((vMundo.x + vMundo.z) * 2.6, vMundo.y * 1.9);
+      float onde = smoothstep(0.5, 0.75, dgRuido(p * 0.23 + 11.0));
+      float b = smoothstep(0.55, 0.8, dgRuido(p)) - smoothstep(0.55, 0.8, dgRuido(p + vec2(0.0, 0.11)));
+      diffuseColor.rgb *= 1.0 + b * onde * ${num(d.bolhas)};
+    }`;
+  }
+  if (d.goteira) {
+    cor += `{
+      float m = dgManchas(vMundo.xz * 0.55 + 21.0);
+      float dentro = smoothstep(0.6, 0.66, m);
+      float anel = dentro * (1.0 - smoothstep(0.66, 0.74, m));
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.7, 0.48), dentro * 0.7 * ${num(d.goteira)});
+      diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.48, 0.28), anel * ${num(d.goteira)});
+    }`;
+  }
   if (d.umido) {
     cor += `float dgPoca = smoothstep(0.52, 0.72, dgManchas(vMundo.xz * 0.62 + 3.7)) * ${num(d.umido)};
       diffuseColor.rgb *= mix(vec3(1.0), vec3(0.5, 0.45, 0.36), dgPoca);`;
@@ -125,4 +147,120 @@ export function desgastar<M extends THREE.MeshStandardMaterial>(material: M, d: 
   const chave = JSON.stringify(d);
   material.customProgramCacheKey = () => `desgaste:${chave}`;
   return material;
+}
+
+/** O que o mapa de luz de um andar entrega aos materiais. Os valores mudam com as lâmpadas. */
+export interface LuzDoAndar {
+  /** R: raiz da força / 2,5. G e B: de que lado vem. A: sombra de contato (< 0,5) ou trilha de pisada (> 0,5). */
+  mapaDaLuz: { value: THREE.Texture };
+  /** Canto e inverso do tamanho da área coberta (x, z, 1/x, 1/z). */
+  areaDaLuz: { value: THREE.Vector4 };
+  /** Abertura no forro (x, z mínimos e máximos) por onde se vê o que está em cima. */
+  claraboia: { value: THREE.Vector4 };
+  /** Luz de quem está acima do forro aberto e de quem está abaixo do chão. */
+  luzDeCima: { value: number };
+  luzDeBaixo: { value: number };
+}
+
+const JA_ILUMINADO = 'luzPorMapa';
+
+/**
+ * Troca a luz ambiente do material pela do mapa: uma leitura de textura por ponto no
+ * lugar de dezenas de lâmpadas. Fora da área do mapa, o material continua como era.
+ */
+export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: M, luz: LuzDoAndar): M {
+  if (material.userData[JA_ILUMINADO]) return material;
+  material.userData[JA_ILUMINADO] = true;
+  const antes = material.onBeforeCompile;
+  const chave = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    antes.call(material, shader, renderer);
+    Object.assign(shader.uniforms, luz);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLuzPonto;\nvarying vec3 vLuzFace;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        {
+          vec4 lzP = vec4(transformed, 1.0);
+          vec3 lzN = objectNormal;
+          #ifdef USE_INSTANCING
+            lzP = instanceMatrix * lzP;
+            lzN = mat3(instanceMatrix) * lzN;
+          #endif
+          vLuzPonto = (modelMatrix * lzP).xyz;
+          vLuzFace = mat3(modelMatrix) * lzN;
+        }`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vLuzPonto;
+        varying vec3 vLuzFace;
+        uniform sampler2D mapaDaLuz;
+        uniform vec4 areaDaLuz;
+        uniform vec4 claraboia;
+        uniform float luzDeCima;
+        uniform float luzDeBaixo;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec3 lzFace = normalize(vLuzFace);
+        #ifdef DOUBLE_SIDED
+          if (!gl_FrontFacing) lzFace = -lzFace;
+        #endif
+        // Lê um pouco à frente da parede: dentro dela o mapa é escuro.
+        vec2 lzUv = (vLuzPonto.xz + lzFace.xz * 0.25 - areaDaLuz.xy) * areaDaLuz.zw;
+        float lzArea = step(0.0, lzUv.x) * step(lzUv.x, 1.0) * step(0.0, lzUv.y) * step(lzUv.y, 1.0);
+        vec4 lzMapa = texture2D(mapaDaLuz, lzUv);
+        float lzForca = lzMapa.r * lzMapa.r * 2.5;
+        float lzY = vLuzPonto.y;
+        float lzPiso = step(0.7, lzFace.y) * step(-0.02, lzY) * step(lzY, 0.06);
+        {
+          vec2 a = step(claraboia.xy, vLuzPonto.xz) * step(vLuzPonto.xz, claraboia.zw);
+          float acima = smoothstep(2.82, 3.3, lzY);
+          lzForca = mix(lzForca, mix(lzForca * 0.22, luzDeCima, a.x * a.y), acima);
+          lzForca = mix(luzDeBaixo * exp(lzY * 0.1), lzForca, smoothstep(-0.4, -0.03, lzY));
+          // Trilha: pelo amassado e encardido onde se passa sempre.
+          float trilha = max(lzMapa.a - 0.5, 0.0) * 2.0 * lzPiso * lzArea;
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.7, 0.66, 0.58), trilha);
+        }`,
+      )
+      .replace(
+        '#include <lights_fragment_maps>',
+        `#include <lights_fragment_maps>
+        {
+          vec3 n = inverseTransformDirection(normal, viewMatrix);
+          vec3 de = normalize(vec3(lzMapa.gb * 2.0 - 1.0, 0.75).xzy);
+          float total = lzForca * (0.38 + 0.78 * max(dot(n, de), 0.0));
+          float parede = 1.0 - step(0.5, abs(lzFace.y));
+          float quina = 1.0 - 0.34 * exp(-max(lzY, 0.0) * 6.0) - 0.22 * exp(-max(2.8 - lzY, 0.0) * 7.0);
+          total *= mix(1.0, quina, parede * step(0.0, lzY) * step(lzY, 2.8));
+          total *= 1.0 - max(0.5 - lzMapa.a, 0.0) * 1.5 * lzPiso;
+          irradiance = mix(irradiance, (vec3(1.0, 0.985, 0.9) * total + vec3(0.006, 0.0062, 0.0068)) * PI, lzArea);
+          iblIrradiance *= 1.0 - lzArea;
+          radiance *= mix(1.0, min(lzForca, 1.4), lzArea);
+        }`,
+      )
+      .replace(
+        '#include <fog_fragment>',
+        `#ifdef USE_FOG
+          float lzNevoa = smoothstep(fogNear, fogFar, vFogDepth);
+          // A névoa só é amarela onde há luz: o fundo apagado some no escuro.
+          vec3 lzTom = fogColor * mix(1.0, 0.06 + 0.94 * clamp(lzForca * 1.6, 0.0, 1.0), lzArea);
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, lzTom, lzNevoa);
+        #endif`,
+      );
+  };
+  material.customProgramCacheKey = () => `${chave}:mapa`;
+  return material;
+}
+
+/** Ilumina pelo mapa tudo o que há num grupo, inclusive peças feitas por outros módulos. */
+export function iluminarGrupo(grupo: THREE.Object3D, luz: LuzDoAndar): void {
+  grupo.traverse((objeto) => {
+    for (const m of [(objeto as THREE.Mesh).material].flat()) if (m instanceof THREE.MeshStandardMaterial) iluminarPorMapa(m, luz);
+  });
 }

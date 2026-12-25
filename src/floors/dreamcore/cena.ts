@@ -9,6 +9,7 @@ import { criarFundos } from './cena-fundos';
 import { criarMundo } from './cena-mundo';
 import { PONTOS } from './layout';
 import type { CorDoTraje } from '../../core/traje';
+import { achatar } from '../salazero/cena';
 import type { CenaDeFase } from '../tipos';
 import { criarRecados } from './cena-recados';
 import type { Andar1 } from './regras';
@@ -27,7 +28,12 @@ function objetos(scene: THREE.Scene) {
     assento.cil(0.012, 0.012, 0.42, pau, dx, 0.2, 0, 'madeira', [Math.PI / 2, 0, 0]);
   }
   for (const y of [0.72, 0.87, 1.02]) assento.caixa(0.4, 0.08, 0.02, pau, 0, y, 0.22, 'madeira');
-  scene.add(obra.construir());
+  // O batente da porta amarela vai na mesma malha da cadeira.
+  const vao = obra.em(amarela.x, amarela.z);
+  for (const s of [-1, 1]) vao.caixa(0.14, 2.4, 0.2, '#f3ece0', s * 0.67, 1.2, 0, 'madeira');
+  vao.caixa(1.5, 0.14, 0.2, '#f3ece0', 0, 2.33, 0, 'madeira');
+  const parados = obra.construir();
+  scene.add(parados);
   const camera = new THREE.Group();
   camera.position.set(cadeira.x, 0.64, cadeira.z);
   const lente = malha(new THREE.CylinderGeometry(0.07, 0.07, 0.08, 16), fosco('#222533', { metalness: 0.7, roughness: 0.2 }), 0, 0, 0.14);
@@ -37,26 +43,40 @@ function objetos(scene: THREE.Scene) {
   const grade = new THREE.Group();
   for (let x = -2.6; x <= 2.6; x += 0.5) grade.add(bloco(0.1, 1.1, 0.1, branco, x, 0.55, portao.z));
   grade.add(bloco(5.6, 0.1, 0.08, branco, 0, 0.9, portao.z));
+  achatar(grade);
 
-  const batente = acabado('madeira', { color: '#f3ece0' });
-  const portaAmarela = portaDeMadeira('#e2bd2e');
+  const portaAmarela = achatar(portaDeMadeira('#e2bd2e'));
   portaAmarela.position.set(amarela.x - 0.6, 0, amarela.z);
-  scene.add(
-    portaAmarela,
-    bloco(0.14, 2.4, 0.2, batente, amarela.x - 0.67, 1.2, amarela.z),
-    bloco(0.14, 2.4, 0.2, batente, amarela.x + 0.67, 1.2, amarela.z),
-    bloco(1.5, 0.14, 0.2, batente, amarela.x, 2.33, amarela.z),
-  );
 
   const caixinha = bloco(0.34, 0.22, 0.26, fosco('#ffd36e', { emissive: '#ff9d3c', emissiveIntensity: 1.2 }), lembranca.x, 0.45, lembranca.z);
   const saida = new THREE.Group();
   saida.add(
     bloco(1.3, 2.3, 0.08, new THREE.MeshBasicMaterial({ color: '#fff6ff' }), saidaAndar.x, 1.15, saidaAndar.z),
-    bloco(0.14, 2.45, 0.2, batente, saidaAndar.x - 0.72, 1.22, saidaAndar.z),
-    bloco(0.14, 2.45, 0.2, batente, saidaAndar.x + 0.72, 1.22, saidaAndar.z),
+    bloco(0.14, 2.45, 0.2, branco, saidaAndar.x - 0.72, 1.22, saidaAndar.z),
+    bloco(0.14, 2.45, 0.2, branco, saidaAndar.x + 0.72, 1.22, saidaAndar.z),
   );
-  scene.add(camera, grade, caixinha, saida);
-  return { camera, grade, caixinha, saida };
+  achatar(saida);
+  scene.add(portaAmarela, camera, grade, caixinha, saida);
+  return { assento: parados, camera, grade, caixinha, saida };
+}
+
+/**
+ * Cada `criarObra` traz materiais novos, iguais aos das outras. Com um só de cada, a
+ * placa troca menos de estado e não guarda cópias da mesma textura.
+ */
+function dividirMateriais(grupos: readonly THREE.Object3D[]): void {
+  const prontos = new Map<string, THREE.Material>();
+  for (const grupo of grupos) {
+    grupo.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
+      const m = o.material as THREE.MeshStandardMaterial;
+      if (!m.isMeshStandardMaterial || !m.vertexColors) return;
+      const chave = [m.customProgramCacheKey(), m.map?.source.uuid, m.transparent, m.opacity, m.roughness, m.metalness].join('|');
+      const pronto = prontos.get(chave);
+      if (pronto) o.material = pronto;
+      else prontos.set(chave, m);
+    });
+  }
 }
 
 const DIRECAO_DO_SOL = new THREE.Vector3(30, 27, 20);
@@ -89,17 +109,27 @@ export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje: C
   const vizinho = criarVizinho();
   const seguirSombra = luzes(scene);
   const coisas = objetos(scene);
-  scene.add(mundo.grupo, casas.grupo, fundos.grupo, recados.grupo, protagonista.grupo, vizinho.grupo);
+  scene.add(mundo.grupo, casas.grupo, casas.luzes, fundos.grupo, fundos.luz, recados.grupo, protagonista.grupo, vizinho.grupo);
   protagonista.grupo.visible = false;
+
+  dividirMateriais([mundo.grupo, casas.grupo, fundos.grupo, coisas.assento]);
+  /** A Sala dos Fundos e a vila nunca se veem: desenha uma ou outra. */
+  const mostrarLugar = (): void => {
+    const nosFundos = andar.jogador.pos.x > 100;
+    fundos.grupo.visible = nosFundos;
+    mundo.grupo.visible = casas.grupo.visible = coisas.assento.visible = !nosFundos;
+  };
+  mostrarLugar();
 
   const cena: CenaDeFase = {
     scene,
     reflexo: mundo.reflexo(andar.noite),
     terceira: (ver) => (protagonista.grupo.visible = ver),
     atualizar(dt, tempo) {
+      mostrarLugar();
       mundo.atualizar(dt, tempo, camera, andar);
       seguirSombra(andar.jogador.pos.x, andar.jogador.pos.z);
-      casas.atualizar(dt, tempo, andar);
+      casas.atualizar(dt, tempo, andar, camera);
       fundos.atualizar(tempo);
       recados.atualizar(tempo, andar);
       protagonista.atualizar(andar.jogador, dt, andar.medo, tempo);

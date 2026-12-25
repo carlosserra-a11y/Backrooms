@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { desgastar, type Comodo } from './desgaste';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { desgastar, type Comodo, type LuzDoAndar } from './desgaste';
 import { bloco, fosco, malha, placa, type Reflexo } from './malhas';
+import { camadas, normaisDe, ruido } from './ruido';
 import { acabado } from './superficies';
 import { textura } from './texturas';
 
@@ -127,4 +129,240 @@ export function reflexoAmarelo(): Reflexo {
   painel.position.y = 1.45;
   cena.add(painel);
   return { cena, forca: 0.62 };
+}
+
+const suave = (a: number, b: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+let chevron: { map: THREE.DataTexture; normalMap: THREE.DataTexture; roughnessMap: THREE.DataTexture } | null = null;
+
+/**
+ * Papel de chevron miúdo, bege-amarelado e de contraste baixo (não cintila de longe).
+ * Uma repetição cobre 1,2 m: duas tiras de 60 cm com a junta levantada.
+ */
+export function papelDeChevron(extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
+  if (!chevron) {
+    const t = 512;
+    const mancha = camadas(t, 3, 3, 5, 211);
+    const gasto = camadas(t, 7, 5, 4, 212);
+    const fibra = ruido(t, 256, 256, 213);
+    const cores = new Uint8Array(t * t * 4);
+    const aspereza = new Uint8Array(t * t * 4);
+    const altura = new Float32Array(t * t);
+    for (let i = 0; i < t * t; i++) {
+      const [u, v] = [(i % t) / t, Math.floor(i / t) / t];
+      const zigue = Math.abs(((u * 12) % 1) - 0.5);
+      const faixa = (v * 16 + zigue * 1.5) % 1;
+      const risco = suave(0.1, 0.17, faixa) - suave(0.36, 0.43, faixa) + (suave(0.56, 0.6, faixa) - suave(0.66, 0.7, faixa)) * 0.6;
+      const tinta = risco * (1 - 0.75 * suave(0.5, 0.7, gasto[i]!));
+      const tira = (u * 2) % 1;
+      const junta = suave(0.006, 0.001, Math.min(tira, 1 - tira));
+      const beira = suave(0.05, 0, Math.min(tira, 1 - tira));
+      const tom = 0.95 + (mancha[i]! - 0.5) * 0.17 + (fibra[i]! - 0.5) * 0.03 - tinta * 0.115 - junta * 0.3 - beira * 0.035;
+      cores.set([Math.min(255, 209 * tom), Math.min(255, 192 * tom), Math.min(255, (112 - tinta * 8) * tom), 255], i * 4);
+      aspereza.set([255, (0.76 + mancha[i]! * 0.16 - tinta * 0.1) * 255, 0, 255], i * 4);
+      altura[i] = fibra[i]! * 0.12 + tinta * 0.12 + beira * 0.35 - junta * 0.9;
+    }
+    const mapa = (dados: Uint8Array, emCores: boolean): THREE.DataTexture => {
+      const m = new THREE.DataTexture(dados, t, t);
+      m.wrapS = m.wrapT = THREE.RepeatWrapping;
+      m.magFilter = THREE.LinearFilter;
+      m.minFilter = THREE.LinearMipmapLinearFilter;
+      m.generateMipmaps = true;
+      m.anisotropy = 8;
+      if (emCores) m.colorSpace = THREE.SRGBColorSpace;
+      m.needsUpdate = true;
+      return m;
+    };
+    chevron = { map: mapa(cores, true), normalMap: mapa(normaisDe(altura, t, 1.5), false), roughnessMap: mapa(aspereza, false) };
+  }
+  // Cópias: descartar a cena de um andar não pode estragar a textura guardada.
+  const { map, normalMap, roughnessMap } = chevron;
+  return new THREE.MeshStandardMaterial({ roughness: 1, map: map.clone(), normalMap: normalMap.clone(), roughnessMap: roughnessMap.clone(), ...extra });
+}
+
+const unir = (pecas: THREE.BufferGeometry[]): THREE.BufferGeometry => {
+  const g = mergeGeometries(pecas, false);
+  if (!g) throw new Error('Não consegui juntar as peças da luminária.');
+  pecas.forEach((p) => p.dispose());
+  return g;
+};
+
+/** Aro e difusor de uma luminária de 0,6 x 1,2 m, com a face no y = 0, para repetir por instância. */
+export function pecasDaLuminaria() {
+  const [l, c] = [0.6, 1.2];
+  const aro = unir([-1, 1].flatMap((s) => [
+    new THREE.BoxGeometry(0.035, 0.03, c + 0.035).translate((s * l) / 2, 0, 0),
+    new THREE.BoxGeometry(l + 0.035, 0.03, 0.035).translate(0, 0, (s * c) / 2),
+  ]));
+  return { aro, vidro: new THREE.PlaneGeometry(l, c).rotateX(Math.PI / 2), brilho: new THREE.MeshBasicMaterial({ map: difusor() }) };
+}
+
+/** Grelha de ar do forro numa geometria só, com a face no y = 0. */
+export function geometriaDaGrelha(): THREE.BufferGeometry {
+  const pecas: THREE.BufferGeometry[] = [];
+  for (let i = -6; i <= 6; i++) pecas.push(new THREE.BoxGeometry(0.56, 0.004, 0.04).rotateX(0.6).translate(0, -0.012, i * 0.042));
+  for (const s of [-1, 1]) {
+    pecas.push(new THREE.BoxGeometry(0.03, 0.022, 0.6).translate(s * 0.285, -0.008, 0), new THREE.BoxGeometry(0.6, 0.022, 0.03).translate(0, -0.008, s * 0.285));
+  }
+  return unir(pecas);
+}
+
+/** Área quadrada coberta pelo mapa de luz. Tudo em metros. */
+export interface PlantaDaLuz {
+  min: number;
+  lado: number;
+  /** Pontos do mapa por metro. */
+  porMetro: number;
+  aberto(x: number, z: number): boolean;
+  claraboia: readonly [number, number, number, number];
+}
+
+export interface FonteDeLuz {
+  readonly x: number;
+  readonly z: number;
+}
+
+const ALCANCE = 11;
+
+/**
+ * Assa uma vez o que cada lâmpada ilumina (luz direta com sombra das paredes, mais a que
+ * dá a volta nas quinas). Depois, acender ou apagar é só somar de novo.
+ */
+export function criarMapaDeLuz(planta: PlantaDaLuz, fontes: readonly FonteDeLuz[], usoDoChao: (x: number, z: number) => number) {
+  const { min, lado, porMetro } = planta;
+  const n = Math.round(lado * porMetro);
+  const meio = (i: number): number => min + (i + 0.5) / porMetro;
+  const aberto = new Uint8Array(n * n);
+  const dados = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      aberto[j * n + i] = planta.aberto(meio(i), meio(j)) ? 1 : 0;
+      dados[(j * n + i) * 4 + 3] = Math.round(Math.min(1, Math.max(0, usoDoChao(meio(i), meio(j)))) * 255);
+    }
+  }
+  const celula = (x: number): number => Math.min(n - 1, Math.max(0, Math.floor((x - min) * porMetro)));
+  const livre = (x: number, z: number): boolean => aberto[celula(z) * n + celula(x)] === 1;
+
+  /** Quanto da lâmpada se vê dali: quatro raios para a sombra ter borda macia. */
+  function visivel(f: FonteDeLuz, x: number, z: number): number {
+    let soma = 0;
+    for (const [ox, oz] of [[-0.25, -0.4], [0.25, -0.4], [-0.25, 0.4], [0.25, 0.4]] as const) {
+      const [dx, dz] = [f.x + ox - x, f.z + oz - z];
+      const passos = Math.ceil(Math.hypot(dx, dz) * porMetro);
+      let passa = 0.25;
+      for (let k = 1; k < passos; k++) {
+        if (livre(x + (dx * k) / passos, z + (dz * k) / passos)) continue;
+        passa = 0;
+        break;
+      }
+      soma += passa;
+    }
+    return soma;
+  }
+
+  /** Distância andando pelos vãos: é o caminho da luz rebatida. */
+  const volta = new Float32Array(n * n);
+  function assar(f: FonteDeLuz) {
+    volta.fill(Infinity);
+    const inicio = celula(f.z) * n + celula(f.x);
+    volta[inicio] = 0;
+    const fila = [inicio];
+    for (let k = 0; k < fila.length; k++) {
+      const a = fila[k]!;
+      const [i, j] = [a % n, Math.floor(a / n)];
+      for (let dj = -1; dj <= 1; dj++) {
+        for (let di = -1; di <= 1; di++) {
+          const [x, y] = [i + di, j + dj];
+          if (x < 0 || y < 0 || x >= n || y >= n || !aberto[y * n + x]) continue;
+          const d = volta[a]! + (di && dj ? Math.SQRT2 : 1) / porMetro;
+          if (d >= volta[y * n + x]! - 1e-4 || d > ALCANCE) continue;
+          volta[y * n + x] = d;
+          fila.push(y * n + x);
+        }
+      }
+    }
+    const onde: number[] = [];
+    const valores: number[] = [];
+    for (const a of new Set(fila)) {
+      const [x, z] = [meio(a % n), meio(Math.floor(a / n))];
+      const d = Math.hypot(f.x - x, f.z - z);
+      const some = 1 - suave(ALCANCE * 0.6, ALCANCE, volta[a]!);
+      const direta = (0.98 / (1 + (d / 2.1) ** 2)) * visivel(f, x, z);
+      const forca = (direta + 0.17 * Math.exp(-volta[a]! / 4)) * some;
+      if (forca < 0.002) continue;
+      const peso = forca / Math.hypot(d, 1.1);
+      onde.push(a);
+      valores.push(forca, (f.x - x) * peso, (f.z - z) * peso);
+    }
+    return { onde: Uint32Array.from(onde), valores: Float32Array.from(valores) };
+  }
+  const assadas = fontes.map(assar);
+
+  // Uma casca de meia-luz dentro da parede: a borda escurece como canto, sem ficar preta.
+  const casca: [number, number[]][] = [];
+  for (let a = 0; a < n * n; a++) {
+    if (aberto[a]) continue;
+    const i = a % n;
+    const vizinhos = [i > 0 ? a - 1 : -1, i < n - 1 ? a + 1 : -1, a - n, a + n].filter((b) => aberto[b] === 1);
+    if (vizinhos.length) casca.push([a, vizinhos]);
+  }
+
+  const textura = new THREE.DataTexture(dados, n, n);
+  textura.magFilter = textura.minFilter = THREE.LinearFilter;
+  const soma = new Float32Array(n * n * 3);
+  const ultimos = new Float32Array(fontes.length).fill(-1);
+  const luz: LuzDoAndar = {
+    mapaDaLuz: { value: textura },
+    areaDaLuz: { value: new THREE.Vector4(min, min, 1 / lado, 1 / lado) },
+    claraboia: { value: new THREE.Vector4(...planta.claraboia) },
+    luzDeCima: { value: 1 },
+    luzDeBaixo: { value: 1 },
+  };
+
+  return {
+    luz,
+    tamanho: n,
+    /** Refaz o mapa se alguma lâmpada mudou. Devolve se mudou. */
+    compor(brilhos: ArrayLike<number>): boolean {
+      let mudou = false;
+      for (let k = 0; k < ultimos.length; k++) {
+        if (Math.abs(ultimos[k]! - brilhos[k]!) < 0.01) continue;
+        ultimos[k] = brilhos[k]!;
+        mudou = true;
+      }
+      if (!mudou) return false;
+      soma.fill(0);
+      for (let k = 0; k < assadas.length; k++) {
+        const b = ultimos[k]!;
+        if (b <= 0) continue;
+        const { onde, valores } = assadas[k]!;
+        for (let q = 0; q < onde.length; q++) {
+          const a = onde[q]! * 3;
+          soma[a]! += valores[q * 3]! * b;
+          soma[a + 1]! += valores[q * 3 + 1]! * b;
+          soma[a + 2]! += valores[q * 3 + 2]! * b;
+        }
+      }
+      for (const [a, vizinhos] of casca) {
+        for (let c = 0; c < 3; c++) {
+          let total = 0;
+          for (const b of vizinhos) total += soma[b * 3 + c]!;
+          soma[a * 3 + c] = (total / vizinhos.length) * 0.5;
+        }
+      }
+      for (let a = 0; a < n * n; a++) {
+        const f = soma[a * 3]!;
+        dados[a * 4] = Math.min(255, Math.sqrt(f / 2.5) * 255);
+        dados[a * 4 + 1] = f > 0 ? 127.5 + (soma[a * 3 + 1]! / f) * 127 : 127;
+        dados[a * 4 + 2] = f > 0 ? 127.5 + (soma[a * 3 + 2]! / f) * 127 : 127;
+      }
+      textura.needsUpdate = true;
+      return true;
+    },
+    /** Força da luz num ponto do chão (cerca de 0 a 1,5). */
+    luzEm: (x: number, z: number): number => soma[(celula(z) * n + celula(x)) * 3]!,
+  };
 }

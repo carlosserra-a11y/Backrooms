@@ -17,6 +17,23 @@ export function textura(largura: number, altura: number, desenhar: Desenho) {
   return t;
 }
 
+/**
+ * Desenha uma vez e devolve cópias que dividem a mesma imagem na placa de vídeo.
+ * Quem recebe pode mudar repetição e deslocamento sem afetar os outros.
+ */
+function guardada<A extends string | number>(desenhar: (chave: A) => THREE.Texture) {
+  const prontas = new Map<A | undefined, THREE.Texture>();
+  return (chave?: A): THREE.Texture => {
+    let base = prontas.get(chave);
+    if (!base) {
+      base = desenhar(chave as A);
+      base.userData.compartilhada = true;
+      prontas.set(chave, base);
+    }
+    return base.clone();
+  };
+}
+
 function granulado(g: CanvasRenderingContext2D, w: number, h: number, forca: number, semente = 3): void {
   const rng = criarRng(semente);
   for (let i = 0; i < (w * h) / 12; i++) {
@@ -26,7 +43,7 @@ function granulado(g: CanvasRenderingContext2D, w: number, h: number, forca: num
 }
 
 /** Ruído fino que vira relevo: tira o aspecto de plástico liso das superfícies. */
-export const grao = () => {
+export const grao = guardada(() => {
   const t = textura(256, 256, (g, w, h) => {
     g.fillStyle = '#808080';
     g.fillRect(0, 0, w, h);
@@ -35,17 +52,18 @@ export const grao = () => {
   t.colorSpace = THREE.NoColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
-};
+});
 
 /** Mancha escura e difusa: o contato do que está em pé com o chão. */
-export const sombraMacia = () =>
+export const sombraMacia = guardada(() =>
   textura(64, 64, (g, w, h) => {
     const mancha = g.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, w / 2);
     mancha.addColorStop(0, 'rgba(0,0,0,0.7)');
     mancha.addColorStop(1, 'rgba(0,0,0,0)');
     g.fillStyle = mancha;
     g.fillRect(0, 0, w, h);
-  });
+  }),
+);
 
 export const placaPare = () =>
   textura(256, 256, (g, w, h) => {
@@ -95,7 +113,7 @@ export const escrita = (texto: string) =>
   });
 
 /** Desenho de criança, em giz de cera, contando um pedaço da história. */
-export const desenho = (indice: number) =>
+export const desenho = guardada((indice: number) =>
   textura(256, 192, (g, w, h) => {
     const rng = criarRng(100 + indice);
     g.fillStyle = '#fbf6e8';
@@ -136,4 +154,5 @@ export const desenho = (indice: number) =>
     }
     if (indice === 2) for (let i = 0; i < 3; i++) traco('#111', [[104 + i * 14, 108], [104 + i * 14, 126]], 4);
     if (indice === 8) traco('#f2a93b', [[30, 70], [60, 92], [110, 92]], 4);
-  });
+  }),
+);

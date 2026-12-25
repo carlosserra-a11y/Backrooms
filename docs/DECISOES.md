@@ -17,14 +17,26 @@ Escolhas feitas na primeira versão do design. Troque o que não gostar.
 - **Weed Core é o 10º e Dark Fantasy o 11º.**
 
 ## O que eu acrescentei
-Título provisório "Porta Zero", o Olho como personagem, câmera instantânea, telefone vermelho, diário, Lembranças, três finais, as entidades e a forma de vencer cada uma.
+O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como personagem, câmera instantânea, telefone vermelho, diário, Lembranças, três finais, as entidades e a forma de vencer cada uma.
 
 ## Na construção do andar 1
 - **Sem Rapier, recast e pmndrs:** colisão, caminho e efeitos ficaram em código próprio e pequeno, mais fácil de testar. Se um andar futuro precisar de física de verdade, revemos.
 - **O Vizinho espera 15 s dentro da casa** antes de sair, e enquanto vai atrás da isca só muda para perseguição se você passar a menos de 3 m. Sem isso, a armadilha ficava difícil demais. Os números estão em `src/core/config.ts`.
 
+## Andar 2 e o pedido novo do dono
+- **O jogo se chama "Backroom".** As chaves de save continuam `portazero.*`: trocar apagaria o progresso de quem já joga, e ninguém vê esse nome.
+- **Sem tela da porta.** O jogo abre no menu e o som entra no primeiro clique ou tecla. Era um clique a mais só para liberar o áudio. O aviso de fotossensibilidade foi para o rodapé do menu, para não sumir junto.
+- **Cientista de traje de proteção.** Combina com o tema e esconde o rosto, a parte mais difícil de fazer bem por código. O traje é genérico, sem emblema, para não copiar o filme.
+- **10 cores, nas opções e não no save.** A cor é gosto do jogador, vale para os três arquivos e não muda regra nenhuma.
+- **Vultos lentos.** Uma figura que se esconde e espia dá mais apreensão que um susto rápido, e cansa menos. O rápido ficou raro para ainda surpreender.
+- **Recados nas paredes no andar 1.** Muita gente vence sem entender ou trava antes de achar a Sala dos Fundos. Os recados ensinam no caminho; a sala continua como respiro e resumo.
+- **Vencer leva direto ao próximo andar.** Voltar ao menu quebrava o clima e parecia fim de jogo.
+- **Luzes sem regularidade no andar 2.** É o que as fontes contam do filme e da foto; grade certinha parece escritório comum.
+- **Setor apagado é seguro.** O Zumbido vive da luz que falha; sem luz, ele não existe. Isso inverte o medo do escuro e ensina a regra do andar.
+- **O próximo andar é preparado antes da porta.** Montar tudo na hora de atravessar congelava a imagem em computador fraco.
+
 ## Pontos de atenção
 - **Publicação:** no plano gratuito, o GitHub Pages exige repositório público. Se ele for privado, publicamos pela Vercel.
-- **Nome:** "Backrooms" é usado por muitos jogos e por um filme da A24. Como nome do repositório não atrapalha; como título publicado, um nome próprio é mais seguro.
+- **Nome:** o dono escolheu "Backroom". O termo é usado por muitos jogos e por um filme da A24, então fica difícil de achar na busca e pode gerar confusão com o filme. Vale rever antes de publicar em loja.
 - **Weed Core:** tema ligado a maconha pode subir a classificação indicativa e restringir lojas e anúncios. O andar foi desenhado como viagem visual, sem mostrar consumo.
 - **Personagens:** é a parte mais difícil de deixar bonita só com código. Por isso as entidades são silhuetas fortes.

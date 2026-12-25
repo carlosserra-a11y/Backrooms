@@ -76,29 +76,98 @@ const chaveDe = (arquivo: Arquivo): string => (arquivo === 1 ? CHAVE : `${CHAVE}
 const CHAVE_OPCOES = 'portazero.opcoes';
 const TESTE = 'portazero.teste';
 
-const objeto = (bruto: string | null): Record<string, unknown> | null => {
-  if (!bruto) return null;
+/** Um save de verdade tem cerca de 1 mil caracteres; muito acima disso é lixo e nem vale interpretar. */
+const LIMITE_TEXTO = 200_000;
+const LIMITE_LISTA = 100;
+const LIMITE_FUNDO = 8;
+const LIMITE_TEMPO = 360_000_000; // 100 mil horas, em segundos.
+
+type Bruto = Record<string, unknown>;
+
+const ehObjeto = (valor: unknown): valor is Bruto => typeof valor === 'object' && valor !== null && !Array.isArray(valor);
+
+function objeto(bruto: string | null): Bruto | null {
+  if (!bruto || bruto.length > LIMITE_TEXTO) return null;
   try {
     const valor: unknown = JSON.parse(bruto);
-    return valor && typeof valor === 'object' ? (valor as Record<string, unknown>) : null;
+    return ehObjeto(valor) ? valor : null;
   } catch {
     return null; // JSON corrompido: quem chamou tenta o backup.
   }
-};
+}
 
-const textos = (n: unknown): string[] => (Array.isArray(n) ? n.filter((t) => typeof t === 'string') : []);
+/** Nome de andar: curto, simples e que não exista em todo objeto ("constructor" travava o menu). */
+const ehNome = (n: unknown): n is string => typeof n === 'string' && /^[a-z0-9_-]{1,40}$/i.test(n) && !(n in {});
 
-function lerSave(bruto: string | null): Save | null {
-  const o = objeto(bruto);
-  if (!o || o.versao !== 1) return null;
-  const andar = o.andar as Save['andar'];
+const nomes = (n: unknown): string[] => (Array.isArray(n) ? [...new Set(n.filter(ehNome))].slice(0, LIMITE_LISTA) : []);
+
+/** Copia só dados simples e rasos: sem `__proto__`, sem infinito, sem listas sem fim. */
+function limpar(valor: unknown, fundo = 0): unknown {
+  if (valor === null || typeof valor === 'boolean') return valor;
+  if (typeof valor === 'string') return valor.slice(0, 1000);
+  if (typeof valor === 'number') return Number.isFinite(valor) ? valor : undefined;
+  if (typeof valor !== 'object' || fundo >= LIMITE_FUNDO) return undefined;
+  // Na lista a posição importa (luz 0, 1, 2), então o que não presta vira null.
+  if (Array.isArray(valor)) return valor.slice(0, 1000).map((v) => limpar(v, fundo + 1) ?? null);
+  const pares = Object.entries(valor)
+    .filter(([chave]) => !(chave in {}))
+    .slice(0, LIMITE_LISTA)
+    .map(([chave, v]) => [chave, limpar(v, fundo + 1)] as const);
+  return Object.fromEntries(pares.filter(([, v]) => v !== undefined));
+}
+
+const VERSAO = 1;
+/** Ao mudar o formato: suba VERSAO e ponha aqui, na chave da versão antiga, como passar para a seguinte. */
+const MIGRACOES: Readonly<Record<number, (antigo: Bruto) => Bruto>> = {};
+
+/** Leva um save antigo até a versão atual; null se for de uma versão futura ou desconhecida. */
+export function migrar(o: Bruto, migracoes = MIGRACOES, ate = VERSAO): Bruto | null {
+  const { versao } = o;
+  if (typeof versao !== 'number' || !Number.isInteger(versao) || versao < 1 || versao > ate) return null;
+  let atual = o;
+  for (let v = versao; v < ate; v++) {
+    const passo = migracoes[v];
+    if (!passo) return null;
+    atual = { ...passo(atual), versao: v + 1 };
+  }
+  return atual;
+}
+
+function validar(o: Bruto): Save {
+  const andar = ehObjeto(o.andar) && ehNome(o.andar.id) ? { id: o.andar.id, estado: limpar(o.andar.estado) } : null;
+  const tempo = typeof o.tempo === 'number' && Number.isFinite(o.tempo) && o.tempo > 0 ? Math.min(o.tempo, LIMITE_TEMPO) : 0;
   return {
     versao: 1,
-    concluidos: textos(o.concluidos),
-    lembrancas: textos(o.lembrancas),
-    olhos: textos(o.olhos),
-    andar: andar && typeof andar.id === 'string' ? andar : null,
-    ...(typeof o.tempo === 'number' && o.tempo > 0 ? { tempo: o.tempo } : {}),
+    concluidos: nomes(o.concluidos),
+    lembrancas: nomes(o.lembrancas),
+    olhos: nomes(o.olhos),
+    andar,
+    ...(tempo ? { tempo } : {}),
+  };
+}
+
+/** Campo que falta é save antigo; campo com o tipo trocado é estrago. */
+const inteiro = (o: Bruto): boolean =>
+  [o.concluidos, o.lembrancas, o.olhos].every((n) => n === undefined || Array.isArray(n)) &&
+  (o.andar === undefined || o.andar === null || (ehObjeto(o.andar) && ehNome(o.andar.id)));
+
+/** `resgate` aceita um save estragado e aproveita o que der. */
+function lerSave(bruto: string | null, resgate = false): Save | null {
+  const lido = objeto(bruto);
+  const o = lido && migrar(lido);
+  return o && (resgate || inteiro(o)) ? validar(o) : null;
+}
+
+/** Junta as conquistas de duas abas. O andar em curso é o da aba que está gravando. */
+function juntar(meu: Save, outro: Save): Save {
+  const unir = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])];
+  const tempo = Math.max(meu.tempo ?? 0, outro.tempo ?? 0);
+  return {
+    ...meu,
+    concluidos: unir(meu.concluidos, outro.concluidos),
+    lembrancas: unir(meu.lembrancas, outro.lembrancas),
+    olhos: unir(meu.olhos, outro.olhos),
+    ...(tempo ? { tempo } : {}),
   };
 }
 
@@ -134,41 +203,82 @@ function lerOpcoes(bruto: string | null): Opcoes {
 
 /** Save com backup; se o navegador bloquear o armazenamento, segue em memória. */
 export function criarDeposito(armazenamento: Armazenamento | null) {
-  let persistente = armazenamento !== null;
+  let acessivel = armazenamento !== null;
+  /** Chaves cuja última gravação falhou: o que vale é a memória, não o que ficou no navegador. */
+  const pendentes = new Set<string>();
   const emMemoria = new Map<Arquivo, Save>();
   let opcoesEmMemoria: Opcoes | null = null;
+  /** O texto que esta aba leu ou gravou por último: se mudou, foi outra aba. */
+  const vistos = new Map<Arquivo, string | null>();
+  /** Conquistas vindas de outra aba, que o jogo desta aba ainda não conhece. */
+  const deOutraAba = new Map<Arquivo, Save>();
 
   const ler = (chave: string): string | null => {
     try {
       return armazenamento?.getItem(chave) ?? null;
     } catch {
-      persistente = false;
+      acessivel = false;
       return null;
     }
   };
-  const escrever = (chave: string, valor: string): void => {
+  const tentar = (chave: string, valor: string): boolean => {
     try {
       armazenamento?.setItem(chave, valor);
+      return armazenamento !== null;
     } catch {
-      persistente = false; // A interface avisa o jogador (save só em memória).
+      return false;
     }
+  };
+  const remover = (chave: string): boolean => {
+    try {
+      armazenamento?.removeItem(chave);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** Falhou: a interface avisa o jogador (save só em memória). Funcionou depois: o aviso some. */
+  const escrever = (chave: string, valor: string): void => {
+    const copias = ARQUIVOS.flatMap((n) => [`${chaveDe(n)}.ruim`, `${chaveDe(n)}.bak.ruim`]);
+    // Sem espaço, as cópias de resgate são as primeiras a sair.
+    const gravou = tentar(chave, valor) || (copias.some((c) => ler(c) !== null) && copias.every(remover) && tentar(chave, valor));
+    if (gravou) {
+      acessivel = true;
+      pendentes.delete(chave);
+    } else pendentes.add(chave);
   };
 
   // Descobre já na abertura se o navegador recusa gravar (cota cheia, modo restrito).
-  escrever(TESTE, '1');
+  if (tentar(TESTE, '1')) remover(TESTE);
+  else acessivel = false;
 
   const guardado = Number(ler(CHAVE_ARQUIVO));
   let atual: Arquivo = ARQUIVOS.find((n) => n === guardado) ?? 1;
 
+  const persistente = (): boolean => acessivel && pendentes.size === 0;
+
   const lerArquivo = (n: Arquivo): Save => {
     const memoria = emMemoria.get(n);
-    if (!persistente && memoria) return structuredClone(memoria);
-    return lerSave(ler(chaveDe(n))) ?? lerSave(ler(`${chaveDe(n)}.bak`)) ?? savePadrao();
+    if (memoria && (!acessivel || pendentes.has(chaveDe(n)))) return structuredClone(memoria);
+    const principal = ler(chaveDe(n));
+    const backup = ler(`${chaveDe(n)}.bak`);
+    return lerSave(principal) ?? lerSave(backup) ?? lerSave(principal, true) ?? lerSave(backup, true) ?? savePadrao();
   };
+
+  /** Antes de gravar por cima: o que presta vira backup; o que não presta fica à parte, para um resgate. */
+  function preservar(chave: string, anterior: string | null, novo: string): void {
+    if (!anterior || anterior === novo) return;
+    const guardar = (nome: string, texto: string | null): void => {
+      if (texto && texto.length <= LIMITE_TEXTO && !lerSave(texto)) tentar(`${nome}.ruim`, texto);
+    };
+    if (!lerSave(anterior)) return guardar(chave, anterior);
+    guardar(`${chave}.bak`, ler(`${chave}.bak`));
+    tentar(`${chave}.bak`, anterior);
+  }
 
   return {
     get persistente() {
-      return persistente;
+      return persistente();
     },
     get arquivo(): Arquivo {
       return atual;
@@ -177,23 +287,34 @@ export function criarDeposito(armazenamento: Armazenamento | null) {
       atual = n;
       escrever(CHAVE_ARQUIVO, String(n));
     },
+    /** Só espia (resumo do menu). Quem vai jogar usa `carregar`. */
     ler: lerArquivo,
-    carregar: (): Save => lerArquivo(atual),
+    carregar(): Save {
+      vistos.set(atual, ler(chaveDe(atual)));
+      return lerArquivo(atual);
+    },
     gravar(save: Save): void {
-      emMemoria.set(atual, structuredClone(save));
       const chave = chaveDe(atual);
       const anterior = ler(chave);
-      if (anterior && lerSave(anterior)) escrever(`${chave}.bak`, anterior);
-      escrever(chave, JSON.stringify(save));
+      const alheio = vistos.has(atual) && anterior !== vistos.get(atual) ? lerSave(anterior) : null;
+      const herdado = deOutraAba.get(atual);
+      if (alheio) deOutraAba.set(atual, herdado ? juntar(alheio, herdado) : alheio);
+      const extra = deOutraAba.get(atual);
+      const limpo = validar({ ...(extra ? juntar(save, extra) : save) });
+      const novo = JSON.stringify(limpo);
+      emMemoria.set(atual, limpo);
+      preservar(chave, anterior, novo);
+      if (novo !== anterior || pendentes.has(chave)) escrever(chave, novo);
+      vistos.set(atual, ler(chave));
     },
     apagar(n: Arquivo = atual): void {
-      emMemoria.delete(n);
-      try {
-        armazenamento?.removeItem(chaveDe(n));
-        armazenamento?.removeItem(`${chaveDe(n)}.bak`);
-      } catch {
-        persistente = false;
-      }
+      const chave = chaveDe(n);
+      emMemoria.set(n, savePadrao());
+      deOutraAba.delete(n);
+      const apagou = [chave, `${chave}.bak`, `${chave}.ruim`, `${chave}.bak.ruim`].map(remover).every(Boolean);
+      if (apagou) pendentes.delete(chave);
+      else pendentes.add(chave);
+      vistos.set(n, ler(chave));
     },
     carregarOpcoes(): Opcoes {
       return opcoesEmMemoria ?? lerOpcoes(ler(CHAVE_OPCOES));

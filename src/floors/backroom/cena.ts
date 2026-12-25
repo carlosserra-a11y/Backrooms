@@ -1,30 +1,48 @@
 import * as THREE from 'three';
+import { iluminarGrupo } from '../../render/desgaste';
 import { reflexoAmarelo } from '../../render/fluorescente';
 import { criarProtagonista } from '../../render/personagens';
 import type { CorDoTraje } from '../../core/traje';
 import type { CenaDeFase } from '../tipos';
 import { criarArquitetura } from './cena-arquitetura';
+import { criarMobilia } from './cena-mobilia';
 import { criarObjetos } from './cena-objetos';
 import type { Andar2 } from './regras';
 
-/** Junta arquitetura (agente da cena), objetos e entidade (agente dos objetos) e o protagonista. */
+const NEVOA_ACESA = new THREE.Color('#756628');
+const NEVOA_APAGADA = new THREE.Color('#070603');
+
+/** Junta arquitetura, móveis, objetos com entidade e o protagonista. */
 export function criarCenaBackroom(andar: Andar2, traje: CorDoTraje): CenaDeFase {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#0b0903');
-  scene.fog = new THREE.Fog('#3a2f10', 8, 34);
+  const fundo = new THREE.Color();
+  const nevoa = new THREE.Fog('#000000', 7, 34);
+  scene.background = fundo;
+  scene.fog = nevoa;
   const arquitetura = criarArquitetura();
+  const mobilia = criarMobilia(arquitetura.luz);
   const objetos = criarObjetos(andar);
   const protagonista = criarProtagonista(traje);
   protagonista.grupo.visible = false;
-  scene.add(arquitetura.grupo, objetos.grupo, protagonista.grupo);
+  // Quem veio de outro módulo também escurece com o setor em que está.
+  iluminarGrupo(objetos.grupo, arquitetura.luz);
+  iluminarGrupo(protagonista.grupo, arquitetura.luz);
+  scene.add(arquitetura.grupo, mobilia.grupo, objetos.grupo, protagonista.grupo);
+  const reflexo = reflexoAmarelo();
   return {
     scene,
-    reflexo: reflexoAmarelo(),
+    reflexo,
     terceira: (ver) => (protagonista.grupo.visible = ver),
     atualizar(dt, tempo) {
+      const { x } = andar.jogador.pos;
       arquitetura.atualizar(dt, tempo, andar);
+      mobilia.atualizar(x);
       objetos.atualizar(dt, tempo, andar);
       protagonista.atualizar(andar.jogador, dt, andar.medo, tempo);
+      const luz = Math.min(1, arquitetura.luzNoJogador() * 1.4);
+      nevoa.color.lerpColors(NEVOA_APAGADA, NEVOA_ACESA, 0.12 + 0.88 * luz);
+      fundo.copy(NEVOA_APAGADA);
+      scene.environmentIntensity = reflexo.forca * (0.04 + 0.96 * luz);
     },
   };
 }

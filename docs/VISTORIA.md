@@ -3,7 +3,7 @@
 Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = conferido no andar 1 por teste automático ou no navegador; o resto ainda precisa de teste.
 
 ## Navegador
-- [ ] **Áudio mudo ao abrir.** Só iniciar o áudio depois do clique em "Clique para entrar".
+- [ ] **Áudio mudo ao abrir.** Só iniciar o áudio no primeiro clique ou tecla, já no menu.
 - [ ] **Mouse solto depois do Esc.** Perder o travamento do mouse pausa o jogo; voltar exige clique; se o navegador recusar o travamento logo após o Esc, tentar de novo no próximo clique.
 - [ ] **Aba em segundo plano.** Pausar, suspender o áudio e limitar o `dt` ao voltar.
 - [ ] **Tecla presa após Alt+Tab.** Zerar as teclas quando a janela perde o foco.
@@ -81,6 +81,54 @@ Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = co
 - [x] Ele alcança quem se encosta em cantos atrás de móveis.
 - [x] Duplo clique não apaga o arquivo de save.
 - [ ] Ouvir a música do menu e o susto do vulto com fones (só o usuário consegue).
+
+## Andar 2 (Backroom)
+Itens novos, ainda sem conferir.
+- [ ] Dá para ir andando da chegada a cada disjuntor, monitor, telefone, porta amarela, Lembrança e saída, com os móveis no mapa.
+- [ ] O andar inteiro termina: monitor, três disjuntores na ordem e porta de saída.
+- [ ] A ordem do monitor é a mesma que os disjuntores aceitam, e continua a mesma depois de salvar, sair e voltar.
+- [ ] Disjuntor errado não deixa o andar impossível de terminar, e o jogo avisa com texto além do som.
+- [ ] O setor apagado fica apagado na imagem e nas regras ao mesmo tempo.
+- [ ] O Zumbido não captura ninguém em setor apagado nem na Sala dos Fundos.
+- [ ] A lâmpada que falha na tela é a mesma que dá presença ao Zumbido nas regras.
+- [ ] Com os setores apagados, a lanterna basta para achar o caminho, também no brilho baixo.
+- [ ] Captura no meio da ordem dos disjuntores: nada do progresso se perde.
+- [ ] Ninguém cai no buraco nem atravessa o guarda-corpo.
+- [ ] A câmera em 3ª pessoa não passa do forro, nem no trecho rebaixado de 2,2 m.
+- [ ] O Olho no céu acima do buraco pode ser fotografado e fica registrado.
+- [ ] A Lembrança "a etiqueta de preço" pode ser pega e continua no save.
+- [ ] O papel e o carpete não cintilam de longe.
+- [ ] Nenhum logotipo, nome, criatura ou cena do filme aparece no andar.
+- [ ] Dentro do orçamento: até 300 draw calls e 500 mil triângulos.
+
+## Vultos lentos
+- [ ] A maioria é lenta; o que passa correndo é raro.
+- [ ] Os lentos surgem só atrás de árvore, pilar ou porta, nunca no meio do nada.
+- [ ] Olhar para ele ou chegar perto não o deixa parado na tela para sempre.
+- [ ] A porta que o vulto abre volta a fechar e não muda a porta de verdade (casa trancada continua trancada).
+- [ ] O intervalo fica perto de 14 a 30 s, sem dois seguidos.
+- [ ] Desligar nas opções some com o vulto e fecha a porta que ele abria.
+
+## Recados
+- [ ] Todo recado se lê de perto, na 1ª pessoa, sem ficar espelhado, cortado ou atrás de móvel.
+- [ ] Só com os recados, sem a Sala dos Fundos, dá para entender como vencer o andar 1.
+- [ ] As pistas I, II e III da Sala dos Fundos continuam indo para o Diário.
+
+## Personagem e cor do traje
+- [ ] As 10 cores aparecem na tela Personagem, com o nome escrito e a escolhida marcada sem depender só da cor.
+- [ ] A cor escolhida vale no jogo em 3ª pessoa, nas mãos em 1ª pessoa e na galeria.
+- [ ] A cor continua depois de fechar e abrir o jogo; valor inválido volta ao amarelo.
+- [ ] Trajes preto e cinza ainda se enxergam nos setores apagados.
+- [ ] O traje não tem logotipo, sigla nem nome.
+
+## Abertura e travadas
+- [ ] O jogo abre direto no menu, e o som começa no primeiro clique ou tecla, uma vez só.
+- [ ] O aviso de fotossensibilidade aparece no rodapé do menu, também no celular.
+- [ ] Quem jogava com o nome antigo encontra os três arquivos de save intactos.
+- [ ] Vencer o andar 1 leva direto ao andar 2, sem passar pelo menu e com o save certo.
+- [ ] Atravessar a porta da Sala Zero e a do fim do andar 1 não congela a imagem.
+- [ ] Andar preparado e não usado (sair para o menu, escolher outro andar) é descartado da memória.
+- [ ] Tirar foto não trava, nem várias seguidas, e a foto mostra a cena certa.
 
 ## Interface
 - [ ] Apertar E várias vezes na porta não duplica a transição.

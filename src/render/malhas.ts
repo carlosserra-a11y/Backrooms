@@ -87,7 +87,7 @@ export function placa(l: number, a: number, p: number, material: THREE.Material,
 export const parede = (c: Caixa, altura: number, material: THREE.Material) =>
   bloco(c.maxX - c.minX, altura, c.maxZ - c.minZ, material, (c.minX + c.maxX) / 2, altura / 2, (c.minZ + c.maxZ) / 2);
 
-/** Libera geometrias, materiais e texturas ao trocar de andar. */
+/** Libera o que é só desta cena. Texturas divididas entre andares ficam na placa de vídeo. */
 export function descartarCena(scene: THREE.Object3D): void {
   scene.traverse((objeto) => {
     const m = objeto as THREE.Mesh;
@@ -95,10 +95,10 @@ export function descartarCena(scene: THREE.Object3D): void {
     if (objeto instanceof THREE.InstancedMesh) objeto.dispose();
     for (const material of [m.material].flat()) {
       if (!material) continue;
-      for (const valor of Object.values(material)) if (valor instanceof THREE.Texture) valor.dispose();
+      for (const valor of Object.values(material)) if (valor instanceof THREE.Texture && !valor.userData.compartilhada) valor.dispose();
       material.dispose();
     }
-    if (objeto instanceof THREE.DirectionalLight) objeto.shadow.dispose();
+    if (objeto instanceof THREE.DirectionalLight || objeto instanceof THREE.SpotLight) objeto.shadow.dispose();
   });
   scene.clear();
 }

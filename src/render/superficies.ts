@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { criarRng } from '../core/rng';
-import { camadas, normaisDe, pedras, ruido } from './ruido';
+import { ateOFim, camadasEmFatias, normaisEmFatias, pedrasEmFatias, ruido } from './ruido';
 
 /**
  * Superfícies físicas geradas por código: cor, relevo e brilho são mapas separados.
  * Cada uma é calculada uma única vez e reaproveitada por todas as fases.
+ * O cálculo é um gerador: cada `yield` é um bom ponto para devolver o quadro ao jogo.
  */
 export type Nome =
   | 'papel' | 'florido' | 'carpete' | 'forro' | 'madeira' | 'tabuas' | 'estofado'
@@ -22,7 +23,7 @@ type Pintor = (p: Ponto, u: number, v: number, i: number) => void;
 interface Receita {
   tam: number;
   relevo: number;
-  preparar: (tam: number) => Pintor;
+  preparar(tam: number): Generator<void, Pintor>;
 }
 
 const cinza = (p: Ponto, tom: number): void => {
@@ -46,9 +47,10 @@ const RECEITAS: Record<Nome, Receita> = {
   papel: {
     tam: 512,
     relevo: 1.4,
-    preparar: (t) => {
-      const mancha = camadas(t, 3, 3, 5, 11);
+    *preparar(t) {
+      const mancha = yield* camadasEmFatias(t, 3, 3, 5, 11);
       const fibra = ruido(t, 256, 256, 12);
+      yield;
       return (p, u, v, i) => {
         const faixa = fracao(u * 6);
         const listra = degrau(0.06, 0.09, faixa) - degrau(0.44, 0.47, faixa);
@@ -67,15 +69,17 @@ const RECEITAS: Record<Nome, Receita> = {
   florido: {
     tam: 512,
     relevo: 1.2,
-    preparar: (t) => {
-      const mancha = camadas(t, 4, 4, 4, 21);
+    *preparar(t) {
+      const mancha = yield* camadasEmFatias(t, 4, 4, 4, 21);
       const fibra = ruido(t, 256, 256, 22);
+      yield;
       return (p, u, v, i) => {
         const coluna = Math.floor(u * 6);
         const x = fracao(u * 6) - 0.5;
         const y = fracao(v * 6 + (coluna % 2) * 0.5) - 0.5;
-        const r = Math.hypot(x, y);
-        const flor = degrau(0.02, -0.02, r - 0.12 - 0.05 * Math.cos(Math.atan2(y, x) * 5));
+        const r = Math.sqrt(x * x + y * y);
+        // Longe do miolo não há pétala: pula a conta mais cara.
+        const flor = r > 0.2 ? 0 : degrau(0.02, -0.02, r - 0.12 - 0.05 * Math.cos(Math.atan2(y, x) * 5));
         const haste = degrau(0.025, 0.008, Math.abs(x - Math.sin(y * 6.28) * 0.09)) * degrau(0.14, 0.2, r);
         const listra = degrau(0.47, 0.49, Math.abs(x));
         cinza(p, 0.93 + (mancha[i]! - 0.5) * 0.1 - flor * 0.13 - haste * 0.09 - listra * 0.07);
@@ -88,9 +92,9 @@ const RECEITAS: Record<Nome, Receita> = {
   carpete: {
     tam: 512,
     relevo: 1.7,
-    preparar: (t) => {
-      const laco = pedras(t, 96, 31);
-      const mancha = camadas(t, 4, 4, 5, 32);
+    *preparar(t) {
+      const laco = yield* pedrasEmFatias(t, 96, 31);
+      const mancha = yield* camadasEmFatias(t, 4, 4, 5, 32);
       return (p, _u, _v, i) => {
         const alto = 1 - laco.distancia[i]!;
         cor(p, 0.6, 0.52, 0.29, 0.52 + alto * 0.3 + laco.tom[i]! * 0.17 + (mancha[i]! - 0.5) * 0.3);
@@ -103,10 +107,10 @@ const RECEITAS: Record<Nome, Receita> = {
   forro: {
     tam: 512,
     relevo: 1.9,
-    preparar: (t) => {
-      const furo = pedras(t, 72, 41);
-      const fissura = camadas(t, 40, 40, 3, 42);
-      const mancha = camadas(t, 2, 2, 5, 43);
+    *preparar(t) {
+      const furo = yield* pedrasEmFatias(t, 72, 41);
+      const fissura = yield* camadasEmFatias(t, 40, 40, 3, 42);
+      const mancha = yield* camadasEmFatias(t, 2, 2, 5, 43);
       return (p, u, v, i) => {
         const [x, y] = [fracao(u * 2), fracao(v * 2)];
         const borda = Math.min(x, y, 1 - x, 1 - y);
@@ -126,9 +130,9 @@ const RECEITAS: Record<Nome, Receita> = {
   madeira: {
     tam: 512,
     relevo: 1.1,
-    preparar: (t) => {
-      const veio = camadas(t, 24, 2, 4, 51);
-      const onda = camadas(t, 3, 2, 3, 52);
+    *preparar(t) {
+      const veio = yield* camadasEmFatias(t, 24, 2, 4, 51);
+      const onda = yield* camadasEmFatias(t, 3, 2, 3, 52);
       return (p, u, _v, i) => {
         const anel = 0.5 + 0.5 * Math.sin((u * 16 + onda[i]! * 1.6) * Math.PI * 2);
         const tom = 0.74 + veio[i]! * 0.3 + anel * 0.05;
@@ -141,9 +145,9 @@ const RECEITAS: Record<Nome, Receita> = {
   tabuas: {
     tam: 512,
     relevo: 1.6,
-    preparar: (t) => {
-      const veio = camadas(t, 48, 3, 4, 61);
-      const uso = camadas(t, 3, 3, 4, 62);
+    *preparar(t) {
+      const veio = yield* camadasEmFatias(t, 48, 3, 4, 61);
+      const uso = yield* camadasEmFatias(t, 3, 3, 4, 62);
       return (p, u, v, i) => {
         const n = Math.floor(u * 12);
         const x = fracao(u * 12);
@@ -159,9 +163,10 @@ const RECEITAS: Record<Nome, Receita> = {
   estofado: {
     tam: 256,
     relevo: 1.6,
-    preparar: (t) => {
-      const uso = camadas(t, 3, 3, 4, 71);
+    *preparar(t) {
+      const uso = yield* camadasEmFatias(t, 3, 3, 4, 71);
       const fio = ruido(t, 128, 128, 72);
+      yield;
       return (p, u, v, i) => {
         const trama = Math.sin(u * 200) * Math.sin(v * 200);
         cinza(p, 0.8 + trama * 0.08 + (uso[i]! - 0.5) * 0.25 + (fio[i]! - 0.5) * 0.1);
@@ -174,10 +179,10 @@ const RECEITAS: Record<Nome, Receita> = {
   ripado: {
     tam: 512,
     relevo: 5,
-    preparar: (t) => {
-      const veio = camadas(t, 3, 64, 3, 81);
-      const mancha = camadas(t, 4, 3, 5, 82);
-      const lasca = camadas(t, 24, 40, 3, 83);
+    *preparar(t) {
+      const veio = yield* camadasEmFatias(t, 3, 64, 3, 81);
+      const mancha = yield* camadasEmFatias(t, 4, 3, 5, 82);
+      const lasca = yield* camadasEmFatias(t, 24, 40, 3, 83);
       return (p, u, v, i) => {
         const n = Math.floor(v * 10);
         const y = fracao(v * 10);
@@ -194,9 +199,10 @@ const RECEITAS: Record<Nome, Receita> = {
   telha: {
     tam: 512,
     relevo: 4,
-    preparar: (t) => {
+    *preparar(t) {
       const grao = ruido(t, 200, 200, 91);
-      const musgo = camadas(t, 4, 4, 5, 92);
+      yield;
+      const musgo = yield* camadasEmFatias(t, 4, 4, 5, 92);
       return (p, u, v, i) => {
         const fila = Math.floor(v * 10);
         const y = fracao(v * 10);
@@ -214,9 +220,10 @@ const RECEITAS: Record<Nome, Receita> = {
   grama: {
     tam: 512,
     relevo: 2.2,
-    preparar: (t) => {
+    *preparar(t) {
       const lamina = laminas(t);
-      const mancha = camadas(t, 4, 4, 5, 102);
+      yield;
+      const mancha = yield* camadasEmFatias(t, 4, 4, 5, 102);
       return (p, _u, _v, i) => {
         const a = lamina[i]!;
         const seco = degrau(0.58, 0.75, mancha[i]!) * 0.35;
@@ -232,10 +239,10 @@ const RECEITAS: Record<Nome, Receita> = {
   terra: {
     tam: 512,
     relevo: 2.6,
-    preparar: (t) => {
-      const grande = pedras(t, 26, 111);
-      const miudo = pedras(t, 90, 112);
-      const mancha = camadas(t, 3, 3, 5, 113);
+    *preparar(t) {
+      const grande = yield* pedrasEmFatias(t, 26, 111);
+      const miudo = yield* pedrasEmFatias(t, 90, 112);
+      const mancha = yield* camadasEmFatias(t, 3, 3, 5, 113);
       return (p, _u, _v, i) => {
         const seixo = grande.tom[i]! > 0.62 ? degrau(0.42, 0.24, grande.distancia[i]!) : 0;
         const grao = 1 - miudo.distancia[i]!;
@@ -249,9 +256,9 @@ const RECEITAS: Record<Nome, Receita> = {
   casca: {
     tam: 256,
     relevo: 5,
-    preparar: (t) => {
-      const sulco = camadas(t, 10, 3, 4, 121);
-      const liquen = camadas(t, 4, 4, 4, 122);
+    *preparar(t) {
+      const sulco = yield* camadasEmFatias(t, 10, 3, 4, 121);
+      const liquen = yield* camadasEmFatias(t, 4, 4, 4, 122);
       return (p, _u, _v, i) => {
         const crista = Math.abs(sulco[i]! - 0.5) * 2;
         const alto = Math.min(1, crista * 2.6);
@@ -313,33 +320,60 @@ interface Mapas {
   roughnessMap: THREE.Texture;
 }
 const prontas = new Map<Nome, Mapas>();
+/** Superfícies começadas em segundo plano e ainda não terminadas. */
+const noForno = new Map<Nome, Generator<void, void>>();
+const LINHAS_POR_FATIA = 16;
 
-function assar(nome: Nome): Mapas {
+/** A placa de vídeo guarda uma cópia só; `descartarCena` não pode jogá-la fora. */
+function dividir<T extends THREE.Texture>(t: T): T {
+  t.userData.compartilhada = true;
+  return t;
+}
+
+function* assar(nome: Nome): Generator<void, void> {
   const { tam, relevo, preparar } = RECEITAS[nome];
-  const pintar = preparar(tam);
+  const pintar = yield* preparar(tam);
   const total = tam * tam;
-  const cores = new Uint8Array(total * 4);
-  const asperezas = new Uint8Array(total * 4);
+  const cores = new Uint8Array(total * 4).fill(255);
+  const asperezas = new Uint8Array(total * 4).fill(255);
   const altura = new Float32Array(total);
   const p: Ponto = { r: 0, g: 0, b: 0, h: 0, k: 1 };
   const byte = (x: number): number => Math.min(255, Math.max(0, x * 255));
-  for (let i = 0; i < total; i++) {
-    pintar(p, (i % tam) / tam, Math.floor(i / tam) / tam, i);
-    cores.set([byte(p.r), byte(p.g), byte(p.b), 255], i * 4);
-    asperezas.set([255, byte(p.k), 0, 255], i * 4);
-    altura[i] = p.h;
+  for (let y = 0, i = 0; y < tam; y++) {
+    if (y % LINHAS_POR_FATIA === 0) yield;
+    for (let x = 0; x < tam; x++, i++) {
+      pintar(p, x / tam, y / tam, i);
+      const c = i * 4;
+      cores[c] = byte(p.r);
+      cores[c + 1] = byte(p.g);
+      cores[c + 2] = byte(p.b);
+      asperezas[c + 1] = byte(p.k);
+      asperezas[c + 2] = 0;
+      altura[i] = p.h;
+    }
   }
-  return {
-    map: mapa(cores, tam, true),
-    normalMap: mapa(normaisDe(altura, tam, relevo), tam, false),
-    roughnessMap: mapa(asperezas, tam, false),
-  };
+  const normais = yield* normaisEmFatias(altura, tam, relevo);
+  prontas.set(nome, {
+    map: dividir(mapa(cores, tam, true)),
+    normalMap: dividir(mapa(normais, tam, false)),
+    roughnessMap: dividir(mapa(asperezas, tam, false)),
+  });
+}
+
+/** Calcula uma superfície em fatias curtas. Pronta ou já começada, continua de onde parou. */
+export function* assarAosPoucos(nome: Nome): Generator<void, void> {
+  if (prontas.has(nome)) return;
+  let forno = noForno.get(nome);
+  if (!forno) noForno.set(nome, (forno = assar(nome)));
+  while (!forno.next().done) yield;
+  noForno.delete(nome);
 }
 
 /** Mapas prontos para um material. As cópias dividem a mesma imagem na placa de vídeo. */
 export function superficie(nome: Nome, repetir: readonly [number, number] = [1, 1]): Mapas {
-  let base = prontas.get(nome);
-  if (!base) prontas.set(nome, (base = assar(nome)));
+  // Quem precisa agora espera o que falta.
+  ateOFim(assarAosPoucos(nome));
+  const base = prontas.get(nome)!;
   const copia = (t: THREE.Texture): THREE.Texture => {
     const c = t.clone();
     c.repeat.set(...repetir);
@@ -353,7 +387,10 @@ export function acabado(nome: Nome, extra: THREE.MeshStandardMaterialParameters 
 }
 
 /** Um ramo cheio de folhinhas com fundo transparente; a cor vem de cada árvore. */
-export function ramo(): THREE.Texture {
+export const ramo = (): THREE.Texture => (ramoPronto ??= dividir(desenharRamo())).clone();
+let ramoPronto: THREE.Texture | null = null;
+
+function desenharRamo(): THREE.Texture {
   const t = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = t;

@@ -1,4 +1,5 @@
 import { CASAS } from './casas';
+import { RECADOS, type IdDeRecado } from './recados';
 
 /** Parte salva do andar 1. Tudo que vem do armazenamento é validado aqui. */
 export type Zona = 'fora' | 'fundos';
@@ -14,6 +15,8 @@ export interface EstadoAndar1 {
   entidadeAtiva: boolean;
   resolvido: boolean;
   desenhos: number[];
+  /** Falta nos saves antigos: volta como lista vazia. */
+  recados: IdDeRecado[];
 }
 
 export function lerEstado(bruto: unknown): EstadoAndar1 {
@@ -22,6 +25,7 @@ export function lerEstado(bruto: unknown): EstadoAndar1 {
   const pistas = Array.isArray(o.pistas) ? o.pistas : [];
   const temCamera = o.temCamera === true;
   const desenhos = Array.isArray(o.desenhos) ? o.desenhos : [];
+  const recados: unknown[] = Array.isArray(o.recados) ? o.recados : [];
   return {
     temCamera,
     luzes: [0, 1, 2].map((i) => luzes[i] === true),
@@ -33,5 +37,6 @@ export function lerEstado(bruto: unknown): EstadoAndar1 {
     entidadeAtiva: temCamera && o.entidadeAtiva === true,
     resolvido: temCamera && o.resolvido === true,
     desenhos: CASAS.map((_, i) => i).filter((i) => desenhos.includes(i)),
+    recados: RECADOS.map((r) => r.id).filter((id) => recados.includes(id)),
   };
 }

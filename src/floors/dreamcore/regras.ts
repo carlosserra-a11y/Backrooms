@@ -7,10 +7,11 @@ import { medoAlvo, suavizarMedo } from '../../fear/medo';
 import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
 import { DESENHOS, PISTAS, TEXTOS } from '../../textos';
 import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Fresta, PaginaDoDiario } from '../tipos';
-import { interativosDoAndar1, type Interativo } from './acoes';
+import { interativosDoAndar1, recadoDoAndar1, type Interativo } from './acoes';
 import { CASAS, dentroDe, naSoleira, pontosDaCasa, portaDe } from './casas';
 import { fotografar, type Foto } from './foto';
 import { ARVORES, CAIXAS_FIXAS, CASA, dentroDaCasa, LIMITES, PONTOS, PORTA_DA_CASA, PORTAO_FECHADO } from './layout';
+import { fraseDoRecado, RECADOS, type IdDeRecado } from './recados';
 import { lerEstado, type EstadoAndar1, type Zona } from './estado';
 
 const TRONCOS: readonly Esconderijo[] = ARVORES.map(({ x, z, tamanho }) => ({ tipo: 'quina', pos: v(x, z), raio: 0.25 * tamanho }));
@@ -40,9 +41,12 @@ export class Andar1 implements AndarSim {
   /** Portas das outras casas: abertas ou fechadas. */
   portas: boolean[] = CASAS.map(() => false);
   desenhos: number[];
+  recados: IdDeRecado[];
   private proximaBatida = 0;
 
   private graca = 0;
+  /** Espera a tela clarear antes de dizer o que fazer. */
+  private objetivoEm = 1;
   private surgeEm: number = PARTIDA.surgeAposSegundos;
   private distancia = Infinity;
   private medirEm = 0;
@@ -61,6 +65,7 @@ export class Andar1 implements AndarSim {
     this.capturas = estado.capturas;
     this.olho = estado.olho;
     this.desenhos = [...estado.desenhos];
+    this.recados = [...estado.recados];
     this.zona = estado.temCamera && estado.achouFundos ? 'fundos' : 'fora';
     const inicio = this.zona === 'fundos' ? PONTOS.chegadaFundos : estado.temCamera ? PONTOS.entrada : PONTOS.nascimento;
     this.jogador = criarJogador(inicio);
@@ -116,6 +121,7 @@ export class Andar1 implements AndarSim {
       entidadeAtiva: this.entidade.modo !== 'ausente',
       resolvido: this.resolvido,
       desenhos: [...this.desenhos],
+      recados: [...this.recados],
     };
   }
 
@@ -145,10 +151,17 @@ export class Andar1 implements AndarSim {
     const eventos: Evento[] = [];
     this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo);
     this.graca = Math.max(0, this.graca - dt);
+    this.dizerObjetivo(dt, eventos);
     this.contarSurgimento(dt, eventos);
     if (!this.resolvido) this.moverEntidade(dt, eventos);
     this.atualizarMedo(dt);
     return eventos;
+  }
+
+  private dizerObjetivo(dt: number, eventos: Evento[]): void {
+    if (this.temCamera || this.objetivoEm <= 0) return;
+    this.objetivoEm -= dt;
+    if (this.objetivoEm <= 0) eventos.push({ tipo: 'mensagem', texto: TEXTOS.objetivo });
   }
 
   private contarSurgimento(dt: number, eventos: Evento[]): void {
@@ -232,6 +245,13 @@ export class Andar1 implements AndarSim {
     ];
   }
 
+  lerRecado(id: IdDeRecado): Evento[] {
+    const frase = fraseDoRecado(id);
+    if (this.recados.includes(id)) return [{ tipo: 'mensagem', texto: `"${frase}"` }];
+    this.recados = RECADOS.map((r) => r.id).filter((outro) => outro === id || this.recados.includes(outro));
+    return [{ tipo: 'mensagem', texto: TEXTOS.achouRecado(this.recados.length, RECADOS.length, frase) }, { tipo: 'salvar' }];
+  }
+
   private capturar(eventos: Evento[]): void {
     this.capturas++;
     this.zona = this.achouFundos ? 'fundos' : 'fora';
@@ -268,7 +288,7 @@ export class Andar1 implements AndarSim {
       const d = dist(this.jogador.pos, item.ponto);
       if (d <= item.raio && d < menor) [melhor, menor] = [item, d];
     }
-    return melhor;
+    return melhor ?? recadoDoAndar1(this);
   }
 
   acaoDisponivel(): Acao | null {
@@ -352,7 +372,11 @@ export class Andar1 implements AndarSim {
   diario(): PaginaDoDiario {
     return {
       pistas: PISTAS.map((texto, i) => (this.pistas.includes(i) ? texto : null)),
-      achados: { titulo: 'Desenhos encontrados', frases: this.desenhos.map((i) => DESENHOS[i]!), vazio: 'Nenhum ainda. Há um em cada casa.' },
+      achados: {
+        titulo: TEXTOS.tituloAchados(this.desenhos.length, CASAS.length, this.recados.length, RECADOS.length),
+        frases: [...this.desenhos.map((i) => DESENHOS[i]!), ...this.recados.map(fraseDoRecado)],
+        vazio: TEXTOS.semAchados,
+      },
       lembranca: this.lembranca ? 'a caixinha de música' : null,
     };
   }

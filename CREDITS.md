@@ -1,4 +1,4 @@
-# Créditos
+# Créditos do Backroom
 
 - **Imagens e modelos:** gerados pelo próprio código (canvas, geometria e shaders do Three.js), incluindo os desenhos de criança, o céu, os olhos, o personagem, as entidades e o vulto (desenhos originais). O reflexo ambiente vem do céu e das salas do próprio jogo (e do `RoomEnvironment` do Three.js na galeria). O ícone do app (a porta entreaberta com dois olhos) foi desenhado por código para este projeto. Nenhum arquivo de terceiros.
 - **Ícone do atalho e papel de parede:** desenhados por código em `arte/gerar.mjs` (original).

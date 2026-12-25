@@ -8,6 +8,8 @@ export interface Resumo {
   vazio: boolean;
   /** Tudo que existe já foi vencido: entrar de novo recomeça. */
   vencido?: boolean;
+  /** Andar com partida no meio. */
+  emAndamento?: string;
   titulo: string;
   detalhe: string;
 }
@@ -37,8 +39,9 @@ const tituloDe = (id: string): string => `Andar ${numeroDoAndar(id)} · ${andarP
 
 export function resumoDoArquivo(save: Save): Resumo {
   const id = save.andar?.id;
-  if (id && PROGRESSO[id]) {
-    return { vazio: false, titulo: tituloDe(id), detalhe: `${PROGRESSO[id](save.andar!.estado)} · ${tempoLegivel(save.tempo)}` };
+  // hasOwn: um save estragado pode trazer um id como "constructor".
+  if (id && andarPorId(id)?.disponivel && Object.hasOwn(PROGRESSO, id)) {
+    return { vazio: false, emAndamento: id, titulo: tituloDe(id), detalhe: `${PROGRESSO[id]!(save.andar!.estado)} · ${tempoLegivel(save.tempo)}` };
   }
   if (!save.concluidos.length) return { vazio: true, titulo: 'Vazio', detalhe: 'Começar do zero' };
   const pendente = andarPendente(save.concluidos);

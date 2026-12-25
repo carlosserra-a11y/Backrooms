@@ -1,20 +1,25 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criarRng } from '../../core/rng';
 import { desgastar } from '../../render/desgaste';
 import { bloco, fosco, malha } from '../../render/malhas';
 import { criarObra } from '../../render/obra';
 import { acabado } from '../../render/superficies';
 import { placaPare } from '../../render/texturas';
+import { achatar } from '../salazero/cena';
 import { criarCeu, type EstadoDoCeu } from './cena-ceu';
 import { criarVegetacao } from './cena-vegetacao';
 import { CAMINHOS, PONTOS, colinasDoAndar1 } from './layout';
 
 /** Colinas com faixas de corte e contorno irregular, em vez de esferas perfeitas. */
-function colinas(): THREE.Group {
-  const grupo = new THREE.Group();
+function colinas(): THREE.Mesh {
   const material = desgastar(acabado('grama', { color: '#c3d6a0' }, [18, 9]), { gramado: 'volta' });
-  colinasDoAndar1().forEach(({ x, z, raio, altura }, n) => {
-    const g = new THREE.SphereGeometry(raio, 48, 28);
+  // Só a calota: o centro fica enterrado a 55% do raio, e o resto nunca aparece.
+  const CALOTA = 0.36;
+  const pecas = colinasDoAndar1().map(({ x, z, raio, altura }, n) => {
+    const g = new THREE.SphereGeometry(raio, 48, 10, 0, Math.PI * 2, 0, Math.PI * CALOTA);
+    const uv = g.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (1 - uv.getY(i)) * CALOTA);
     const p = g.getAttribute('position');
     for (let i = 0; i < p.count; i++) {
       const [px, py, pz] = [p.getX(i), p.getY(i), p.getZ(i)];
@@ -22,11 +27,13 @@ function colinas(): THREE.Group {
       p.setXYZ(i, px * onda * 1.25, py * onda, pz * onda * 1.1);
     }
     g.computeVertexNormals();
-    const colina = malha(g, material, x, -altura, z);
-    colina.castShadow = false;
-    grupo.add(colina);
+    return g.translate(x, -altura, z);
   });
-  return grupo;
+  const todas = mergeGeometries(pecas, false);
+  if (!todas) throw new Error('Não consegui juntar as colinas.');
+  const colina = malha(todas, material);
+  colina.castShadow = false;
+  return colina;
 }
 
 function fita(pontos: [number, number][], largura: number, material: THREE.Material): THREE.Mesh {
@@ -106,12 +113,13 @@ function cerca(): THREE.Group {
   });
   estacas.castShadow = true;
   estacas.receiveShadow = true;
-  const grupo = new THREE.Group();
-  grupo.add(estacas);
+  const travessas = new THREE.Group();
   for (const y of [0.3, 0.78]) {
-    for (const s of [-40, 40]) grupo.add(bloco(80, 0.075, 0.04, tinta, 0, y, s), bloco(0.04, 0.075, 80, tinta, s, y, 0));
-    for (const x of [-3, 3]) grupo.add(bloco(0.04, 0.075, 11.6, tinta, x, y, 33.8));
+    for (const s of [-40, 40]) travessas.add(bloco(80, 0.075, 0.04, tinta, 0, y, s), bloco(0.04, 0.075, 80, tinta, s, y, 0));
+    for (const x of [-3, 3]) travessas.add(bloco(0.04, 0.075, 11.6, tinta, x, y, 33.8));
   }
+  const grupo = new THREE.Group();
+  grupo.add(estacas, achatar(travessas));
   return grupo;
 }
 

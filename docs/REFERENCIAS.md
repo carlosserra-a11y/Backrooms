@@ -5,13 +5,86 @@ Pesquisa de dezembro de 2026 para guiar o visual dos próximos andares. Serve de
 ## O que faz um lugar parecer "backroom"
 - São **lugares de passagem sem gente**: corredor, saguão, escada. O estranhamento vem de um lugar comum com a estrutura levemente errada e da repetição sem marco nenhum ([Wikipedia: Liminal space](https://en.wikipedia.org/wiki/Liminal_space_(aesthetic)), [National Geographic](https://www.nationalgeographic.com/science/article/how-architecture-affects-fear-and-perception)).
 - **A foto original** é de uma antiga loja de móveis em reforma em Oshkosh, Wisconsin, publicada em 2003 ([Wikipedia](https://en.wikipedia.org/wiki/The_Backrooms), [404 Media](https://404media.co/internet-sleuths-trace-the-backrooms-creepypasta-to-an-rc-car-race-track-in-wisconsin), [PBS Wisconsin](https://pbswisconsin.org/article/how-a-furniture-store-in-oshkosh-became-a-portal-to-another-dimension/)).
-- **O filme da A24 (2026)** construiu cenários físicos enormes, com móveis gastos dos anos 90 vindos de brechó e de centros comerciais ([Dezeen](https://www.dezeen.com/2026/05/29/backrooms-production-design-danny-vermette-interview/), [Dwell](https://www.dwell.com/article/backrooms-a24-production-design-5cc5d402), [TheWrap](https://www.thewrap.com/industry-news/awards/backrooms-production-designer-danny-vermette-interview/)).
+- **O filme da A24 (2026)** construiu cenários físicos enormes, com móveis usados dos anos 80 e 90 ([Surface](https://www.surfacemag.com/?p=207316), [TheWrap](https://www.thewrap.com/industry-news/awards/backrooms-production-designer-danny-vermette-interview/)). Detalhes na seção do andar 2.
 
 **No jogo:** desgaste conta mais que detalhe. Canto escuro, mancha de umidade, emenda do papel e luminária embutida convencem mais que objetos novos.
 
 ## Sala Zero, corredor e Andar 2: Backroom
-- **Level 0:** salas amarelas sem fim, papel de parede e luz fluorescente. **Level 1:** galpão de concreto, vergalhão e névoa baixa. **Level 2:** túneis de manutenção com canos ([resumo de fãs](https://www.goodreads.com/topic/show/22225002-level-1--habitable-zone?tab=author)).
-- **No jogo:** o amarelo pode "descascar" em concreto e canos conforme os disjuntores são desligados. Os materiais da Sala Zero já servem (`src/render/fluorescente.ts`).
+Referência principal: o filme *Backrooms* (A24, 2026, dir. Kane Parsons). **Fato** = está na fonte do link. **Inferência** = conclusão nossa. Itens com (†) vieram do trecho mostrado na busca, porque o site não deixou abrir o artigo inteiro.
+
+### Fatos com fonte
+**Papel, carpete e cor**
+- O papel é amarelo com desenho de **chevron**, refeito a partir da foto original. Foram até 50 testes de câmera, e o desenho não podia "tremer" na imagem ao se repetir muito ([Galerie](https://galeriemagazine.com/how-horror-hit-backrooms-terrorizes-viewers-with-design/)).
+- Para o cenógrafo Danny Vermette, o amarelo da foto vem do balanço de branco errado: o lugar real devia ser bege ([Motion Pictures](https://www.motionpictures.org/2026/06/how-production-designer-danny-vermette-made-backrooms-real-portals-platforms-practical-terror/)).
+- Carpete escolhido entre umas 200 amostras, por tom, altura do pelo e se aceitava envelhecer. Há **dois carpetes** no filme, e um corredor muda de um tom para o outro ([Galerie](https://galeriemagazine.com/how-horror-hit-backrooms-terrorizes-viewers-with-design/)).
+- A cor avisa a passagem: cinza e azul tristes na loja, bege no porão, amarelo lá dentro ([W Magazine](https://www.wmagazine.com/culture/backrooms-a24-movie-set-design-details-interview)).
+
+**Luz**
+- As fluorescentes ficam em posições irregulares e, em alguns trechos, simplesmente acabam. O lugar é bem iluminado para um filme de terror, de propósito: a luz mostra o tamanho e a banalidade ([Surface](https://www.surfacemag.com/?p=207316)).
+- As luminárias do próprio cenário pesam tanto quanto a luz de cinema, que não podia apagá-las ([Sony Cine, com o fotógrafo Jeremy Cox](https://sony-cinematography.com/dp-jeremy-cox-and-venice-2-ground-the-extradimensional-reality-of-backrooms/)).
+
+**Forro, planta e proporção**
+- Forro rebaixado em grandes extensões, plataformas, descidas e planos inclinados. O chão torto desequilibra o ator e faz o lugar parecer real ([Motion Pictures](https://www.motionpictures.org/2026/06/how-production-designer-danny-vermette-made-backrooms-real-portals-platforms-practical-terror/)).
+- A vista sempre termina em mureta ou quina; marcos (torres de móveis, por exemplo) provam que o lugar é enorme, e não que muda sozinho ([Surface](https://www.surfacemag.com/?p=207316)).
+- Meias-paredes, cantos apertados, pisos inclinados e objetos meio afundados ([Galerie](https://galeriemagazine.com/how-horror-hit-backrooms-terrorizes-viewers-with-design/)). Há salas grandes demais e perspectiva forçada ([Film and Furniture](https://filmandfurniture.com/?p=30086)).
+- Cerca de 31 mil pés quadrados (uns 2.900 m²) em quatro estúdios; a equipe precisou de mapa ([TheWrap](https://www.thewrap.com/industry-news/awards/backrooms-production-designer-danny-vermette-interview/)).
+
+**Móveis**
+- Peças dos anos 80 e 90 de espólio, liquidação, hotel e anúncio usado; 39 cadeiras iguais de um lote só viram estranheza, barreira e material de construção ([Surface](https://www.surfacemag.com/?p=207316)).
+- Cadeiras de madeira que parecem atravessar o piso, plástico moldado em grupos sem sentido e uma sala com uma pilha de sofás, TVs, abajures e cômodas ([Film and Furniture](https://filmandfurniture.com/?p=30086)).
+
+**Som**
+- Na abertura só se ouvem o zumbido das lâmpadas e o motor da filmadora ([Surface](https://www.surfacemag.com/?p=207316)).
+- Nos trechos de fita, tudo soa como se viesse do **único microfone da câmera**; som que estoura, falha e corta é o que mais assusta, segundo o editor de som Eugenio Battaglia. Ele também gravou o ruído do traje ao andar ([Motion Pictures](https://www.motionpictures.org/2026/06/inside-the-sound-of-backrooms-how-camel-screams-clipped-audio-empty-rooms-fueled-the-fear/)).
+
+**Filmagem**
+- A "fita" foi feita com câmera de cinema; em certos momentos a imagem passou por um videocassete de verdade para estragar ([CinemaBlend](https://www.cinemablend.com/movies/how-were-backrooms-found-footage-scenes-shot-director-kane-parsons-compares-youtube-series-interview)).
+- Dentro das backrooms a lente é de 18 mm ou mais aberta; fora, de uns 25 mm para cima. Sem marcos de escala, até 14 mm parece normal lá dentro. Câmera na mão, estabilizador e ponto de vista muito subjetivo ([Sony Cine](https://sony-cinematography.com/dp-jeremy-cox-and-venice-2-ground-the-extradimensional-reality-of-backrooms/)).
+
+**Por que assusta**
+- O lugar conhecido vem primeiro e o estranho entra aos poucos; boa parte do trabalho foi decidir o que **não** fazer ([Galerie](https://galeriemagazine.com/how-horror-hit-backrooms-terrorizes-viewers-with-design/)).
+- Quanto mais fundo, mais o espaço parece mal lembrado e perde a forma ([Motion Pictures](https://www.motionpictures.org/2026/06/how-production-designer-danny-vermette-made-backrooms-real-portals-platforms-practical-terror/)).
+- Parsons compara com privação sensorial: sem estímulo, a mente procura sentido até na textura da parede ([Creative Bloq](https://www.creativebloq.com/entertainment/movies-tv-shows/people-were-getting-lost-how-the-backrooms-director-used-blender-to-build-a-30k-square-foot-set)).
+
+**Pesquisadores de traje amarelo**
+- Aparecem pesquisadores com traje de proteção no filme ([Wikipedia](https://en.wikipedia.org/wiki/Backrooms_(film))). Na série, o traje também resolvia um problema: esconde o rosto, e a animação não fica artificial ([Variety](https://au.variety.com/2026/film/features/backrooms-explained-director-kane-parsons-sequels-37130/) †).
+- A fantasia oficial é um macacão amarelo vivo de corpo inteiro, com zíper, capuz, janela transparente no rosto e luvas; a máscara de gás é vendida à parte ([Haunted Attraction Network](https://hauntedattractionnetwork.com/spirit-halloween-backrooms-costumes/)). É a fantasia, não o figurino do filme.
+- Trajes reais: o nível A é todo fechado, com ar próprio por dentro; o B tem capuz e cilindro de ar; o C tem capuz e respirador com filtro. A e B pedem luva dupla e bota resistente a produto químico; no C a bota é opcional ([OSHA](https://www.osha.gov/laws-regs/regulations/standardnumber/1910/1910.120AppB)).
+
+### Sem fonte encontrada
+- Temperatura de cor das lâmpadas e se elas piscam dentro das backrooms.
+- Altura do forro, largura dos corredores e tipo da placa do forro.
+- Quem fez o figurino, qual é o modelo do traje do filme e como ele difere do da série.
+- Entrevista própria do decorador Trevor Johnston: a do TheSetSet não apareceu na busca, então nada aqui vem dela.
+
+### O que isso muda no andar 2 e no personagem
+Tudo nesta parte é **inferência** nossa.
+
+| Peça | Faça | Evite |
+|---|---|---|
+| Papel | Chevron pequeno, bege-amarelado, contraste baixo; mancha e emenda variando | Amarelo-limão; desenho forte que cintila de longe |
+| Carpete | Pelo baixo, bege-mostarda, com um segundo tom em algum setor e troca visível no corredor | Um tapete liso igual no mapa todo |
+| Lâmpada | Branco neutro (sugestão: 3500 a 4100 K); o amarelo vem da parede. Espalhar sem grade, com trechos sem nenhuma | Fileiras certinhas; luz já amarela somada à parede amarela |
+| Falha | Apagão lento em poucas lâmpadas. É regra do jogo, não do filme | Estrobo; todas piscando juntas |
+| Claridade | Lugar aceso e chato; o escuro só nos vãos e nos setores desligados | Deixar tudo escuro para assustar |
+| Forro | Placas com perfil fino, rebaixo de 2,2 m contra 2,8 m, algumas manchadas ou tortas | Forro alto e limpo |
+| Corredor | Fechar a vista em pilar, mureta ou quina antes de uns 20 m; alternar sala larga e passagem apertada | Corredor reto de ponta a ponta |
+| Móveis | Poucos modelos repetidos muitas vezes; cadeiras iguais empilhadas, afundadas no chão ou na parede | Sala mobiliada com lógica; muitos modelos diferentes |
+| Marco | Um objeto único por setor, para o jogador se achar | Setores idênticos |
+| Som | Zumbido como base; perto da entidade, som que falha e corta, sem subir muito o volume | Música cheia o tempo todo |
+| Câmera | Campo de visão já ajustável basta; efeito de fita fica para o andar 9 | VHS no andar 2 |
+
+**Personagem (traje genérico, 10 cores):**
+- Macacão folgado de peça única, com dobras no cotovelo, no joelho e no tornozelo, e zíper com aba na frente.
+- Capuz grande e arredondado com visor largo e escuro: não mostra rosto, e o reflexo do forro no visor dá vida.
+- Respirador com filtro (como no nível C) e mochila compacta em vez de cilindro: silhueta leve e lugar para a lanterna.
+- Luvas e botas escuras em todas as cores, com fita no punho e na canela. Assim a cor escolhida fica no macacão e a leitura do corpo não muda.
+- Traje preto e cinza: faixa clara nas costas, para não sumirem nos setores apagados.
+- Sem logotipo, sigla, crachá ou nome. Não imitar o emblema nem o conjunto exato do filme.
+- Som de tecido plástico ao andar, baixo.
+
+### Outros níveis conhecidos
+- **Level 0:** salas amarelas sem fim. **Level 1:** galpão de concreto, vergalhão e névoa baixa. **Level 2:** túneis de manutenção com canos ([resumo de fãs](https://www.goodreads.com/topic/show/22225002-level-1--habitable-zone?tab=author)).
 
 ## Andar 1: Dream Core
 - Mais claro e nostálgico que o weirdcore, que é de baixa qualidade e errado de propósito ([Science Insights](https://scienceinsights.org/what-is-dreamcore-the-surreal-internet-aesthetic/), [Wikipedia: Weirdcore](https://en.wikipedia.org/wiki/Weirdcore_aesthetic)). Playground vazio ao sol e olhos gigantes no céu são motivos comuns ([Towson](https://tigerweb.towson.edu/cshad1/project_2/about.html)).

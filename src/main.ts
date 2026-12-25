@@ -14,7 +14,7 @@ function falhar(texto: string): void {
 if (!canvas || !raiz) {
   falhar('A página do jogo está incompleta. Recarregue.');
 } else if (!document.createElement('canvas').getContext('webgl2')) {
-  falhar('Seu navegador não tem WebGL 2. Atualize o Chrome, o Edge ou o Firefox para jogar Porta Zero.');
+  falhar('Seu navegador não tem WebGL 2. Atualize o Chrome, o Edge ou o Firefox para jogar Backroom.');
 } else {
   const jogo = criarJogo(canvas, raiz);
   jogo.iniciar();
@@ -29,7 +29,7 @@ if (!canvas || !raiz) {
 function registrarOffline(): void {
   if (import.meta.env.DEV || !('serviceWorker' in navigator)) return;
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' }).catch(() => {
       // Sem service worker o jogo roda igual, só não funciona offline.
     });
   });

@@ -1,4 +1,4 @@
-# PROMPT MESTRE: PORTA ZERO
+# PROMPT MESTRE: BACKROOM
 
 > Como usar: abra o Claude Code na pasta deste repositório e envie:
 > **"Leia o PROMPT.md e o docs/VISTORIA.md e comece a Fase 0."**
@@ -16,7 +16,7 @@ Antes de escrever código com qualquer biblioteca, confira a documentação atua
 
 Um jogo 3D de **suspense psicológico**, em primeira e terceira pessoa, em que você atravessa andares de estéticas de sonho, um por porta, e precisa descobrir como vencer a entidade de cada um antes que ela te alcance.
 
-- **Título provisório:** PORTA ZERO (o repositório se chama Backrooms)
+- **Título:** BACKROOM (antes "Porta Zero"; o repositório se chama Backrooms). As chaves de save continuam com o nome antigo (`portazero.*`), para ninguém perder o progresso.
 - **Sensação principal:** apreensão. "Estou em um lugar bonito e tem alguma coisa errada."
 - **Plataforma:** navegador de computador (teclado + mouse e controle) e de celular (toque), com instalação como app.
 - **Duração:** 8 a 12 minutos por andar, cerca de 2 horas no total
@@ -24,24 +24,24 @@ Um jogo 3D de **suspense psicológico**, em primeira e terceira pessoa, em que v
 - **Idioma:** português do Brasil, com textos separados em arquivo para traduzir depois
 
 ### Pilares (use para decidir qualquer dúvida)
-1. **Suspense antes de susto.** Sem sangue e sem gore. O medo vem do som, do vazio, da espera e do que quase se vê. O único susto repentino são os **vultos**: raros, de uma fração de segundo, sem ataque, com volume moderado e que podem ser desligados.
+1. **Suspense antes de susto.** Sem sangue e sem gore. O medo vem do som, do vazio, da espera e do que quase se vê. O que aparece de surpresa são os **vultos**: quase sempre lentos e meio escondidos, sem ataque, com volume moderado e que podem ser desligados.
 2. **Bonito e errado.** Cada andar é um lugar que dá vontade de fotografar, com um detalhe que não deveria existir.
 3. **Cada andar ensina uma regra nova.** A entidade de cada um é vencida de um jeito diferente.
 4. **Fácil de vencer, difícil de relaxar.** Nenhuma entidade exige reflexo preciso. Exige atenção.
 
 ### Fora do escopo da versão 1
-Multijogador, combate com armas, inventário complexo, mundo aberto, microtransações, celular.
+Multijogador, combate com armas, inventário complexo, mundo aberto, microtransações.
 
 ## 3. A história (contada sem textão)
 
-Você acorda em uma sala amarela e vazia. Há **uma única porta**, comum. Atrás de cada porta existe um andar, e acima de todos eles existe **o Olho**, que observa. Os andares são lembranças embaralhadas de alguém. No fim, descobre-se de quem.
+Você é um cientista de traje de proteção e acorda em uma sala amarela e vazia. Há **uma única porta**, comum. Atrás de cada porta existe um andar, e acima de todos eles existe **o Olho**, que observa. Os andares são lembranças embaralhadas de alguém. No fim, descobre-se de quem.
 
 A história aparece só pelo cenário: fotos, desenhos, fitas, telefonemas e **Lembranças** (colecionáveis). Nada de cena longa que trave o jogador.
 
 ## 4. Ciclo do jogo
 
 ```
-Porta Zero → [ Entrar no andar → Explorar em calma → A entidade aparece
+Sala Zero → [ Entrar no andar → Explorar em calma → A entidade aparece
               → Achar a Sala dos Fundos e as pistas → Executar o ritual
               → A entidade se desfaz → A porta de saída abre ] → próximo andar
 ```
@@ -49,7 +49,7 @@ Porta Zero → [ Entrar no andar → Explorar em calma → A entidade aparece
 A entidade só aparece depois de cerca de 90 segundos no andar.
 
 ### 4.1 Sala Zero (início)
-Sala pequena, carpete amarelo, papel de parede amarelado, uma luz fluorescente zumbindo e **uma porta de madeira normal**. Nada mais. Ela ensina a olhar, andar e interagir sem nenhum texto de tutorial além do ícone de interação. Ao abrir a porta, o jogo começa. Atrás dela há um corredor de transição que carrega o andar 1 sem tela de carregamento.
+Sala pequena, carpete amarelo, papel de parede amarelado, uma luz fluorescente zumbindo e **uma porta de madeira normal**. Nada mais. Ela ensina a olhar, andar e interagir sem nenhum texto de tutorial além do ícone de interação. Ao abrir a porta, o jogo começa. Atrás dela há um corredor de transição, e o andar 1 é preparado antes de você atravessar a porta (seção 10).
 
 ### 4.2 Salas dos Fundos (as pistas)
 Em **todo andar** há uma porta amarela escondida que leva a uma **Sala dos Fundos**: uma backroom igual à Sala Zero, um pouco diferente a cada andar.
@@ -64,7 +64,7 @@ Se a entidade te alcança (menos de 1,2 m e com linha de visão): a tela escurec
 Depois de 3 capturas no mesmo andar, o telefone toca com uma dica direta e a entidade fica 15% mais lenta.
 
 ### 4.4 Vencer
-Completado o ritual, a entidade se desfaz, a música fica calma, aparece a porta de saída e o andar é salvo como concluído. Andares concluídos podem ser rejogados em "Escolher andar".
+Completado o ritual, a entidade se desfaz, a música fica calma e a porta de saída se abre. Atravessá-la salva o andar como concluído e **leva direto ao próximo**, sem voltar ao menu. Só o último andar pronto termina em uma tela de fim. Andares concluídos podem ser rejogados em "Escolher andar".
 
 ## 5. Sistema de tensão (o coração do jogo)
 
@@ -92,7 +92,7 @@ Referência de velocidade: jogador anda a 2,5 m/s e corre a 4,5 m/s (com fôlego
 - Gere a música por código (Web Audio: osciladores, filtros, eco, desafinação lenta) ou use faixas com licença CC0 que eu aprovar. Nunca use música com direitos autorais.
 - Sons de ambiente por andar, passos que mudam com o piso, eco por tamanho da sala, abafamento atrás de paredes.
 - Volumes separados: geral, música, efeitos, voz.
-- O áudio só começa depois do primeiro clique (regra dos navegadores): a tela inicial diz "Clique para entrar".
+- O jogo abre direto no menu. O áudio só começa no **primeiro clique ou tecla** (regra dos navegadores), sem tela pedindo isso.
 
 ## 7. Os andares
 
@@ -106,13 +106,28 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **Aprende-se:** interagir, fugir, ler pistas. A **câmera instantânea** está sobre uma cadeira na entrada, no único caminho, e é impossível seguir sem pegá-la.
 - **Casas:** dá para entrar em todas. São nove, além da casa do ritual, cada uma com um tema por dentro (sala, quarto, cozinha, brinquedos, música, estudo), móveis, janelas de vidro, telhado, varanda e jardineiras. As portas abrem e fecham.
 - **Esconderijo:** com a porta fechada, o Vizinho não entra. Ele bate três vezes, espera cerca de 9 s e vai embora. Abrir a porta enquanto ele bate é um erro.
+- **Recados:** catorze escritos nas paredes, quase todos dentro das casas, ensinam os passos para vencer. Os lidos vão para o Diário. A Sala dos Fundos com as pistas I, II e III continua: quem não a achar ainda aprende pelos recados.
 - **Desenhos:** um desenho de criança por casa conta a história dele. Vão para o Diário; achar os nove revela que a casa acesa era a sua.
 
 ### Andar 2: Backroom (`backroom`)
-- **Visual:** corredores amarelos sem fim, carpete úmido, pilares, placas de luz no teto, cadeira cravada na parede, buraco no chão com cadeiras, cabos, monitor de computador antigo com texto verde, telefone vermelho, mezanino com alguém parado lá em cima, teto aberto para um céu com uma porta.
+- **Visual:** corredores amarelos sem fim, papel de parede com chevron, carpete úmido, pilares, fluorescentes espalhadas **sem regularidade**, forro a 2,8 m que desce para 2,2 m no centro, móveis gastos dos anos 90, buraco no chão com cadeiras, monitor de computador antigo com texto verde, telefone vermelho, forro aberto para o céu. Clima do filme de 2026, sem copiar criatura, marca ou cena (seção 14).
+- **Planta:** 24 × 24 quadrados de 2 m (48 × 48 m), em `src/floors/backroom/layout.ts`; a imagem e as regras leem a mesma planta. Chega-se pelo sul. O monitor fica na salinha do centro, com entrada pelo leste. A saída fica no meio da parede norte. O buraco tem guarda-corpo: não se cai nele.
+- **Três setores de luz:** noroeste (disjuntor 1), sul (disjuntor 2) e nordeste (disjuntor 3).
 - **Música:** zumbido elétrico que vira melodia, 60 BPM.
-- **Entidade: O Zumbido.** Uma silhueta que só existe onde as lâmpadas piscam.
-- **Como vencer (sequência):** desligar 3 disjuntores na ordem mostrada pelo monitor. Sem luz, ele apaga junto. A lanterna passa a ser necessária depois do segundo.
+- **Entidade: O Zumbido.** Uma silhueta que só existe onde a luz falha. Surge longe depois de 90 s, ou antes, se você mexer em um disjuntor.
+  - **Presença:** cresce perto de uma lâmpada ruim (até 5 m) enquanto ela falha e cai no resto do tempo, mais rápido sob luz firme. Sem presença ele só vagueia, devagar, sem ver nem ouvir.
+  - **Com metade da presença ou mais** ele vê, persegue e pode capturar, mas só depois de 1,2 s existindo: ninguém é pego por algo que acabou de surgir.
+  - As falhas são apagões lentos, sempre bem abaixo de 3 por segundo (`luz.ts`).
+- **Como vencer (sequência):** ler no monitor a ordem dos 3 disjuntores e desligá-los nela. A ordem é sorteada ao começar o andar, nunca é 1-2-3 (o primeiro palpite de quem não leu) e fica no save. Cada acerto apaga um setor.
+  - **Setor apagado é seguro:** ele não entra e não captura lá dentro, e o medo cai.
+  - **Ordem errada:** tudo religa, a sequência volta ao começo e ele vai até aquele disjuntor. O andar nunca fica impossível de terminar.
+  - Depois do segundo, a lanterna passa a ser necessária. O terceiro apaga tudo, ele se desfaz e a fechadura elétrica da saída solta.
+  - Quem já sabe a ordem pode desligar sem ler o monitor.
+- **Recados:** oito escritos nas paredes, no caminho, de alguém que passou por ali. Apontam o monitor, a porta amarela, os disjuntores e o perigo das lâmpadas que falham. Os lidos vão para o Diário, junto com a ordem do monitor.
+- **Sala dos Fundos:** porta amarela no canto sudoeste, com as 3 pistas e a TV que salva.
+- **Telefone vermelho:** no canto sudoeste do andar. A dica muda conforme o que falta. Na terceira captura ele toca, passa a dizer o próximo disjuntor e O Zumbido fica 15% mais lento.
+- **Lembrança:** a etiqueta de preço de uma loja de móveis, no canto sudeste.
+- **O Olho:** está no céu, acima do buraco. Para registrá-lo, chegue perto e fotografe para cima. O Zumbido também aparece em foto, se estiver existindo na hora.
 
 ### Andar 3: Pool Room (`poolroom`)
 - **Visual:** azulejos brancos, água verde-azulada, arcos, escada em espiral, escorregadores rosa e azul, boias, cogumelos gigantes em um jardim aquático noturno, vestiário, poço escuro com escada circular.
@@ -178,7 +193,8 @@ Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenh
 
 ## 8. Personagem e câmeras
 
-- Protagonista original: pessoa jovem, sem rosto em destaque, casaco escuro, mochila com um **chaveiro de pano** que treme quando a entidade está perto. A **lanterna** vem na mochila desde o início.
+- Protagonista original: um **cientista de traje de proteção genérico**, sem rosto à mostra e sem logotipo, sigla ou nome, com um **chaveiro de pano** na mochila que treme quando a entidade está perto. A **lanterna** vem com ele desde o início.
+- **Cor do traje:** 10 opções (amarelo, preto, verde, azul, laranja, branco, vermelho, roxo, rosa e cinza; `src/core/traje.ts`), escolhidas na tela **Personagem** do menu. O amarelo é o padrão. A cor tem nome escrito, fica gravada nas opções e não muda nada nas regras.
 - **Primeira pessoa** (padrão): altura dos olhos 1,65 m, campo de visão 75° (ajustável de 60° a 100°), mãos visíveis, balanço de cabeça leve (pode desligar).
 - **Terceira pessoa:** por cima do ombro, 2,6 m, com braço de mola que nunca atravessa parede; o boneco fica transparente se a câmera encostar nele.
 - **Trocar:** tecla V, com transição de 0,25 s, a qualquer momento. Fotos sempre são tiradas em primeira pessoa.
@@ -221,7 +237,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 9. **Modo Foto** e **Modo Pesadelo** (sem Sala dos Fundos segura), liberados depois de zerar.
 
 ## 10. Imagem
-**Realismo:** cada superfície tem cor, relevo e aspereza próprios (`src/render/superficies.ts`), com cantos escurecidos, umidade e escorridos (`src/render/desgaste.ts`). O reflexo ambiente vem da própria cena (céu ou sala), as luminárias são embutidas no forro, móveis têm quina chanfrada, a grama acompanha a câmera e as copas são feitas de folhas. Sombra de contato sob quem está em pé, acabamento de cor de filme (nitidez, contraste, sombra fria e luz quente). O protagonista é articulado (quadril, coluna, ombros, cotovelos, joelhos, tornozelos), com passada, corrida, agachar, respiração e piscar suavizados. As entidades têm silhueta de filme de terror, com desenho original: nenhuma copia personagem existente.
+**Realismo:** cada superfície tem cor, relevo e aspereza próprios (`src/render/superficies.ts`), com cantos escurecidos, umidade e escorridos (`src/render/desgaste.ts`). O reflexo ambiente vem da própria cena (céu ou sala), as luminárias são embutidas no forro, móveis têm quina chanfrada, a grama acompanha a câmera e as copas são feitas de folhas. Sombra de contato sob quem está em pé, acabamento de cor de filme (nitidez, contraste, sombra fria e luz quente). O protagonista usa o traje da cor escolhida e é articulado (quadril, coluna, ombros, cotovelos, joelhos, tornozelos), com passada, corrida, agachar, respiração e piscar suavizados. As entidades têm silhueta de filme de terror, com desenho original: nenhuma copia personagem existente.
 
 - Objetivo: aparência de render de sonho/liminal, com luz macia, névoa, reflexos e cor forte.
 - Materiais PBR, poucas luzes dinâmicas (cada uma custa em todos os pixels, mesmo longe), sombras só onde importam.
@@ -231,23 +247,30 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 - Entidades desenhadas como **silhuetas e formas fortes**, que ficam boas sem precisar de modelo realista.
 - **Presets:** Baixo, Médio, Alto, Ultra, com escolha automática no primeiro início.
 - **Metas:** 60 fps em 1080p no Alto em uma RX 570 4 GB; 30 fps no Baixo em vídeo integrado.
+- **Sem travadas:** o próximo andar é montado e compilado **antes** de o jogador atravessar a porta, e a câmera instantânea tira a foto sem congelar a imagem.
 - **Orçamento por andar:** até 300 draw calls, 500 mil triângulos visíveis, 40 MB de download, 3 s de carregamento.
 
 ## 11. Menus, conforto e segurança
 
-- **Entrada:** tela escura e vermelha, com uma porta entreaberta e alguém espiando. Depois, o menu com a vila de noite ao fundo: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
+- **Entrada:** o jogo abre **direto no menu**, sem tela da porta antes. Ao fundo, a vila de noite: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
+- **Personagem:** tela para escolher a cor do traje, com o boneco à vista.
 - **Galeria:** mostra o seu personagem e as 11 entidades em 3D, se mexendo.
-- Menu: Continuar, Jogar, Escolher andar (liberados), Galeria, Opções, Créditos.
+- Menu: Continuar, Jogar, Escolher andar (liberados), Personagem, Galeria, Opções, Créditos.
 - **Antes de entrar:** escolher a visão (1ª ou 3ª pessoa, gravada nas opções) e um dos **3 arquivos de save**, com andar, luzes, desenhos e tempo jogado. Apagar pede confirmação.
 - Configurações em abas: Vídeo (qualidade, visão, campo de visão, tela cheia), Áudio, Controles (botões na tela, tamanho dos botões, sensibilidade) e Conforto.
-- **Aviso de fotossensibilidade** antes do menu e opção **Reduzir flashes e distorção**.
+- **Aviso de fotossensibilidade** no rodapé do menu e opção **Reduzir flashes e distorção**.
 - Opções de conforto: tremor de câmera, balanço de cabeça, efeitos psicodélicos (0 a 100%), sensibilidade, inverter Y, campo de visão.
 - Legendas para falas e sons importantes, com a direção ("respiração à esquerda").
 - Nenhum enigma depende só de cor ou só de som.
 - Pausa de verdade: congela jogo, som e cronômetros.
 
 ### 11.1 Vultos
-Em qualquer ambiente, de tempos em tempos (18 a 40 s), uma silhueta aparece à frente por menos de um segundo e some atravessando a vista, com um sopro e a legenda "um vulto passa". Nunca ataca, não colide, não muda o jogo, não surge durante perseguição e pode ser desligado em Opções > Conforto. A animação do menu também para com "Reduzir flashes".
+Em qualquer ambiente, a cada 14 a 30 s mais ou menos, uma silhueta aparece por perto. Há três jeitos:
+- **Atrás de algo:** sai devagar de trás de uma árvore ou de um pilar, olha e se esconde. Não faz barulho nem tem legenda: quem viu, viu.
+- **Pela porta:** uma porta se entreabre, ele espia e ela fecha, com um rangido e a legenda "uma porta range".
+- **Passando:** cruza a vista em menos de um segundo, com um sopro e a legenda "um vulto passa". Este virou **raro**.
+
+O vulto nunca ataca, não colide, não muda o jogo, não surge durante perseguição e pode ser desligado em Opções > Conforto. As portas que ele abre são só imagem: não mudam a porta de verdade. A animação do menu também para com "Reduzir flashes".
 
 ## 12. Tecnologia
 
@@ -300,7 +323,7 @@ Regras:
 | 0 | Projeto, renderização, movimento, colisão, câmeras 1ª/3ª, opções básicas | Ando em uma sala de teste a 60 fps e troco de câmera |
 | 1 | Menu, Sala Zero, porta, corredor de transição, salvamento | Começo o jogo e atravesso a porta sem tela de carregamento |
 | 2 | **Andar 1 completo**: entidade, medo, música, Sala dos Fundos, pistas, diário, câmera instantânea | Jogo do começo ao fim sem erro e **sinto apreensão** |
-| 3 | Andares 2 e 3 | Os dois terminam, com salvamento |
+| 3 | Andares 2 e 3. **Em andamento:** andar 2 em construção, aguardando o teste do dono; o andar 3 só começa depois | Os dois terminam, com salvamento |
 | 4 | Andares 4, 5 e 6 | Idem |
 | 5 | Andares 7, 8 e 9 | Idem |
 | 6 | Andares 10 e 11, finais | Jogo inteiro do começo ao fim |
