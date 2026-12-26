@@ -136,6 +136,11 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **Música:** pads aquáticos e gotas em eco, 66 BPM.
 - **Entidade: O Banhista.** Nada sob a água e segue o barulho.
 - **Como vencer (silêncio e nível da água):** andar sem correr, abrir 2 válvulas de dreno e esvaziar o tanque onde ele está. Boias servem de isca: jogue uma e ele vai atrás.
+- **Situação:** regras, planta e testes prontos em `src/floors/poolroom/`. Faltam a cena 3D, a música e os recados; até lá o andar fica fechado no menu.
+- **Planta:** 22 × 22 quadrados de 2 m. Chega-se pelo sul; os drenos ficam a noroeste e a nordeste, depois da água rasa. A saída fica atrás do tanque, ao norte: só se chega nela com o tanque seco.
+- **Barulho:** correndo na água ele ouve a 22 m; andando, a 7 m; correndo no seco, a 9 m. Agachado não faz barulho. Na água anda-se 30% mais devagar.
+- **Drenos:** cada um seca uma metade da água e aquele lado fica seguro, mas o ronco do ralo chama O Banhista. Com os dois abertos o tanque esvazia e ele para.
+- **Boias:** leva-se uma por vez, das quatro pilhas. Jogada na água, prende a atenção dele por 12 s.
 
 ### Andar 4: Liminal Space (`liminal`)
 - **Visual:** shopping fechado com teto pintado de céu, cidade em miniatura dentro de um prédio vista por uma janela, vagão de trem parado acima das nuvens, parquinho interno apagado, cama no meio do campo, porta preta sozinha no gramado, escada para uma porta no alto de um muro.

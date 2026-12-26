@@ -1,0 +1,124 @@
+import { caixa, type Caixa } from '../../core/colisao';
+import { v, type Vec2 } from '../../core/math';
+import type { Limites } from '../../core/nav';
+
+/**
+ * Planta do andar 3, em quadrados de 2 m. A imagem e as regras leem daqui.
+ * # parede · . piso seco · ~ água rasa (dá para andar) · T tanque fundo (só O Banhista) · P pilar
+ * 1 2 válvulas · b pilha de boias · E saída, atrás do tanque · S chegada · D telefone
+ * F porta amarela · L Lembrança
+ */
+export const MAPA = [
+  '######################',
+  '#.1..#...#EE#...#..2.#',
+  '#....#..TTTTTT..#....#',
+  '#.P..#..TTTTTT..#..P.#',
+  '#.......TTTTTT.......#',
+  '#.b..#..TTTTTT..#..b.#',
+  '##~~##..TTTTTT..##~~##',
+  '#~~~~#....~~....#~~~~#',
+  '#~~~~#.P..~~..P.#~~~~#',
+  '#~~~~~~~~~~~~~~~~~~~~#',
+  '#~~~~~~~~~~~~~~~~~~~~#',
+  '#~~P~#~~~P~~P~~~#~P~~#',
+  '##..##~~~~~~~~~~##..##',
+  '#....#..........#....#',
+  '#.b..#.P......P.#..L.#',
+  '#....................#',
+  '######....bb....######',
+  '#F...#..........#...D#',
+  '#....................#',
+  '#....#.P..S...P.#....#',
+  '#....#..........#....#',
+  '######################',
+] as const;
+
+export const QUADRADO = 2;
+const MEIO = (MAPA.length * QUADRADO) / 2;
+export const LIMITES: Limites = { minX: -MEIO, maxX: MEIO, minZ: -MEIO, maxZ: MEIO };
+
+export const letraEm = (coluna: number, linha: number): string => MAPA[linha]?.[coluna] ?? '#';
+export const centroDe = (coluna: number, linha: number): Vec2 => v((coluna + 0.5) * QUADRADO - MEIO, (linha + 0.5) * QUADRADO - MEIO);
+export const letraDoPonto = (p: Vec2): string => letraEm(Math.floor((p.x + MEIO) / QUADRADO), Math.floor((p.z + MEIO) / QUADRADO));
+
+export function quadrados(letras: string): { coluna: number; linha: number; centro: Vec2 }[] {
+  return MAPA.flatMap((texto, linha) =>
+    [...texto].flatMap((letra, coluna) => (letras.includes(letra) ? [{ coluna, linha, centro: centroDe(coluna, linha) }] : [])),
+  );
+}
+
+const lugar = (letra: string): Vec2 => quadrados(letra)[0]!.centro;
+const junto = (letra: string, dx: number, dz: number): Vec2 => v(lugar(letra).x + dx, lugar(letra).z + dz);
+
+export const PONTOS = {
+  nascimento: lugar('S'),
+  valvulas: [junto('1', 0, -0.8), junto('2', 0, -0.8)],
+  boias: [lugar('b'), ...quadrados('b').slice(1).map((q) => q.centro)],
+  saida: v(0, centroDe(10, 1).z - 0.6),
+  telefone: junto('D', 0, -0.6),
+  portaAmarela: junto('F', -0.9, 0),
+  lembranca: lugar('L'),
+  /** No fundo do tanque: é daqui que ele sai e para cá que ele foge. */
+  toca: v(0, centroDe(10, 3).z),
+  /** Sala dos Fundos: 10 x 8 m, longe do mapa, com a porta ao sul. */
+  chegadaFundos: v(200, 2.5),
+  portaFundos: v(200, 4),
+  tvFundos: v(204, -2.6),
+  pistasFundos: [v(198, -3.2), v(200, -3.2), v(202, -3.2)],
+} as const;
+
+/** Cada válvula seca uma metade da água rasa: 0 = oeste, 1 = leste. */
+export type Lado = 0 | 1;
+export const ladoDe = (p: Vec2): Lado => (p.x < 0 ? 0 : 1);
+
+const faixas = (serve: (letra: string, coluna: number) => boolean, altura: number): Caixa[] =>
+  MAPA.flatMap((texto, linha) => {
+    const saida: Caixa[] = [];
+    for (let inicio = 0; inicio < texto.length; inicio++) {
+      if (!serve(texto[inicio]!, inicio)) continue;
+      let fim = inicio;
+      while (fim + 1 < texto.length && serve(texto[fim + 1]!, fim + 1)) fim++;
+      const a = centroDe(inicio, linha);
+      const b = centroDe(fim, linha);
+      saida.push(caixa(a.x - 1, a.z - 1, b.x + 1, b.z + 1, altura));
+      inicio = fim;
+    }
+    return saida;
+  });
+
+const PILAR = 0.4;
+const paredes = faixas((letra) => letra === '#', 3);
+const pilares = quadrados('P').map(({ centro: c }) => caixa(c.x - PILAR, c.z - PILAR, c.x + PILAR, c.z + PILAR));
+const fundos: Caixa[] = [
+  caixa(194.7, -4.3, 205.3, -4), caixa(194.7, 4, 205.3, 4.3), caixa(194.7, -4, 195, 4), caixa(205, -4, 205.3, 4),
+];
+
+export const CAIXAS_FIXAS: readonly Caixa[] = [...paredes, ...pilares, ...fundos];
+/** O tanque cheio: ninguém entra. Baixo, para não tapar a visão. */
+export const TANQUE: readonly Caixa[] = faixas((letra) => letra === 'T', 0.1);
+
+/** Pilares dentro da água também contam como água em volta. */
+const PILARES_NA_AGUA = new Set(['3,11', '9,11', '12,11', '18,11']);
+const ehAgua = (coluna: number, linha: number, secos: readonly boolean[]): boolean => {
+  const letra = letraEm(coluna, linha);
+  if (letra === 'T') return !(secos[0] && secos[1]);
+  if (letra !== '~' && !PILARES_NA_AGUA.has(`${coluna},${linha}`)) return false;
+  return !secos[ladoDe(centroDe(coluna, linha))];
+};
+
+export const temAgua = (p: Vec2, secos: readonly boolean[]): boolean =>
+  ehAgua(Math.floor((p.x + MEIO) / QUADRADO), Math.floor((p.z + MEIO) / QUADRADO), secos);
+
+/** Tudo o que não é água vira parede só para O Banhista; baixo, para não tapar a visão. */
+export function margens(secos: readonly boolean[]): readonly Caixa[] {
+  const seco = MAPA.flatMap((texto, linha) => {
+    const saida: Caixa[] = [];
+    for (let coluna = 0; coluna < texto.length; coluna++) {
+      if (ehAgua(coluna, linha, secos)) continue;
+      const c = centroDe(coluna, linha);
+      saida.push(caixa(c.x - 1, c.z - 1, c.x + 1, c.z + 1, 0.1));
+    }
+    return saida;
+  });
+  return [...paredes, ...pilares, ...seco];
+}
