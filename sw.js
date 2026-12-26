@@ -1,7 +1,7 @@
 /* Cache para jogar sem internet depois da primeira visita.
  * Arquivos com hash (assets/): cache primeiro, nunca mudam. O resto: rede primeiro, para a versão nova chegar. */
 // Mudou este arquivo? Suba o número.
-const VERSAO = 'backroom-v5';
+const VERSAO = 'backroom-v6';
 const DO_JOGO = /^(backroom|porta-zero)-/;
 // O servidor pode mandar "Vary: Origin", e o script da página pede com outra origem que a da instalação.
 const SEM_VARY = { ignoreVary: true };
