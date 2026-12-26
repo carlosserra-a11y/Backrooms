@@ -1,6 +1,7 @@
 import type { Vec2 } from '../core/math';
 import type { NomeSom } from '../floors/tipos';
 import type { Canal, Motor } from './motor';
+import type { Amostra } from './receitas';
 
 interface Nota {
   freq: number;
@@ -66,6 +67,76 @@ export class Efeitos {
     if (!destino) return;
     for (const n of notas) this.nota(n, destino);
     for (const c of chiados) this.chiado(c, destino);
+  }
+
+  /** Toca um som pronto. Devolve falso se ele ainda não chegou da oficina. */
+  private pronta(nome: Amostra, pos: Vec2 | undefined, vol: number, ritmo = 1, canal: Canal = 'efeitos'): boolean {
+    const buffer = this.motor.amostra(nome);
+    const destino = buffer && this.motor.destino(canal, pos);
+    if (!buffer || !destino) return false;
+    const ctx = this.motor.ctx!;
+    const fonte = ctx.createBufferSource();
+    fonte.buffer = buffer;
+    fonte.playbackRate.value = ritmo;
+    const ganho = ctx.createGain();
+    ganho.gain.value = vol;
+    fonte.connect(ganho).connect(destino);
+    fonte.start();
+    return true;
+  }
+
+  /** Vozes que não param: duas quedas-d'água, as mais perto, e a marola da piscina em volta. */
+  private vozes: { ganho: GainNode; lugar: PannerNode | null; onde: Vec2 | null }[] | null = null;
+
+  private abrirVozes(): typeof this.vozes {
+    const [jorro, marola] = [this.motor.amostra('jorro'), this.motor.amostra('marola')];
+    if (!jorro || !marola) return null;
+    const ctx = this.motor.ctx!;
+    return [jorro, jorro, marola].map((buffer, i) => {
+      const destino = this.motor.destino('efeitos', i < 2 ? { x: 0, z: 0 } : undefined)!;
+      const fonte = ctx.createBufferSource();
+      fonte.buffer = buffer;
+      fonte.loop = true;
+      fonte.playbackRate.value = [1, 0.88, 1][i]!;
+      const ganho = ctx.createGain();
+      ganho.gain.value = 0;
+      fonte.connect(ganho).connect(destino);
+      fonte.start(0, i * 1.7);
+      const lugar = destino instanceof PannerNode ? destino : null;
+      if (lugar) {
+        lugar.refDistance = 2.2;
+        lugar.rolloffFactor = 1.5;
+      }
+      return { ganho, lugar, onde: null };
+    });
+  }
+
+  /** Chamado a cada quadro. `null` = andar sem água: tudo se cala. */
+  ambiente(cascatas: readonly Vec2[] | null, ouvinte: Vec2): void {
+    this.motor.ecoar(cascatas ? 0.34 : 0);
+    if (!this.vozes && cascatas) this.vozes = this.abrirVozes();
+    if (!this.vozes) return;
+    const agora = this.motor.ctx!.currentTime;
+    const longe = (p: Vec2): number => Math.hypot(p.x - ouvinte.x, p.z - ouvinte.z);
+    const perto = [...(cascatas ?? [])].sort((a, b) => longe(a) - longe(b)).slice(0, 2);
+    const livres = perto.filter((p) => !this.vozes!.some((voz) => voz.onde === p));
+    this.vozes.forEach((voz, i) => {
+      if (i === 2) return void voz.ganho.gain.setTargetAtTime(cascatas ? 0.13 : 0, agora, 0.6);
+      if (voz.onde && !perto.includes(voz.onde)) {
+        // Baixa antes de mudar de lugar: o som não pula de um lado para o outro.
+        voz.ganho.gain.setTargetAtTime(0, agora, 0.15);
+        if (voz.ganho.gain.value < 0.01) voz.onde = null;
+        return;
+      }
+      if (!voz.onde) {
+        const p = livres.shift();
+        if (!p) return;
+        voz.onde = p;
+        voz.lugar!.positionX.value = p.x;
+        voz.lugar!.positionZ.value = p.z;
+      }
+      voz.ganho.gain.setTargetAtTime(0.5, agora, 0.4);
+    });
   }
 
   tocar(nome: NomeSom, pos?: Vec2): void {
@@ -189,8 +260,10 @@ export class Efeitos {
           ],
           [{ filtro: 260, ate: 1500, dur: 0.7, vol: 0.5 }, { filtro: 1500, ate: 420, dur: 1.1, vol: 0.5, atraso: 0.5 }],
         ),
+      tobogan: () => void this.pronta('descida', pos, 0.6),
+      bolinhas: () => void this.pronta('bolinhas', pos, 1.1),
       mergulho: () =>
-        this.tocarEm('efeitos', pos, [{ freq: 210, ate: 62, dur: 0.22, vol: 0.5 }, { freq: 190, ate: 470, dur: 0.14, vol: 0.2, atraso: 0.2 }], [{ filtro: 1400, ate: 520, dur: 0.5, vol: 0.6 }]),
+        this.pronta('queda', pos, pos ? 1 : 0.75, 0.94 + Math.random() * 0.12) || this.tocarEm('efeitos', pos, [{ freq: 210, ate: 62, dur: 0.22, vol: 0.5 }, { freq: 190, ate: 470, dur: 0.14, vol: 0.2, atraso: 0.2 }], [{ filtro: 1400, ate: 520, dur: 0.5, vol: 0.6 }]),
       // Volante enferrujado, o tampo que solta e o ralo engolindo tudo.
       dreno: () =>
         this.tocarEm(
@@ -245,9 +318,26 @@ export class Efeitos {
     this.chiado({ filtro: 260, ate: 420, dur, vol: 0.035 }, destino);
   }
 
+  private passada = 0;
+
+  /** Sapato que sai do chão e volta: no seco, um baque; na água quem fala é o mergulho. */
+  pulo(): void {
+    this.tocarEm('efeitos', undefined, [], [{ filtro: 700, ate: 1500, dur: 0.14, vol: 0.07 }]);
+  }
+
+  pouso(naAgua: boolean): void {
+    if (naAgua) return;
+    this.tocarEm('efeitos', undefined, [{ freq: 105, ate: 52, dur: 0.14, vol: 0.4 }], [{ filtro: 420, dur: 0.1, vol: 0.3 }]);
+  }
+
   passo(correndo: boolean, agachado: boolean, naAgua = false): void {
     const vol = correndo ? 0.3 : agachado ? 0.05 : 0.14;
     if (naAgua) {
+      const jeito = correndo ? 'correr' : agachado ? 'agachar' : 'andar';
+      this.passada = (this.passada + 1 + Math.floor(Math.random() * 2)) % (jeito === 'andar' ? 4 : 3);
+      // Nunca o mesmo passo duas vezes: outra gravação, outro tom e outra força.
+      const forca = { andar: 0.42, correr: 0.68, agachar: 0.15 }[jeito] * (0.85 + Math.random() * 0.3);
+      if (this.pronta(`${jeito}${this.passada}` as Amostra, undefined, forca, 0.9 + Math.random() * 0.22)) return;
       const tom = 230 + Math.random() * 90;
       return this.tocarEm('efeitos', undefined, [{ freq: tom, ate: tom * 1.7, dur: 0.1, vol: vol * 0.5, atraso: 0.06 }], [{ filtro: 1100 + Math.random() * 400, ate: 480, dur: 0.24, vol: vol * 1.3 }]);
     }
@@ -268,8 +358,12 @@ export class Efeitos {
     this.tocarEm('voz', undefined, [], [{ filtro: 700, ate: 1100, dur: 0.5, vol: 0.05 + 0.1 * medo }]);
   }
 
-  /** O bote: pancada grave, vozes que caem e o ar todo de uma vez. */
-  captura(): void {
+  /** O bote: o grito na cara de quem foi pego, com uma pancada grave por baixo. `voz`: qual garganta. */
+  captura(voz: 0 | 1 | 2 | null = 0): void {
+    if (voz !== null && this.pronta(`grito${voz}`, undefined, 1.15)) {
+      this.pronta(`grito${voz}`, undefined, 0.5, 0.52);
+      return this.tocarEm('efeitos', undefined, [{ freq: 88, ate: 30, dur: 1.1, vol: 0.9 }], [{ filtro: 300, dur: 0.3, vol: 0.7 }]);
+    }
     this.tocarEm(
       'efeitos',
       undefined,

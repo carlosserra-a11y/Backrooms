@@ -16,7 +16,7 @@ export type NomeSom =
   | 'vitoria'
   | 'obturador' | 'batidas' | 'batidasLonge' | 'vulto' | 'rangido'
   | 'zumbido' | 'disjuntor' | 'erro' | 'apagao' | 'grito' | 'guincho'
-  | 'borbulha' | 'urro' | 'mergulho' | 'dreno';
+  | 'borbulha' | 'urro' | 'mergulho' | 'dreno' | 'tobogan' | 'bolinhas';
 
 /** O que a simulação conta para a interface, o áudio e o save. */
 export type Evento =
@@ -62,6 +62,8 @@ export interface FaseSim {
   chaoEm?(p: Vec2): number;
   /** Com os pés na água: o passo chapinha. */
   readonly naAgua?: boolean;
+  /** Lugares onde cai água sem parar. */
+  readonly cascatas?: readonly Vec2[];
 }
 
 /** O que fazer agora, sempre à vista. Cada linha pode apontar para um lugar. */

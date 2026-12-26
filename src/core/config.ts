@@ -11,6 +11,13 @@ export const JOGADOR = {
   medoDoBonus: 0.75,
   olhos: 1.65,
   olhosAgachado: 1.05,
+  /** Pulo: sobe uns 75 cm; correndo, vence um vão de 3 m. */
+  impulso: 4.3,
+  gravidade: 12.3,
+  /** Sobe andando até isto; mais alto, só pulando. */
+  degrau: 0.5,
+  /** Não despenca andando de uma beirada mais alta que isto: para cair é preciso pular. */
+  beirada: 0.9,
   pitchMaximo: (85 * Math.PI) / 180,
 } as const;
 

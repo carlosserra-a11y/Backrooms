@@ -388,11 +388,15 @@ export function darBote(modelo: Modelo, camera: THREE.Camera, tempo: number, t: 
   grupo.updateMatrixWorld(true);
   rosto.getWorldPosition(ALVO);
   const avanco = 1 - (1 - Math.min(1, t * 2.6)) ** 3;
-  const d = LONGE + (PERTO - LONGE) * avanco;
-  const s = tremer ? 0.012 * avanco : 0;
+  // Chega de uma vez, segura o grito na cara e, no fim, engole a tela.
+  const fim = Math.max(0, (t - 0.72) / 0.28);
+  const d = (LONGE + (PERTO - LONGE) * avanco) * (1 - 0.3 * fim * fim);
+  const s = tremer ? 0.026 * avanco * (1 - 0.4 * t) : 0;
   grupo.position.set(
     camera.position.x + FRENTE.x * d - ALVO.x + Math.sin(tempo * 61) * s,
     camera.position.y - 0.05 - ALVO.y + Math.sin(tempo * 47) * s,
     camera.position.z + FRENTE.z * d - ALVO.z,
   );
+  // A cabeça de quem foi pego também sacode.
+  if (tremer) camera.rotation.z += Math.sin(tempo * 53) * 0.03 * avanco * (1 - t);
 }

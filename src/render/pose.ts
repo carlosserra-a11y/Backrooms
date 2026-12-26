@@ -20,6 +20,12 @@ export interface EntradaDaPose {
   agachado: boolean;
   tempo: number;
   pitch: number;
+  /** Metros de altura por metro andado: 0,5 sobe escada, -0,5 desce. */
+  ladeira?: number;
+  /** De 0 a 1: no ar, com água nas canelas, sentado no tobogã. */
+  ar?: number;
+  agua?: number;
+  sentado?: number;
 }
 
 export interface Pose {
@@ -36,6 +42,10 @@ export interface Pose {
   /** Inclinação do tronco (negativo = para a frente) e torção dos ombros. */
   tronco: number;
   torcao: number;
+  /** Giro da bacia, contrário ao dos ombros. */
+  bacia: number;
+  /** Quanto os braços abrem para os lados. */
+  asas: number;
   /** Balanço do tronco para o lado do pé de apoio. */
   gingado: number;
   cabeca: number;
@@ -71,20 +81,27 @@ export const alturaNoChao = (p: Pose): number =>
   Math.max(alcance(p.quadrilE, p.joelhoE, p.tornozeloE), alcance(p.quadrilD, p.joelhoD, p.tornozeloD)) - QUADRIL;
 
 /** Calcula a pose; passe `saida` para reaproveitar o mesmo objeto a cada quadro. */
-export function pose({ fase, movendo, correndo, agachado, tempo, pitch }: EntradaDaPose, saida = {} as Pose): Pose {
+export function pose({ fase, movendo, correndo, agachado, tempo, pitch, ladeira = 0, ar = 0, agua = 0, sentado = 0 }: EntradaDaPose, saida = {} as Pose): Pose {
   const corrida = movendo && correndo && !agachado;
   const passada = movendo ? passadaDe(correndo, agachado) : 0;
   const onda = vaivem(fase);
   const avanco = Math.cos(fase);
   const agacha = agachado ? 1 : 0;
   const respira = movendo ? 0 : Math.sin(tempo * 1.6);
+  const anda = movendo ? 1 : 0;
+  const sobe = Math.max(0, ladeira) * anda;
+  const desce = Math.max(0, -ladeira) * anda;
 
   const perna = (lado: 1 | -1) => {
     const passo = passada * onda * lado;
-    const quadril = passo + agacha;
+    const ergue = Math.max(0, avanco * lado);
+    // Subindo, a coxa vem alta até o degrau de cima; na água, a perna sai por cima dela.
+    const quadril = passo + agacha + ergue * (sobe * 0.85 + agua * anda * 0.28 + desce * 0.12);
     // O joelho dobra enquanto a perna avança, para a bota não arrastar.
-    const dobra = passada * (corrida ? 1.75 : 1.4) * Math.max(0, avanco * lado);
-    const joelho = -(0.05 + (corrida ? 0.2 : 0) + dobra + agacha * 1.8);
+    const dobra = passada * (corrida ? 1.75 : 1.4) * ergue + ergue * (sobe * 1.25 + agua * anda * 0.5 + desce * 0.3);
+    // O joelho de apoio cede quando o peso chega e estica ao empurrar o chão; descendo, segura o corpo.
+    const cede = Math.max(0, -avanco * lado) * Math.max(0, onda * lado) * passada * 0.55 + Math.max(0, -avanco * lado) * desce * 0.55;
+    const joelho = -(0.05 + (corrida ? 0.2 : 0) + dobra + cede + agacha * 1.8);
     // Pisa de calcanhar, rola e sai pela ponta.
     const sola = passo * (passo > 0 ? 0.4 : 0.75) - dobra * 0.5;
     return { quadril, joelho, tornozelo: sola - quadril - joelho };
@@ -94,7 +111,7 @@ export function pose({ fase, movendo, correndo, agachado, tempo, pitch }: Entrad
   const balanco = passada * onda * (corrida ? 0.95 : 0.75);
   const cotovelo = (lado: number) =>
     (corrida ? 1.25 : 0.24) + passada * 0.45 * Math.max(0, -onda * lado) + agacha * 0.55;
-  const tronco = -((corrida ? 0.22 : movendo ? 0.07 : 0.015) + agacha * 0.45) + respira * 0.006;
+  const tronco = -((corrida ? 0.22 : movendo ? 0.07 : 0.015) + agacha * 0.45 + sobe * 0.3 - desce * 0.1) + respira * 0.006;
 
   saida.quadrilE = e.quadril;
   saida.quadrilD = d.quadril;
@@ -108,9 +125,42 @@ export function pose({ fase, movendo, correndo, agachado, tempo, pitch }: Entrad
   saida.cotoveloD = cotovelo(-1);
   saida.tronco = tronco;
   saida.torcao = passada * onda * 0.24;
+  saida.bacia = -passada * onda * 0.2;
+  saida.asas = agua * 0.3 + (corrida ? 0.04 : 0);
   saida.gingado = movendo ? avanco * (corrida ? 0.035 : 0.05) : Math.sin(tempo * 0.55) * 0.012;
   saida.cabeca = pitch * 0.55 - tronco * 0.9;
   saida.voo = corrida ? 0.05 * onda * onda : 0;
+  if (ar > 0) {
+    // No pulo: uma perna recolhe mais que a outra e os braços abrem para equilibrar.
+    const vai = (de: number, para: number): number => de + (para - de) * ar;
+    saida.quadrilE = vai(saida.quadrilE, 0.85);
+    saida.quadrilD = vai(saida.quadrilD, 0.25);
+    saida.joelhoE = vai(saida.joelhoE, -1.15);
+    saida.joelhoD = vai(saida.joelhoD, -0.8);
+    saida.tornozeloE = vai(saida.tornozeloE, -0.25);
+    saida.tornozeloD = vai(saida.tornozeloD, -0.35);
+    saida.ombroE = vai(saida.ombroE, 0.55);
+    saida.ombroD = vai(saida.ombroD, 0.8);
+    saida.cotoveloE = vai(saida.cotoveloE, 0.7);
+    saida.cotoveloD = vai(saida.cotoveloD, 0.6);
+    saida.asas = vai(saida.asas, 0.55);
+    saida.tronco = vai(saida.tronco, -0.16);
+    saida.voo *= 1 - ar;
+  }
+  if (sentado > 0) {
+    const vai = (de: number, para: number): number => de + (para - de) * sentado;
+    saida.quadrilE = vai(saida.quadrilE, 1.45);
+    saida.quadrilD = vai(saida.quadrilD, 1.38);
+    saida.joelhoE = vai(saida.joelhoE, -0.3);
+    saida.joelhoD = vai(saida.joelhoD, -0.22);
+    saida.tornozeloE = vai(saida.tornozeloE, 0.1);
+    saida.tornozeloD = vai(saida.tornozeloD, 0.1);
+    // Mãos para cima, como criança.
+    saida.ombroE = vai(saida.ombroE, 2.4 + Math.sin(tempo * 9) * 0.12);
+    saida.ombroD = vai(saida.ombroD, 2.5 + Math.sin(tempo * 9 + 1) * 0.12);
+    saida.asas = vai(saida.asas, 0.35);
+    saida.tronco = vai(saida.tronco, 0.22);
+  }
   saida.altura = alturaNoChao(saida) + saida.voo;
   return saida;
 }

@@ -27,7 +27,8 @@ const PERNA_ABERTA = 0.035;
 export function criarProtagonista(traje: CorDoTraje = TRAJE_PADRAO) {
   const { grupo, ossos, trocarCor } = criarTraje(traje);
   // Nos testes não há canvas para desenhar a mancha do chão.
-  if (typeof document !== 'undefined') grupo.add(sombraDeContato(0.42));
+  const sombra = typeof document === 'undefined' ? null : sombraDeContato(0.42);
+  if (sombra) grupo.add(sombra);
   const lados = [
     { sinal: -1, coxa: ossos.coxaE, canela: ossos.canelaE, pe: ossos.peE, ombro: ossos.ombroE, antebraco: ossos.antebracoE, mao: ossos.maoE },
     { sinal: 1, coxa: ossos.coxaD, canela: ossos.canelaD, pe: ossos.peD, ombro: ossos.ombroD, antebraco: ossos.antebracoD, mao: ossos.maoD },
@@ -42,6 +43,11 @@ export function criarProtagonista(traje: CorDoTraje = TRAJE_PADRAO) {
   let modo = -1;
   let ultimoX = 0;
   let ultimoZ = 0;
+  let pes = 0;
+  let ladeira = 0;
+  let ar = 0;
+  let agua = 0;
+  let sentado = 0;
   const entrada: EntradaDaPose = { fase: 0, movendo: false, correndo: false, agachado: false, tempo: 0, pitch: 0 };
   const alvo = pose(entrada);
   const atual = { ...alvo };
@@ -84,8 +90,17 @@ export function criarProtagonista(traje: CorDoTraje = TRAJE_PADRAO) {
   return {
     grupo,
     trocarCor,
-    atualizar(j: Jogador, dt: number, medo: number, tempo: number): void {
-      grupo.position.set(j.pos.x, 0, j.pos.z);
+    atualizar(j: Jogador, dt: number, medo: number, tempo: number, naAgua = false): void {
+      const antes = pes;
+      if (Math.abs(j.altura - pes) > 1.5) pes = j.altura;
+      else pes += (j.altura - pes) * Math.min(1, dt * (j.noAr ? 24 : 10));
+      const inclina = dt > 0 && !j.noAr && j.velocidade > 0.1 ? THREE.MathUtils.clamp((pes - antes) / dt / j.velocidade, -0.7, 0.7) : 0;
+      ladeira += (inclina - ladeira) * Math.min(1, dt * 7);
+      ar += ((j.noAr && !j.sentado ? 1 : 0) - ar) * Math.min(1, dt * (j.noAr ? 13 : 9));
+      agua += ((naAgua ? 1 : 0) - agua) * Math.min(1, dt * 6);
+      sentado += ((j.sentado ? 1 : 0) - sentado) * Math.min(1, dt * 8);
+      if (sombra) sombra.visible = !j.noAr;
+      grupo.position.set(j.pos.x, pes, j.pos.z);
       const giro = girar(grupo, j.yaw, dt);
       // Inclina um pouco para dentro da curva.
       inclinacao += (THREE.MathUtils.clamp((giro / Math.max(dt, 0.001)) * 0.03, -0.1, 0.1) - inclinacao) * Math.min(1, dt * 6);
@@ -97,13 +112,18 @@ export function criarProtagonista(traje: CorDoTraje = TRAJE_PADRAO) {
       entrada.movendo = j.movendo;
       entrada.correndo = j.correndo;
       entrada.agachado = j.agachado;
+      entrada.ladeira = ladeira;
+      entrada.ar = ar;
+      entrada.agua = agua;
+      entrada.sentado = sentado;
       suavizar(j, dt);
       const a = atual;
 
       // A altura sai dos ângulos já suavizados: a bota de apoio fica sempre no chão.
-      ossos.raiz.position.y = QUADRIL + alturaNoChao(a) + a.voo;
-      ossos.raiz.rotation.y = desvio;
-      ossos.coluna.rotation.set(a.tronco * 0.55, a.torcao * 0.4 - desvio * 0.6, a.gingado + inclinacao);
+      // Sentado, quem encosta é a bacia.
+      ossos.raiz.position.y = (QUADRIL + alturaNoChao(a) + a.voo) * (1 - sentado) + 0.2 * sentado;
+      ossos.raiz.rotation.y = desvio + a.bacia;
+      ossos.coluna.rotation.set(a.tronco * 0.55, a.torcao * 0.4 - desvio * 0.6 - a.bacia, a.gingado + inclinacao);
       ossos.peito.rotation.set(a.tronco * 0.45, a.torcao * 0.6 - desvio * 0.4, -a.gingado * 0.5);
       ossos.cabeca.rotation.set(a.cabeca, -a.torcao * 0.9 + Math.sin(tempo * 2.7) * medo * 0.22, -a.gingado * 0.5 - inclinacao * 0.6);
 
@@ -119,7 +139,7 @@ export function criarProtagonista(traje: CorDoTraje = TRAJE_PADRAO) {
         l.pe.rotation.set(e ? a.tornozeloE : a.tornozeloD, 0, -l.sinal * PERNA_ABERTA);
         const cotovelo = e ? a.cotoveloE : a.cotoveloD;
         l.ombro.position.y = ombroY + folego * 0.35 + medo * 0.012;
-        l.ombro.rotation.set(e ? a.ombroE : a.ombroD, 0, l.sinal * BRACO_ABERTO);
+        l.ombro.rotation.set(e ? a.ombroE : a.ombroD, 0, l.sinal * (BRACO_ABERTO + a.asas));
         // O antebraço fecha um pouco para a frente do corpo.
         l.antebraco.rotation.set(cotovelo, 0, -l.sinal * (0.06 + cotovelo * 0.12));
         l.mao.rotation.set(cotovelo * 0.12, 0, Math.sin(tempo * 31 + l.sinal) * 0.03 * medo);

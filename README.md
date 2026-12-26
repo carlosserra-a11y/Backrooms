@@ -26,7 +26,7 @@ Abra o endereço que aparecer no terminal (`http://localhost:5199`).
 
 | Ação | Tecla |
 |---|---|
-| Andar / correr / agachar | W A S D / Shift / C |
+| Andar / correr / pular / agachar | W A S D / Shift / Espaço / C |
 | Olhar | Mouse (ou setas ← →) |
 | Interagir | E |
 | Câmera instantânea | Segurar botão direito e clicar |

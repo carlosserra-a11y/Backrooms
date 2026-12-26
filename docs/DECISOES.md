@@ -44,6 +44,11 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **Água por conta, sem espelho de verdade.** Um reflexo real desenharia a cena duas vezes e pesaria em computador fraco. A água calcula onde ficam os painéis do teto e desenha só o brilho deles.
 - **O corpo desce.** Um chão liso com água pintada por cima parecia cenário. A colisão continua plana; só câmera e personagem mudam de altura, com suavidade.
 - **Escorregadores e escada têm colisão, inclusive para O Banhista.** Atravessar um pilar foi o tipo de defeito apontado no chefe do andar 2.
+- **Terceiro dreno no alto.** Os dois primeiros testam o silêncio; este testa a subida e serve de descanso, porque O Banhista não sobe. Quem já tinha vencido com dois drenos continua vencedor.
+- **Pular vale em todos os andares.** O pulo é baixo (75 cm): vence vãos e degraus, nunca paredes nem móveis. Ninguém cai de lugar alto andando; para descer é preciso pular.
+- **Som de água feito de bolhas.** Cada passo soma dezenas de bolhas que cantam uma nota curta, como na água de verdade, sobre o espirro. São várias gravações sorteadas, feitas fora do jogo para não travar.
+- **O grito do susto obedece às opções.** Com "Sustos" desligado a tela escurece sem o rosto; com menos flashes, nada treme.
+- **No celular, correr é passar da borda do joystick.** Encostar nela já era correr, e na piscina correr chama o chefe.
 - **Meia-luz na caçada, nunca preto.** O susto precisa do escuro, mas o jogador precisa ver por onde fugir.
 
 ## Pontos de atenção

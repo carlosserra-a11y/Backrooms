@@ -2,8 +2,9 @@ import { textura } from '../../render/texturas';
 import type { Recorte } from '../backroom/texturas';
 
 export const PLACAS_3 = {
-  tamanho: [1024, 512],
-  dreno: (i: number): Recorte => [i * 384, 0, 384, 256],
+  tamanho: [1024, 768],
+  dreno: (i: number): Recorte => (i === 2 ? [0, 512, 384, 256] : [i * 384, 0, 384, 256]),
+  tobogas: [384, 512, 384, 256],
   saida: [768, 0, 256, 96],
   fundura: [768, 96, 256, 80],
   regras: [768, 176, 256, 336],
@@ -18,19 +19,19 @@ export const atlasDaPiscina = () =>
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     // Cada dreno tem nome, seta e um símbolo próprio: nada depende só da cor.
-    [['OESTE', '◀', '#1f5f78'], ['LESTE', '▶', '#8a4b1f']].forEach(([nome, seta, cor], i) => {
-      const x = i * 384;
+    [['OESTE', '◀', '#1f5f78'], ['LESTE', '▶', '#8a4b1f'], ['SUL', '▲', '#4a2f78'], ['TOBOGÃS', '▲', '#1b6b52']].forEach(([nome, seta, cor], i) => {
+      const [x, y] = [(i % 2) * 384, i > 1 ? 512 : 0];
       g.fillStyle = '#e9efe6';
-      g.fillRect(x, 0, 384, 256);
+      g.fillRect(x, y, 384, 256);
       g.fillStyle = cor!;
-      g.fillRect(x + 12, 12, 360, 232);
+      g.fillRect(x + 12, y + 12, 360, 232);
       g.fillStyle = '#f2f6ee';
       g.font = 'bold 62px Arial';
-      g.fillText('DRENO', x + 192, 62);
+      g.fillText(i === 3 ? 'SUBA' : 'DRENO', x + 192, y + 62);
       g.font = 'bold 84px Arial';
-      g.fillText(nome!, x + 192, 140, 330);
+      g.fillText(nome!, x + 192, y + 140, 330);
       g.font = 'bold 54px Arial';
-      g.fillText(i ? `△ ${seta}` : `${seta} ○`, x + 192, 210);
+      g.fillText([`${seta} ○`, `△ ${seta}`, `${seta} □ ${seta}`, `${seta} ${seta} ${seta}`][i]!, x + 192, y + 210);
     });
     g.fillStyle = '#17603f';
     g.fillRect(768, 0, 256, 96);

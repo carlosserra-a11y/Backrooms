@@ -333,6 +333,7 @@ body {
 .hud-objetivo-metros {
   margin-left: auto;
   opacity: 0.7;
+  white-space: nowrap;
 }
 
 .hud-sem-luz {
@@ -801,8 +802,26 @@ body {
   right: calc(env(safe-area-inset-right) + 14px);
   bottom: calc(env(safe-area-inset-bottom) + 16px);
   display: grid;
-  grid-template-columns: repeat(2, auto);
-  gap: 10px;
+  grid-template-columns: repeat(6, auto);
+  place-items: center;
+  gap: 10px 4px;
+  pointer-events: none;
+}
+
+.toque-lateral .toque-botao {
+  grid-column: span 2;
+  width: calc(46px * var(--escala));
+  height: calc(46px * var(--escala));
+  pointer-events: auto;
+}
+
+/* Os dois que mais se usa: grandes e no canto do polegar. */
+.toque-lateral .toque-agachar,
+.toque-lateral .toque-pular {
+  grid-column: span 3;
+  width: calc(68px * var(--escala));
+  height: calc(68px * var(--escala));
+  font-size: calc(14px * var(--escala));
 }
 
 .toque-foto {
@@ -812,10 +831,10 @@ body {
 
 .toque-interagir {
   position: absolute;
-  right: calc(env(safe-area-inset-right) + 14px + 130px * var(--escala));
+  right: calc(env(safe-area-inset-right) + 34px + 160px * var(--escala));
   bottom: calc(env(safe-area-inset-bottom) + 24px);
   width: auto;
-  max-width: 46vw;
+  max-width: 34vw;
   padding: 0 1.1rem;
   border-radius: 2rem;
   border-color: var(--rosa);
@@ -845,7 +864,7 @@ body {
   .toque-gire {
     display: block;
     position: absolute;
-    top: 14%;
+    top: 21%;
     right: 0;
     left: 0;
     padding: 0 1rem;
@@ -865,24 +884,60 @@ body {
     right: auto;
     left: 50%;
     bottom: calc(env(safe-area-inset-bottom) + 20px);
+    max-width: 80vw;
     transform: translateX(-50%);
   }
 }
 
-/* Com o dedo, as mensagens sobem para não ficarem sob os polegares. */
-.modo-toque .hud-mensagem {
-  top: 10vh;
+/* Deitado: objetivo à esquerda, mensagens entre ele e os botões de cima. Nada fica sob os polegares nem no meio da vista. */
+.modo-toque .hud-objetivo {
+  top: calc(env(safe-area-inset-top) + 8px);
+  left: calc(env(safe-area-inset-left) + 10px);
+  max-width: 36vw;
+  padding: 0.35rem 0.55rem;
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+.modo-toque .hud-mensagem,
+.modo-toque .hud-legenda {
+  top: calc(env(safe-area-inset-top) + 8px);
+  right: calc(env(safe-area-inset-right) + 24px + 98px * var(--escala, 1));
   bottom: auto;
-  font-size: 1.05rem;
+  left: calc(env(safe-area-inset-left) + 24px + 36vw);
+  width: auto;
+  transform: none;
+  padding: 0.25rem 0.6rem;
+  border-radius: 0.4rem;
+  background: rgba(8, 6, 4, 0.45);
+  font-size: 0.95rem;
+  line-height: 1.35;
 }
 
 .modo-toque .hud-legenda {
-  top: 17vh;
-  bottom: auto;
+  top: calc(env(safe-area-inset-top) + 5.2rem);
+  font-size: 0.85rem;
+}
+
+@media (orientation: portrait) {
+  .modo-toque .hud-objetivo {
+    max-width: calc(100vw - 140px);
+  }
+
+  .modo-toque .hud-mensagem,
+  .modo-toque .hud-legenda {
+    top: 27%;
+    right: 4vw;
+    left: 4vw;
+  }
+
+  .modo-toque .hud-legenda {
+    top: 41%;
+  }
 }
 
 .modo-toque .hud-polaroid {
-  top: 14vh;
+  top: 8.5rem;
   right: auto;
   bottom: auto;
   left: 3vw;

@@ -4,8 +4,8 @@ export type EscolhaDeToque = 'auto' | 'sim' | 'nao';
 
 /** Fração do raio dentro da qual o polegar ainda não conta (evita andar sozinho). */
 const ZONA_MORTA = 0.12;
-/** Empurrar o joystick além disto vira corrida. */
-const LIMIAR_DE_CORRIDA = 0.9;
+/** Passar o dedo da borda do joystick, até aqui, vira corrida: encostar na borda ainda é andar. */
+const LIMIAR_DE_CORRIDA = 1.3;
 
 export interface VetorDeMovimento {
   frente: number;
@@ -18,7 +18,7 @@ export function vetorDoJoystick(dx: number, dy: number, raio: number): VetorDeMo
   const forca = Math.min(1, Math.hypot(dx, dy) / raio);
   if (forca < ZONA_MORTA) return { frente: 0, lado: 0, correr: false };
   const comprimento = Math.hypot(dx, dy);
-  return { frente: -dy / comprimento * forca, lado: (dx / comprimento) * forca, correr: forca >= LIMIAR_DE_CORRIDA };
+  return { frente: -dy / comprimento * forca, lado: (dx / comprimento) * forca, correr: comprimento / raio >= LIMIAR_DE_CORRIDA };
 }
 
 /** Aparelho cujo dedo é o ponteiro principal. `?toque=1` força, para testar no computador. */

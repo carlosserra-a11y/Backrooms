@@ -4,6 +4,8 @@ import { el } from './dom';
 
 /** Raio do joystick em pixels (antes do ajuste de tamanho). */
 const RAIO = 54;
+/** O dedo anda menos que o mouse: a mesma arrastada vira mais. */
+const GIRO_DO_DEDO = 1.9;
 /** A metade esquerda da tela é do joystick; a direita, da visão. */
 const DIVISAO = 0.45;
 
@@ -54,7 +56,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
   const foto = botao('◉', 'Fotografar', 'toque-foto', ordem('foto'));
   const lanterna = botao('✦', 'Lanterna', 'toque-lanterna', ordem('lanterna'));
   const vista = botao('◐', 'Trocar visão', 'toque-vista', ordem('vista'));
-  const agachar = botao('⌄', 'Agachar', 'toque-agachar', () => {
+  const agachar = botao('Agachar', 'Agachar', 'toque-agachar', () => {
     mudarAgachar(!agachado);
   });
   function mudarAgachar(novo: boolean): void {
@@ -62,6 +64,12 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
     entrada.definirAgachar(novo);
     agachar.setAttribute('aria-pressed', String(novo));
   }
+  // Agachado, o pulo primeiro levanta: um toque só resolve.
+  const pular = botao('Pular', 'Pular', 'toque-pular', () => {
+    if (agachado) mudarAgachar(false);
+    entrada.definirPular(true);
+  });
+  for (const fim of ['pointerup', 'pointercancel', 'pointerleave'] as const) pular.addEventListener(fim, () => entrada.definirPular(false));
   // Ao perder o foco a entrada solta tudo: o botão precisa acompanhar.
   window.addEventListener('blur', () => mudarAgachar(false));
   agachar.setAttribute('aria-pressed', 'false');
@@ -75,7 +83,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
   });
   interagir.hidden = true;
 
-  const lateral = el('div', 'toque-lateral', [foto, lanterna, vista, agachar]);
+  const lateral = el('div', 'toque-lateral', [vista, lanterna, foto, agachar, pular]);
   const topo = el('div', 'toque-topo', [diario, pausa]);
   const aviso = el('p', 'toque-gire', 'Gire o celular para jogar melhor');
   const painel = el('div', 'toque', [zona, base, interagir, lateral, topo, aviso]);
@@ -130,7 +138,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
     const dedo = dedos.get(e.pointerId);
     if (!dedo) return;
     e.preventDefault();
-    if (dedo.tipo === 'olhar') entrada.girar(e.clientX - dedo.x, e.clientY - dedo.y);
+    if (dedo.tipo === 'olhar') entrada.girar((e.clientX - dedo.x) * GIRO_DO_DEDO, (e.clientY - dedo.y) * GIRO_DO_DEDO);
     dedo.x = e.clientX;
     dedo.y = e.clientY;
     if (dedo.tipo === 'joystick') moverJoystick(dedo);
@@ -154,6 +162,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
     soltarJoystick();
     agachado = false;
     entrada.definirAgachar(false);
+    entrada.definirPular(false);
     agachar.setAttribute('aria-pressed', 'false');
   }
 

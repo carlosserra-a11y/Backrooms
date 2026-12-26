@@ -1,10 +1,12 @@
 import type { Efeitos } from '../audio/efeitos';
 import { ehAndar, type Evento, type FaseSim } from '../floors/tipos';
+import { cadencia } from '../render/pose';
 import { TEXTOS } from '../textos';
 
 /** Passos, coração, respiração e a assinatura sonora da entidade, no ritmo de cada um. */
 export function criarSensacoes(efeitos: Efeitos) {
   let passo = 0;
+  let voava = false;
   let coracao = 0;
   let folego = 0;
   let presenca = 0;
@@ -17,8 +19,12 @@ export function criarSensacoes(efeitos: Efeitos) {
     avisoBatidas -= dt;
     avisoFolego -= dt;
     const j = sim.jogador;
-    passo = j.movendo ? passo + dt * j.velocidade : 0;
-    if (passo > 1.7) {
+    if (j.noAr && !voava && j.subindo > 0) efeitos.pulo();
+    if (!j.noAr && voava) efeitos.pouso(sim.naAgua === true);
+    voava = j.noAr;
+    passo = j.movendo && !j.noAr ? passo + dt * j.velocidade : 0;
+    // O som cai junto com o pé: uma passada é meia volta do ciclo das pernas.
+    if (passo > Math.PI / cadencia(j.correndo, j.agachado)) {
       passo = 0;
       efeitos.passo(j.correndo, j.agachado, sim.naAgua);
     }

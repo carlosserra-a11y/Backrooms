@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { primeiraBatida, type Caixa } from '../core/colisao';
 import { JOGADOR } from '../core/config';
-import { direitaDe, frenteDe, v, type Vec2 } from '../core/math';
+import { direitaDe, frenteDe, limitar, v, type Vec2 } from '../core/math';
 import type { Jogador } from '../player/jogador';
+import { cadencia } from './pose';
 
 const DISTANCIA = 2.6;
 const OMBRO = 0.45;
@@ -20,8 +21,8 @@ export interface AjustesCamera {
   tetoBaixo: boolean;
   /** Altura máxima da câmera num ponto, onde o teto varia. */
   tetoEm?: ((p: Vec2) => number) | undefined;
-  /** Altura do chão sob o jogador. */
-  chao?: number;
+  /** Altura do chão num ponto: a câmera de trás não entra em degrau nem plataforma. */
+  chaoEm?: ((p: Vec2) => number) | undefined;
 }
 
 /** Primeira e terceira pessoa, com braço que encurta antes de atravessar paredes. */
@@ -31,6 +32,12 @@ export class CameraJogo {
   private olhos: number = JOGADOR.olhos;
   private braco: number = DISTANCIA;
   private chao = 0;
+  private queda = 0;
+  private tombo = 0;
+  private passo = 0;
+  private ladeira = 0;
+  /** Quanto a vista desce sentado no tobogã. */
+  private assento = 0;
 
   get emTerceira(): boolean {
     return this.mistura > 0.4 && this.braco >= BRACO_MINIMO;
@@ -58,7 +65,7 @@ export class CameraJogo {
       return v(de.x + dir.x * livre, de.z + dir.z * livre);
     };
     const lugar = avancar(avancar(j.pos, d, OMBRO), v(-f.x, -f.z), atras);
-    const altura = Math.min(ajustes.tetoEm?.(lugar) ?? (ajustes.tetoBaixo ? 2.7 : 6), desejada);
+    const altura = Math.min(ajustes.tetoEm?.(lugar) ?? (ajustes.tetoBaixo ? 2.7 : 6), Math.max(desejada, (ajustes.chaoEm?.(lugar) ?? 0) + 0.35));
     this.braco = Math.hypot(lugar.x - j.pos.x, altura - this.olhos - this.chao, lugar.z - j.pos.z);
     return new THREE.Vector3(lugar.x, altura, lugar.z);
   }
@@ -68,15 +75,39 @@ export class CameraJogo {
     this.mistura = Math.min(1, Math.max(0, this.mistura + (ajustes.terceira ? passo : -passo)));
     const alvoOlhos = j.agachado ? JOGADOR.olhosAgachado : JOGADOR.olhos;
     this.olhos += (alvoOlhos - this.olhos) * Math.min(1, dt * 12);
-    // Degrau: o corpo desce e sobe sem tranco.
-    this.chao += ((ajustes.chao ?? 0) - this.chao) * Math.min(1, dt * 9);
-    this.fase += dt * j.velocidade * 3.2;
+    // Degrau: o corpo desce e sobe sem tranco. No pulo a altura já é contínua.
+    const antes = this.chao;
+    if (Math.abs(j.altura - this.chao) > 1.5) this.chao = j.altura;
+    else this.chao += (j.altura - this.chao) * Math.min(1, dt * (j.noAr ? 24 : 9));
+    // Pousar dobra os joelhos: a vista afunda e volta.
+    if (j.noAr) this.queda = Math.max(0, -j.subindo);
+    else if (this.queda > 0) {
+      this.tombo = Math.min(0.22, this.queda * 0.04);
+      this.queda = 0;
+    }
+    this.tombo *= Math.exp(-dt * 7);
+    this.fase += j.noAr ? 0 : dt * j.velocidade * cadencia(j.correndo, j.agachado);
+    this.passo += ((j.movendo && !j.noAr ? Math.min(1, j.velocidade / JOGADOR.andar) * (j.correndo ? 1.25 : 1) : 0) - this.passo) * Math.min(1, dt * 7);
+    const subida = dt > 0 && !j.noAr && j.velocidade > 0.1 ? limitar((this.chao - antes) / dt / j.velocidade, -0.8, 0.8) : 0;
+    this.ladeira += (subida - this.ladeira) * Math.min(1, dt * 6);
+    this.assento += ((j.sentado ? 0.8 : 0) - this.assento) * Math.min(1, dt * 6);
 
     this.primeiraPessoa(camera, j);
-    if (ajustes.balanco && j.movendo) camera.position.y += Math.sin(this.fase * 2) * 0.035 * (1 - this.mistura);
+    camera.position.y -= this.tombo * (1 - Math.min(1, this.tombo)) + this.assento * (1 - this.mistura);
+    if (ajustes.balanco && this.passo > 0.01) {
+      // Cada pé que pisa derruba um pouco a vista, e o peso passa de um lado para o outro. Na escada o passo pesa mais.
+      const forca = this.passo * (1 - this.mistura);
+      const pisada = Math.abs(Math.sin(this.fase));
+      const lado = Math.cos(this.fase) * 0.018 * forca;
+      const direita = direitaDe(j.yaw);
+      camera.position.y += (pisada - 0.64) * (0.045 + 0.06 * Math.abs(this.ladeira)) * forca;
+      camera.position.x += direita.x * lado;
+      camera.position.z += direita.z * lado;
+      camera.rotation.z -= Math.cos(this.fase) * 0.0035 * forca;
+    }
     if (this.mistura > 0) camera.position.lerp(this.ombro(j, ajustes), this.mistura);
     if (ajustes.tremor > 0) {
-      camera.rotation.z = Math.sin(this.fase + performance.now() / 90) * 0.012 * ajustes.tremor;
+      camera.rotation.z += Math.sin(this.fase + performance.now() / 90) * 0.012 * ajustes.tremor;
     }
   }
 }

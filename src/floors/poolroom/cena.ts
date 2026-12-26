@@ -35,7 +35,7 @@ export function* montarCenaPoolroom(andar: Andar3, traje: CorDoTraje): EmFatias<
   scene.fog = nevoa;
   const arquitetura = yield* criarArquitetura();
   yield;
-  const objetos = yield* criarObjetos(andar);
+  const objetos = yield* criarObjetos(andar, arquitetura.luz);
   yield;
   const banhista = criarBanhista();
   yield;
@@ -47,7 +47,6 @@ export function* montarCenaPoolroom(andar: Andar3, traje: CorDoTraje): EmFatias<
   const reflexo = reflexoDaPiscina();
   const fontes: Fonte[] = [{ x: 0, z: 0, forca: 0 }, { x: 0, z: 0, forca: 0 }, { x: 0, z: 0, forca: 0 }];
   const alvo = new THREE.Color();
-  let chao = 0;
   let desdeABoia = 9;
   let primeira = true;
 
@@ -63,9 +62,7 @@ export function* montarCenaPoolroom(andar: Andar3, traje: CorDoTraje): EmFatias<
       const { jogador, zona, boia } = andar;
       banhista.atualizar(dt, tempo, andar);
       objetos.atualizar(dt, tempo, andar, arquitetura.agua.nivel);
-      protagonista.atualizar(jogador, dt, andar.medo, tempo);
-      chao += (andar.chaoEm(jogador.pos) - chao) * Math.min(1, dt * 9);
-      protagonista.grupo.position.y = chao;
+      protagonista.atualizar(jogador, dt, andar.medo, tempo, andar.naAgua);
 
       const [ele, eu, isca] = fontes as [Fonte, Fonte, Fonte];
       Object.assign(ele, banhista.grupo.position.clone(), { forca: andar.resolvido ? 0 : banhista.onda() });

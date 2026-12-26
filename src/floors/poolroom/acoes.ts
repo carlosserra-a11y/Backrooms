@@ -1,7 +1,7 @@
 import { PARTIDA } from '../../core/config';
-import type { Vec2 } from '../../core/math';
+import { v, type Vec2 } from '../../core/math';
 import type { Evento } from '../tipos';
-import { PONTOS } from './layout';
+import { ALTO, PONTOS, TOBOGAS } from './layout';
 import type { Andar3 } from './regras';
 import { dicaDoTelefone3, PISTAS_3, TEXTOS_3 } from './textos';
 
@@ -10,6 +10,8 @@ export interface Interativo {
   rotulo: string;
   ponto: Vec2;
   raio: number;
+  /** Altura do piso de onde se alcança. */
+  altura?: number;
   usar: () => Evento[];
 }
 
@@ -43,8 +45,9 @@ export function interativosDoAndar3(a: Andar3): Interativo[] {
     item('portaAmarela', r.portaAmarela, PONTOS.portaAmarela, 1.6, () => a.irPara('fundos')),
   ];
   PONTOS.valvulas.forEach((ponto, i) => {
-    if (!a.secos[i]) itens.push(item('valvula', r.valvula(i), ponto, 1.6, () => a.abrir(i)));
+    if (!a.secos[i]) itens.push({ ...item('valvula', r.valvula(i), ponto, 1.6, () => a.abrir(i)), altura: PONTOS.alturas[i]! });
   });
+  TOBOGAS.forEach(({ pontos: [boca] }, i) => itens.push({ ...item('tobogan', r.tobogan, v(boca![0], boca![2] - 0.6), 1.3, () => a.descer(i)), altura: ALTO.altura }));
   if (!a.estado.comBoia && !a.resolvido) PONTOS.boias.forEach((ponto) => itens.push(item('boia', r.boia, ponto, 1.5, () => a.pegarBoia())));
   if (!a.lembranca) itens.push(item('lembranca', r.lembranca, PONTOS.lembranca, 1.5, () => pegarLembranca(a)));
   if (a.resolvido) itens.push(item('saida', r.saida, PONTOS.saida, 1.8, () => [{ tipo: 'andarConcluido' }]));

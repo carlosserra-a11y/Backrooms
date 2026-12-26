@@ -6,20 +6,21 @@ import { iluminarPorMapa, type AjusteDaLuz } from '../../render/desgaste';
 import { criarMapaDeLuz } from '../../render/fluorescente';
 import { fosco, projetarUv } from '../../render/malhas';
 import { comReflexoDaAgua, criarAgua, NIVEL, TETO, type Fonte } from './agua';
-import { ARCADA, chaoEm, FUNDO, letraEm, LIMITES, MAPA, MURETAS, QUADRADO, quadrados, RASO, TANQUE_AREA } from './layout';
+import { ALTO_DO_SUL, azulejosDaAmpliacao, claraboia } from './cena-ampliacao';
+import { ALTO, ARCADA, chaoEm, ESPIRAL, FUNDO, letraEm, LIMITES, MAPA, MURETAS, QUADRADO, quadrados, raioDoPilar, RASO, SUL, TANQUE_AREA } from './layout';
 import type { Andar3 } from './regras';
 
-const N = MAPA.length;
-const X0 = LIMITES.minX;
+const [COLUNAS, LINHAS] = [MAPA[0].length, MAPA.length];
+const [X0, Z0] = [LIMITES.minX, LIMITES.minZ];
 /** O jardim aquático: dois salões sem teto à vista, onde é sempre noite. */
 export const CEU = 6;
-export const noJardim = (p: Vec2): boolean => Math.abs(p.x) > 12 && p.z > -8 && p.z < 2;
+export const noJardim = (p: Vec2): boolean => Math.abs(p.x) > 12 && Math.abs(p.x) < 21 && p.z > -8 && p.z < 2;
 
-/** Luz de piscina: branca esverdeada no salão, azul no jardim. */
+/** Luz de piscina: branca esverdeada no salão, azul no jardim, verde-escura no salão de colunas e nos túneis. */
 export const AJUSTE: AjusteDaLuz = {
   teto: TETO,
   fundo: true,
-  tom: 'mix(vec3(0.86, 1.0, 0.95), vec3(0.3, 0.85, 1.0), smoothstep(10.0, 12.5, abs(vLuzPonto.x)) * step(-8.0, vLuzPonto.z) * step(vLuzPonto.z, 2.0))',
+  tom: 'mix(mix(vec3(0.86, 1.0, 0.95), vec3(0.3, 0.85, 1.0), smoothstep(10.0, 12.5, abs(vLuzPonto.x)) * step(abs(vLuzPonto.x), 20.9) * step(-8.0, vLuzPonto.z) * step(vLuzPonto.z, 2.0)), vec3(0.6, 0.98, 0.88), max(smoothstep(-21.0, -23.0, vLuzPonto.x), smoothstep(8.0, 10.0, abs(vLuzPonto.x)) * step(abs(vLuzPonto.x), 22.0) * step(24.0, vLuzPonto.z)))',
   minimo: 'vec3(0.04, 0.062, 0.066)',
 };
 
@@ -76,14 +77,18 @@ type Folha = ReturnType<typeof criarFolha>;
 
 /** Vão em arco: coluna e linha onde começa, largura em quadrados e se a passagem é ao longo de x. */
 interface Vao { c: number; l: number; largo: 1 | 2; emX: boolean }
-const VAOS: readonly Vao[] = [5, 16].flatMap((c): Vao[] => [
+const VAOS: readonly Vao[] = [11, 22].flatMap((c): Vao[] => [
   { c, l: 4, largo: 1, emX: true }, { c, l: 9, largo: 2, emX: true }, { c, l: 15, largo: 1, emX: true }, { c, l: 18, largo: 1, emX: true },
-]).concat([2, 18].flatMap((c): Vao[] => [{ c, l: 6, largo: 2, emX: false }, { c, l: 12, largo: 2, emX: false }]));
+]).concat([6, 27].flatMap((c): Vao[] => [{ c, l: 5, largo: 1, emX: true }, { c, l: 9, largo: 2, emX: true }, { c, l: 15, largo: 1, emX: true }]), [{ c: 16, l: 21, largo: 2, emX: false }], [8, 24].flatMap((c): Vao[] => [{ c, l: 6, largo: 2, emX: false }, { c, l: 12, largo: 2, emX: false }]));
 const noVao = (c: number, l: number): boolean => VAOS.some((v) => c >= v.c && l >= v.l && c < v.c + (v.emX ? 1 : v.largo) && l < v.l + (v.emX ? v.largo : 1));
 
 const parede = (c: number, l: number): boolean => letraEm(c, l) === '#';
 const canto = (i: number): number => X0 + i * QUADRADO;
-const meioDe = (c: number, l: number): Vec2 => ({ x: canto(c) + 1, z: canto(l) + 1 });
+const cantoZ = (i: number): number => Z0 + i * QUADRADO;
+const meioDe = (c: number, l: number): Vec2 => ({ x: canto(c) + 1, z: cantoZ(l) + 1 });
+/** Os túneis redondos têm casca própria. */
+const noTunel = (c: number, l: number): boolean => (l === 24 || l === 25) && ((c >= 6 && c <= 12) || (c >= 21 && c <= 27));
+const alturaDoTeto = (p: Vec2): number => (noJardim(p) ? CEU : p.z > 22 && Math.abs(p.x) < 8 ? ALTO_DO_SUL : TETO);
 const LADOS = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
 /** Bloco maciço com um arco recortado, da face do chão até o teto. */
@@ -111,7 +116,7 @@ function pintada(g: THREE.BufferGeometry, c: THREE.Color): THREE.BufferGeometry 
 function arcos(): THREE.BufferGeometry[] {
   const pecas = VAOS.map(({ c, l, largo, emX }) => {
     const g = arco(largo * QUADRADO, QUADRADO, largo === 2 ? 1.45 : 1.9, largo === 2 ? 1.85 : 1, CEU + 0.1);
-    const [x, z] = emX ? [canto(c) + 1, canto(l) + largo] : [canto(c) + largo, canto(l) + 1];
+    const [x, z] = emX ? [canto(c) + 1, cantoZ(l) + largo] : [canto(c) + largo, cantoZ(l) + 1];
     return (emX ? g.rotateY(Math.PI / 2) : g).translate(x, 0, z);
   });
   // A arcada do sul: cinco arcos sobre quatro pilares.
@@ -126,21 +131,25 @@ function arcos(): THREE.BufferGeometry[] {
 }
 
 function salas(f: Folha, gesso: Folha): void {
-  for (let l = 0; l < N; l++) {
-    for (let c = 0; c < N; c++) {
-      if (parede(c, l)) continue;
+  for (let l = 0; l < LINHAS; l++) {
+    for (let c = 0; c < COLUNAS; c++) {
+      if (parede(c, l) || noTunel(c, l)) continue;
       const letra = letraEm(c, l);
-      const [x0, z0, x1, z1] = [canto(c), canto(l), canto(c + 1), canto(l + 1)];
+      const [x0, z0, x1, z1] = [canto(c), cantoZ(l), canto(c + 1), cantoZ(l + 1)];
       const centro = meioDe(c, l);
-      const y = letra === 'T' ? 0 : chaoEm(centro);
-      const alto = noJardim(centro) ? CEU : TETO;
-      if (letra !== 'T') f.chao(x0, z0, x1, z1, y, y < 0 ? AGUA : PISO);
-      if (alto === TETO && !noVao(c, l)) gesso.teto(x0, z0, x1, z1, TETO, GESSO);
+      const y = letra === 'T' || letra === 'e' ? 0 : c >= 13 && c <= 20 && l > 22 ? RASO : chaoEm(centro);
+      const alto = alturaDoTeto(centro);
+      if (letra !== 'T' && letra !== 'e') f.chao(x0, z0, x1, z1, y, y < 0 ? AGUA : PISO);
+      if (alto !== CEU || !noJardim(centro)) if (!noVao(c, l)) gesso.teto(x0, z0, x1, z1, alto, GESSO);
       for (const [dx, dz] of LADOS) {
         const plano = dx > 0 ? x1 : dx < 0 ? x0 : dz > 0 ? z1 : z0;
         const [de, ate] = dx ? [z0, z1] : [x0, x1];
         const outra = letraEm(c + dx, l + dz);
-        if (outra === '#') {
+        if (letra === 'A') {
+          // A plataforma: parede só acima dela, e a face da frente até o fundo da água.
+          if (outra === '#') f.parede(-dx, -dz, plano, de, ate, y, alto, BRANCO);
+          else if (outra !== 'A' && outra !== 'e') f.parede(dx, dz, plano, de, ate, RASO, y, BRANCO);
+        } else if (outra === '#') {
           // Barra azul na altura dos olhos de uma criança, como em toda piscina antiga.
           f.parede(-dx, -dz, plano, de, ate, y, 0.9, y < 0 ? AGUA : BRANCO);
           f.parede(-dx, -dz, plano, de, ate, 0.9, 1.05, FAIXA);
@@ -179,6 +188,15 @@ function tanque(f: Folha): void {
   // Soleiras rente à água: separam as metades da piscina e o tanque.
   f.bloco(-0.08, RASO, maxZ, 0.08, NIVEL + 0.03, 4, FAIXA);
   f.bloco(-2, RASO, maxZ, 2, NIVEL + 0.03, maxZ + 0.16, FAIXA);
+  // E as que separam a água do sul.
+  for (const [a, b] of [[-32, -22], [22, 32]] as const) f.bloco(a, RASO, SUL - 0.08, b, NIVEL + 0.03, SUL + 0.08, FAIXA);
+  // Escada reta da plataforma dos tobogãs.
+  const subida = 11;
+  for (let i = 0; i < subida; i++) {
+    const fundo = (ALTO.pe - ALTO.alto) / subida;
+    const z = ALTO.pe - i * fundo;
+    f.bloco(22, RASO, z - fundo, 24, ((i + 0.7) * ALTO.altura) / subida, z, BRANCO, i % 2 ? PISO : AGUA);
+  }
   for (const x of ARCADA.xs) f.bloco(x - 0.25, 0, ARCADA.z - 1, x + 0.25, 1.95, ARCADA.z + 1, BRANCO);
 }
 
@@ -187,9 +205,12 @@ function pilares(): THREE.BufferGeometry[] {
     .filter((q) => !noJardim(q.centro))
     .flatMap(({ centro: { x, z } }) => {
       const y = chaoEm({ x, z });
-      const fuste = new THREE.CylinderGeometry(0.38, 0.38, TETO - y, 24, 1, true).translate(x, (TETO + y) / 2, z);
+      const r = raioDoPilar({ x, z });
+      const fuste = new THREE.CylinderGeometry(r, r, TETO - y, 32, 1, true).translate(x, (TETO + y) / 2, z);
       const uv = fuste.getAttribute('uv');
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 2, (uv.getY(i) * (TETO - y)) / METROS_DO_AZULEJO);
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (r > 0.5 ? 3 : 2), (uv.getY(i) * (TETO - y)) / METROS_DO_AZULEJO);
+      // No salão oeste as colunas são lisas, do fundo da água até o teto.
+      if (r > 0.5) return [pintada(fuste, BRANCO)];
       return [
         pintada(fuste, BRANCO),
         pintada(new THREE.CylinderGeometry(0.44, 0.44, 0.3, 24).translate(x, y + 0.15, z), FAIXA),
@@ -198,8 +219,9 @@ function pilares(): THREE.BufferGeometry[] {
     });
 }
 
-type Tipo = 'painel' | 'tanque' | 'cogumelo';
+type Tipo = 'painel' | 'tanque' | 'claraboia' | 'asa' | 'cogumelo' | 'oculta' | 'tunel';
 interface Lampada extends Vec2 { tipo: Tipo }
+const COM_VIDRO: ReadonlySet<Tipo> = new Set(['painel', 'tanque', 'asa', 'claraboia']);
 /** Chapéus acesos do jardim; os dois maiores crescem em volta dos pilares. */
 export const COGUMELOS: readonly (Vec2 & { altura: number; raio: number })[] = [-1, 1].flatMap((s) => [
   { x: s * 15, z: 1, altura: 3.1, raio: 1.9 },
@@ -212,20 +234,29 @@ export const COGUMELOS: readonly (Vec2 & { altura: number; raio: number })[] = [
 const LAMPADAS: readonly Lampada[] = [
   ...[-16, -8, 0, 8, 16].flatMap((x) =>
     Array.from({ length: 10 }, (_, i) => -18 + i * 4).flatMap((z): Lampada[] => {
-      const [c, l] = [Math.floor((x - X0) / QUADRADO), Math.floor((z - 0.1 - X0) / QUADRADO)];
+      const [c, l] = [Math.floor((x - X0) / QUADRADO), Math.floor((z - 0.1 - Z0) / QUADRADO)];
       if (parede(c, l) || noVao(c, l) || noJardim({ x, z })) return [];
       return [{ x, z, tipo: x === 0 && z < -8 ? 'tanque' : 'painel' }];
     }),
   ),
+  // Nas alas, um vão de luz a cada 8 m; no salão de colunas ele é largo como uma claraboia.
+  ...[-14, -6, 2, 10, 18, 26].flatMap((z): Lampada[] => [{ x: -27, z, tipo: 'claraboia' }, { x: 27, z, tipo: 'asa' }]),
+  { x: ESPIRAL.x, z: ESPIRAL.z, tipo: 'oculta' },
+  ...[-15, 15].map((x): Lampada => ({ x, z: 28, tipo: 'tunel' })),
   ...COGUMELOS.filter((c) => c.raio > 1).map(({ x, z, raio }): Lampada => ({ x: x - Math.sign(x) * raio * 0.45, z: z - Math.sign(z) * raio * 0.45, tipo: 'cogumelo' })),
 ];
 
+/** Força de cada tipo quando não há perigo. */
+const FORCA: Partial<Record<Tipo, number>> = { cogumelo: 0.85, claraboia: 1.15, asa: 1.35, oculta: 2, tunel: 0.3 };
+const OCULTA = LAMPADAS.findIndex((l) => l.tipo === 'oculta');
+const DOS_PAINEIS = LAMPADAS.flatMap((l, i) => (COM_VIDRO.has(l.tipo) ? [i] : []));
+
 function abertoParaLuz(x: number, z: number): boolean {
-  const l = letraEm(Math.floor((x - X0) / QUADRADO), Math.floor((z - X0) / QUADRADO));
+  const l = letraEm(Math.floor((x - X0) / QUADRADO), Math.floor((z - Z0) / QUADRADO));
   if (l === '#') return false;
   if (l !== 'P') return true;
   const [cx, cz] = [Math.floor(x / 2) * 2 + 1, Math.floor(z / 2) * 2 + 1];
-  return Math.hypot(x - cx, z - cz) > 0.36;
+  return Math.hypot(x - cx, z - cz) > raioDoPilar({ x: cx, z: cz }) - 0.02;
 }
 
 /** Céu de dentro: preto azulado com estrelas e uma lua que não devia caber aqui. */
@@ -267,30 +298,32 @@ export function* criarArquitetura() {
   salas(f, gesso);
   yield;
   tanque(f);
-  const juntas = mergeGeometries([f.geometria(), ...arcos(), ...pilares()].map((g) => {
+  const juntas = mergeGeometries([f.geometria(), ...arcos(), ...pilares(), ...azulejosDaAmpliacao()].map((g) => {
     for (const nome of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(nome)) g.deleteAttribute(nome);
     return g;
   }), false);
   if (!juntas) throw new Error('Não consegui juntar as peças da piscina.');
   yield;
-  const mapa = yield* criarMapaDeLuz({ min: X0, lado: N * QUADRADO, porMetro: 3, aberto: abertoParaLuz, claraboia: [0, 0, 0, 0] }, LAMPADAS, () => 0.5);
+  const mapa = yield* criarMapaDeLuz({ min: X0, lado: COLUNAS * QUADRADO, porMetro: 3, aberto: abertoParaLuz, claraboia: [0, 0, 0, 0] }, LAMPADAS, () => 0.5);
   yield;
   const ladrilho = comReflexoDaAgua(iluminarPorMapa(azulejo({ envMapIntensity: 0.55 }), mapa.luz, AJUSTE));
   const reboco = comReflexoDaAgua(iluminarPorMapa(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), mapa.luz, AJUSTE));
   // Presa a um material, a textura do mapa é liberada junto com a cena.
   Object.assign(reboco, { mapaDaLuz: mapa.luz.mapaDaLuz.value });
   yield;
-  const paineis = LAMPADAS.filter((l) => l.tipo !== 'cogumelo');
+  const paineis = LAMPADAS.filter((l) => COM_VIDRO.has(l.tipo));
   const moldura = new THREE.InstancedMesh(new THREE.BoxGeometry(1.36, 0.05, 1.36), iluminarPorMapa(fosco('#c3cfc9', { roughness: 0.4 }), mapa.luz, AJUSTE), paineis.length);
   const vidros = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.2, 1.2).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial(), paineis.length);
   const lugar = new THREE.Matrix4();
   paineis.forEach((l, i) => {
-    moldura.setMatrixAt(i, lugar.makeTranslation(l.x, TETO - 0.015, l.z));
-    vidros.setMatrixAt(i, lugar.makeTranslation(l.x, TETO - 0.045, l.z));
+    const [sx, sz] = l.tipo === 'claraboia' ? [1.5, 2.6] : [1, 1];
+    moldura.setMatrixAt(i, lugar.makeScale(sx, 1, sz).setPosition(l.x, TETO - 0.015, l.z));
+    vidros.setMatrixAt(i, lugar.makeScale(sx, 1, sz).setPosition(l.x, TETO - 0.045, l.z));
     vidros.setColorAt(i, new THREE.Color(1, 1, 1));
   });
   const agua = criarAgua(mapa.luz);
-  grupo.add(new THREE.Mesh(juntas, ladrilho), new THREE.Mesh(gesso.geometria(), reboco), moldura, vidros, agua.grupo, ...noite());
+  const redonda = claraboia();
+  grupo.add(new THREE.Mesh(juntas, ladrilho), new THREE.Mesh(gesso.geometria(), reboco), moldura, vidros, agua.grupo, ...redonda.pecas, ...noite());
 
   // Fora do grupo: esconder a piscina não pode mudar a conta de luzes da cena.
   const ambiente = new THREE.HemisphereLight('#bfe6e0', '#6f9a98', 0.7);
@@ -309,8 +342,8 @@ export function* criarArquitetura() {
     geral = susto ? 0.14 : modo === 'perseguindo' ? 0.6 : 1;
     const ele = susto ?? (modo === 'ausente' || modo === 'vencida' ? null : pos);
     LAMPADAS.forEach((l, i) => {
-      const cheio = l.tipo === 'cogumelo' ? 0.85 : l.tipo === 'tanque' && !andar.resolvido ? 0.4 : 1;
-      const alvo = cheio * geral * (l.tipo === 'cogumelo' ? 1 : abafar(l, ele, susto !== null || modo === 'perseguindo'));
+      const cheio = l.tipo === 'tanque' && !andar.resolvido ? 0.4 : FORCA[l.tipo] ?? 1;
+      const alvo = cheio * geral * (l.tipo === 'cogumelo' || l.tipo === 'tunel' ? 1 : abafar(l, ele, susto !== null || modo === 'perseguindo'));
       const falta = alvo - brilhos[i]!;
       // Escorrega em degraus: baixa e volta, nunca pisca.
       brilhos[i] = primeira || susto || Math.abs(falta) < 0.041 ? alvo : brilhos[i]! + Math.sign(falta) * 0.04;
@@ -318,7 +351,8 @@ export function* criarArquitetura() {
     primeira = false;
     susto = null;
     if (!mapa.compor(brilhos)) return;
-    paineis.forEach((_, i) => vidros.setColorAt(i, cor.setRGB(1.35, 1.55, 1.48).multiplyScalar(0.03 + brilhos[i]!)));
+    redonda.acender(brilhos[OCULTA]! / FORCA.oculta!);
+    paineis.forEach((_, i) => vidros.setColorAt(i, cor.setRGB(1.35, 1.55, 1.48).multiplyScalar(0.03 + brilhos[DOS_PAINEIS[i]!]!)));
     vidros.instanceColor!.needsUpdate = true;
   }
 
@@ -345,7 +379,7 @@ export function* criarArquitetura() {
       });
       const l = paineis[melhor];
       const certa = l && perto.position.x === l.x && perto.position.z === l.z;
-      perto.intensity += ((certa ? 2.4 * brilhos[melhor]! : 0) - perto.intensity) * Math.min(1, dt * 6);
+      perto.intensity += ((certa ? 2.4 * brilhos[DOS_PAINEIS[melhor]!]! : 0) - perto.intensity) * Math.min(1, dt * 6);
       if (l && !certa && perto.intensity < 0.05) perto.position.set(l.x, TETO - 0.4, l.z);
     },
   };

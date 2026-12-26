@@ -63,6 +63,9 @@ export function passoBanhista(antes: Entidade, ctx: ContextoBanhista, dt: number
   return { ...e, pos: moverComColisao(e.pos, delta, ENTIDADE.raio, ctx.caixas), yaw: yawPara(e.pos, proximo), caminho, recalcularEm };
 }
 
+/** Acima disto (escada branca, plataforma) o braço dele não chega. */
+export const FORA_DO_ALCANCE = 0.9;
+
 /** Só agarra quem está na água ou na beira dela, e nunca através de parede. */
 export const agarrou = (e: Entidade, jogador: Vec2, caixas: readonly Caixa[]): boolean =>
   e.modo === 'perseguindo' && dist(e.pos, jogador) < ALCANCE && temLinhaDeVisao(e.pos, jogador, caixas);

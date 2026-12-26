@@ -36,7 +36,7 @@ const PROGRESSO: Record<string, (estado: unknown) => string> = {
   },
   poolroom(bruto) {
     const e = lerEstado3(bruto);
-    return `drenos ${e.valvulas.length}/2 · pistas ${e.pistas.length}/3`;
+    return `drenos ${e.valvulas.length}/3 · pistas ${e.pistas.length}/3`;
   },
 };
 

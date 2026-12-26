@@ -417,6 +417,12 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     return rel > 0 ? 'à esquerda' : 'à direita';
   }
 
+  const VOZ_DO_CHEFE: Record<string, 0 | 1 | 2> = { dreamcore: 0, backroom: 1, poolroom: 2 };
+  /** Só celular treme; quem reduziu os efeitos fica sem. */
+  function vibrar(ritmo: number[]): void {
+    if (toqueLigado && opcoes.tremor) navigator.vibrate?.(ritmo);
+  }
+
   const reacoes: { [T in Evento['tipo']]: (e: Extract<Evento, { tipo: T }>) => void } = {
     mensagem: (e) => hud.mensagem(toqueLigado && e.texto === TEXTOS.pegouCamera ? TEXTOS.pegouCameraToque : e.texto),
     legenda: (e) => hud.legenda(e.pos ? `${e.texto}, ${direcaoDe(e.pos)}` : e.texto),
@@ -425,7 +431,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     salvar: () => persistir(),
     entidadeSurgiu: () => efeitos.tocar(andarAtual()?.assinatura.som ?? 'batidasLonge'),
     capturado: () => {
-      efeitos.captura();
+      efeitos.captura(opcoes.sustos ? (VOZ_DO_CHEFE[andarAtual()?.id ?? ''] ?? 0) : null);
+      vibrar([60, 40, 420]);
       hud.mensagem('Você acorda. Nada foi perdido.');
       if (opcoes.sustos && nivel.cena.bote && antesDoPasso) bote = { t: 0, jogador: antesDoPasso };
       if (bote) hud.visivel(false);
@@ -508,7 +515,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     nivel.sim.mirar(j.yaw - olhar.x * sens + giro, j.pitch - olhar.y * sens * (opcoes.inverterY ? -1 : 1));
   }
 
-  const DURACAO_DO_BOTE = 1.15;
+  const DURACAO_DO_BOTE = 1.45;
   /** Onde o jogador estava, virado para o chefe, no passo em que foi pego. */
   let antesDoPasso: Jogador | null = null;
 
@@ -581,7 +588,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
         caixas: sim.caixas(),
         balanco: opcoes.balanco,
         tremor: opcoes.tremor ? medo : 0,
-        chao: sim.chaoEm?.(sim.jogador.pos) ?? 0,
+        chaoEm: sim.chaoEm ? (p) => sim.chaoEm!(p) : undefined,
         tetoBaixo: andar ? andar.tetoBaixo : true,
         tetoEm: andar?.tetoEm ? (p) => andar.tetoEm!(p) : undefined,
       });
@@ -604,7 +611,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const clarao = opcoes.reduzirFlashes ? 0 : Math.min(1, branco);
     const fade = Math.max(veu, Math.min(1, escuro + (opcoes.reduzirFlashes ? branco : 0)));
     apagado = veu >= 1;
-    render.desenhar({ tempo, medo: opcoes.reduzirFlashes ? medo * 0.5 : medo, escurecer: fade, branco: clarao }, dt);
+    const pavor = bote ? Math.max(medo, 0.9) : medo;
+    render.desenhar({ tempo, medo: opcoes.reduzirFlashes ? medo * 0.5 : pavor, escurecer: fade, branco: clarao }, dt);
   }
 
   function quadro(dt: number): void {
@@ -628,6 +636,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     }
     motor.ouvinte(nivel.sim.jogador.pos, nivel.sim.jogador.yaw);
     musica.atualizar(nivel.sim.medo, opcoes.psicodelia);
+    efeitos.ambiente(estado === 'jogando' ? (nivel.sim.cascatas ?? null) : null, nivel.sim.jogador.pos);
     const andar = andarAtual();
     const acao = nivel.sim.acaoDisponivel()?.rotulo ?? null;
     guiar(andar);

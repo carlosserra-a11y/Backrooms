@@ -24,7 +24,7 @@ import { criarToque } from '../src/ui/toque';
  */
 
 const DT = 1 / 60;
-const parado = { frente: 0, lado: 0, correr: false, agachar: false };
+const parado = { frente: 0, lado: 0, correr: false, agachar: false, pular: false };
 
 // ---------- Página de mentira: só o que o jogo usa do navegador ----------
 
@@ -391,6 +391,17 @@ describe('celular', () => {
     expect(entrada.intencao()).toMatchObject({ frente: 1, agachar: true });
     toque.mostrar(false);
     expect(entrada.intencao()).toEqual(parado);
+  });
+
+  test('o botão de pular pula uma vez, e agachado também levanta', () => {
+    const { entrada, raiz } = controles();
+    raiz.querySelector('.toque-agachar')!.dispatchEvent(evento('pointerdown'));
+    const pular = raiz.querySelector('.toque-pular')!;
+    pular.dispatchEvent(evento('pointerdown'));
+    pular.dispatchEvent(evento('pointerup'));
+    // Um toque rápido cabe entre dois quadros e ainda assim vale.
+    expect(entrada.intencao()).toMatchObject({ pular: true, agachar: false });
+    expect(entrada.intencao().pular).toBe(false);
   });
 
   test('com o joystick pela metade a velocidade informada é a real', () => {

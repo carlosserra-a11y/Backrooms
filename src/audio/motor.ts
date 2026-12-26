@@ -1,6 +1,9 @@
 import { frenteDe, type Vec2 } from '../core/math';
 import type { Opcoes } from '../core/save';
 
+import { TAXA } from './agua';
+import type { Amostra } from './receitas';
+
 export type Canal = 'musica' | 'efeitos' | 'voz';
 
 /** Contexto de áudio e mixagem. Só nasce depois do primeiro clique do jogador. */
@@ -9,6 +12,8 @@ export class Motor {
   private mestre: GainNode | null = null;
   private canais: Partial<Record<Canal, GainNode>> = {};
   private bufferDeRuido: AudioBuffer | null = null;
+  private readonly amostras = new Map<Amostra, AudioBuffer>();
+  private envioDoEco: GainNode | null = null;
 
   iniciar(opcoes: Opcoes): void {
     if (this.ctx) return void this.ctx.resume();
@@ -28,6 +33,55 @@ export class Motor {
       this.canais[nome] = ganho;
     }
     this.volumes(opcoes);
+    this.encomendar();
+  }
+
+  /** Pede à oficina os sons de água e os gritos; cada um entra em uso assim que chega. */
+  private encomendar(): void {
+    if (typeof Worker === 'undefined') return;
+    try {
+      const oficina = new Worker(new URL('./oficina.ts', import.meta.url), { type: 'module' });
+      oficina.onmessage = ({ data }: MessageEvent<{ nome: Amostra; dados: Float32Array<ArrayBuffer> }>) => {
+        const buffer = this.ctx!.createBuffer(1, data.dados.length, TAXA);
+        buffer.copyToChannel(data.dados, 0);
+        this.amostras.set(data.nome, buffer);
+        if (data.nome === 'ecoD') this.montarEco();
+      };
+    } catch {
+      // Sem processo à parte: valem os sons simples de sempre.
+    }
+  }
+
+  amostra(nome: Amostra): AudioBuffer | null {
+    return this.amostras.get(nome) ?? null;
+  }
+
+  private quantoEcoa = 0;
+  /** Salão azulejado devolve cada som. 0 = sala seca. */
+  ecoar(quanto: number): void {
+    if (quanto === this.quantoEcoa) return;
+    this.quantoEcoa = quanto;
+    if (this.ctx) this.envioDoEco?.gain.setTargetAtTime(quanto, this.ctx.currentTime, 0.2);
+  }
+
+  private montarEco(): void {
+    const [e, d] = [this.amostra('ecoE')!, this.amostra('ecoD')!];
+    // O eco só aceita a taxa do próprio aparelho: estica as amostras até ela.
+    const taxa = this.ctx!.sampleRate;
+    const resposta = this.ctx!.createBuffer(2, Math.floor((e.length * taxa) / TAXA) - 2, taxa);
+    [e, d].forEach((lado, canal) => {
+      const [de, para] = [lado.getChannelData(0), resposta.getChannelData(canal)];
+      for (let i = 0; i < para.length; i++) {
+        const onde = (i * TAXA) / taxa;
+        const k = Math.floor(onde);
+        para[i] = de[k]! + ((de[k + 1] ?? 0) - de[k]!) * (onde - k);
+      }
+    });
+    const sala = this.ctx!.createConvolver();
+    sala.buffer = resposta;
+    this.envioDoEco = this.ctx!.createGain();
+    this.envioDoEco.gain.value = this.quantoEcoa;
+    this.canais.efeitos!.connect(this.envioDoEco).connect(sala).connect(this.mestre!);
   }
 
   volumes(o: Opcoes): void {
@@ -47,7 +101,8 @@ export class Motor {
   }
 
   retomar(): void {
-    void this.ctx?.resume();
+    // No iPhone uma ligação deixa o som "interrompido": retomar serve para os dois casos.
+    if (this.ctx && this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
   }
 
   ouvinte(pos: Vec2, yaw: number): void {

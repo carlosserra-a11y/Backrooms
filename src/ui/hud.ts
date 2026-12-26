@@ -18,7 +18,7 @@ export function criarHud(raiz: HTMLElement) {
   const flash = el('div', 'hud-flash');
   const foto = el('img', 'hud-polaroid');
   foto.alt = 'Última fotografia';
-  const atalhos = el('div', 'hud-atalhos', 'Tab diário · V visão · F luz · Esc pausa');
+  const atalhos = el('div', 'hud-atalhos', 'Espaço pula · C agacha · Tab diário · V visão · F luz · Esc pausa');
   const tituloDoObjetivo = el('div', 'hud-objetivo-titulo');
   const linhasDoObjetivo = el('div');
   const objetivo = el('div', 'hud-objetivo', [tituloDoObjetivo, linhasDoObjetivo]);

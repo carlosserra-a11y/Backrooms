@@ -1,7 +1,7 @@
 /* Cache para jogar sem internet depois da primeira visita.
  * Arquivos com hash (assets/): cache primeiro, nunca mudam. O resto: rede primeiro, para a versão nova chegar. */
 // Mudou este arquivo? Suba o número.
-const VERSAO = 'backroom-v6';
+const VERSAO = 'backroom-v7';
 const DO_JOGO = /^(backroom|porta-zero)-/;
 // O servidor pode mandar "Vary: Origin", e o script da página pede com outra origem que a da instalação.
 const SEM_VARY = { ignoreVary: true };
@@ -16,6 +16,16 @@ async function guardarPagina(resposta) {
   const usados = [...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map((m) => new URL(m[1], RAIZ).href);
   const guardados = (await cache.keys()).map((p) => p.url).filter((u) => u.startsWith(`${RAIZ.href}assets/`));
   await cache.addAll(usados.filter((u) => u.startsWith(RAIZ.href) && !guardados.includes(u)));
+  // A oficina de sons não aparece na página, só dentro do jogo: sem ela, offline ficaria sem a água.
+  for (const u of usados.filter((n) => n.endsWith('.js'))) {
+    const codigo = await (await cache.match(u, SEM_VARY))?.text();
+    const nome = codigo?.match(/oficina-[\w-]+\.js/)?.[0];
+    if (!nome) continue;
+    const oficina = `${RAIZ.href}assets/${nome}`;
+    usados.push(oficina);
+    if (!guardados.includes(oficina)) await cache.add(oficina);
+    break;
+  }
   await cache.put(RAIZ.href, resposta);
   await Promise.all(guardados.filter((u) => !usados.includes(u)).map((u) => cache.delete(u)));
 }

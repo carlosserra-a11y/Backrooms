@@ -20,9 +20,10 @@ describe('joystick virtual', () => {
     expect(Math.hypot(v.frente, v.lado)).toBeCloseTo(1);
   });
 
-  test('só corre empurrando até a borda', () => {
+  test('só corre passando da borda; encostar nela ainda é andar', () => {
     expect(vetorDoJoystick(0, -40, 60).correr).toBe(false);
-    expect(vetorDoJoystick(0, -58, 60).correr).toBe(true);
+    expect(vetorDoJoystick(0, -60, 60).correr).toBe(false);
+    expect(vetorDoJoystick(0, -80, 60).correr).toBe(true);
   });
 });
 

@@ -20,6 +20,8 @@ export const caixa = (x0: number, z0: number, x1: number, z1: number, altura = 3
 });
 
 function empurrarParaFora(p: Vec2, raio: number, c: Caixa): Vec2 {
+  // Quase todas estão longe: descarta antes de fazer conta.
+  if (p.x - c.maxX >= raio || c.minX - p.x >= raio || p.z - c.maxZ >= raio || c.minZ - p.z >= raio) return p;
   const px = limitar(p.x, c.minX, c.maxX);
   const pz = limitar(p.z, c.minZ, c.maxZ);
   const d = Math.hypot(p.x - px, p.z - pz);

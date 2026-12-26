@@ -7,22 +7,27 @@ import { medoAlvo, suavizarMedo } from '../../fear/medo';
 import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
 import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Objetivo, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar3, type Interativo } from './acoes';
-import { agarrou, passoBanhista, type Ruido } from './banhista';
+import { agarrou, FORA_DO_ALCANCE, passoBanhista, type Ruido } from './banhista';
 import { lerEstado3, type EstadoAndar3 } from './estado';
-import { CAIXAS_FIXAS, chaoEm, LIMITES, margens, PONTOS, quadrados, TANQUE, temAgua } from './layout';
-import { objetivo3, PISTAS_3, TEXTOS_3 } from './textos';
+import { CAIXAS_FIXAS, CANOS, chaoEm, comprimentoDo, LIMITES, lugarNoTrilho, margens, PONTOS, quadrados, QUEDAS, TANQUE, temAgua, TOBOGAS } from './layout';
+import { LADOS, objetivo3, PISTAS_3, TEXTOS_3, TOTAL_DE_DRENOS } from './textos';
 
 const PILARES: readonly Esconderijo[] = quadrados('P').filter((q) => chaoEm(q.centro) === 0).map(({ centro }) => ({ tipo: 'quina', pos: centro, raio: 0.4 }));
 
 /** Andar com água nas canelas cansa e atrasa. */
 const NA_AGUA = 0.7;
 /** De quão longe O Banhista ouve cada jeito de andar, em metros. */
-const BARULHO = { correndoNaAgua: 22, andandoNaAgua: 7, correndoNoSeco: 9 } as const;
+const BARULHO = { caindoNaAgua: 22, correndoNaAgua: 22, andandoNaAgua: 7, correndoNoSeco: 9 } as const;
 const DURACAO_DA_BOIA = 12;
 const DURACAO_DO_DRENO = 9;
 const ARREMESSO = 9;
 const ENCARA_POR = 1;
 const PAUSA_DO_GRITO = 14;
+/** Pés abaixo disto estão dentro da água. */
+const LINHA_DA_AGUA = -0.15;
+/** De quanto em quanto tempo um cano cospe bolinhas, e quando vem a primeira. */
+const PAUSA_DAS_BOLAS = 26;
+const PRIMEIRAS_BOLAS = 12;
 
 /** Toda a simulação do andar 3, sem nada de tela: testável e determinística. */
 export class Andar3 implements AndarSim {
@@ -39,6 +44,15 @@ export class Andar3 implements AndarSim {
   /** Boia flutuando: a cena a desenha e O Banhista vai até ela. */
   boia: Vec2 | null = null;
 
+  /** Tobogã em que o jogador desce: qual, quantos metros e a que velocidade. */
+  descida: { trilho: number; metros: number; ritmo: number } | null = null;
+  /** A última leva de bolinhas: de que cano saiu e há quanto tempo. */
+  bolas: { cano: number; idade: number } | null = null;
+
+  private proximasBolas = PRIMEIRAS_BOLAS;
+  private levas = 0;
+  /** Segundos em que o tombo na água ainda se ouve. */
+  private estrondo = 0;
   private isca: { ponto: Vec2; resta: number } | null = null;
   private avisou = false;
   private graca = 0;
@@ -58,21 +72,25 @@ export class Andar3 implements AndarSim {
     else if (this.estado.entidadeAtiva) this.surgir([]);
   }
 
-  get resolvido(): boolean { return this.estado.valvulas.length === 2; }
+  get resolvido(): boolean { return this.estado.valvulas.length === TOTAL_DE_DRENOS; }
   get lembranca(): boolean { return this.estado.lembranca; }
   get olho(): boolean { return this.estado.olho; }
   get aSalvo(): boolean { return this.zona === 'fundos'; }
-  /** Metades já sem água (oeste, leste): a cena lê daqui. */
+  /** Partes já sem água (oeste, leste, sul): a cena lê daqui. */
   get secos(): readonly boolean[] { return this.agua().secos; }
   get grade(): Grade { return this.agua().grade; }
-  get naAgua(): boolean { return this.zona === 'fora' && temAgua(this.jogador.pos, this.secos); }
+  get naAgua(): boolean { return this.zona === 'fora' && this.jogador.altura < LINHA_DA_AGUA && !this.descida && temAgua(this.jogador.pos, this.secos); }
+  /** Cascatas com água correndo: o som delas sai daqui. */
+  get cascatas(): readonly Vec2[] { return this.aSalvo ? [] : QUEDAS.filter((q) => temAgua(v(q.x + q.nx, q.z + q.nz), this.secos)); }
+  /** De onde ele sai e para onde volta: o tanque, ou o sul quando o meio já secou. */
+  private get toca(): Vec2 { return this.secos[0] && this.secos[1] && !this.secos[2] ? PONTOS.tocaDoSul : PONTOS.toca; }
   private get acordarEm(): Vec2 { return this.estado.achouFundos ? PONTOS.chegadaFundos : PONTOS.nascimento; }
 
   /** O que muda com o nível da água, refeito só quando um dreno abre. */
   private agua() {
     const chave = [...this.estado.valvulas].sort().join('');
     if (this.nivel?.chave !== chave) {
-      const secos = [0, 1].map((i) => this.estado.valvulas.includes(i));
+      const secos = LADOS.map((_, i) => i).map((i) => this.estado.valvulas.includes(i));
       const beira = margens(secos);
       const caixas = secos.every(Boolean) ? CAIXAS_FIXAS : [...CAIXAS_FIXAS, ...TANQUE];
       this.nivel = { chave, secos, margens: beira, agua: criarGrade(LIMITES, beira), caixas, grade: criarGrade(LIMITES, caixas) };
@@ -82,7 +100,7 @@ export class Andar3 implements AndarSim {
 
   caixas(): readonly Caixa[] { return this.agua().caixas; }
   chaoEm(p: Vec2): number { return chaoEm(p); }
-  tetoEm(): number { return 4; }
+  tetoEm(p: Vec2): number { return p.z > 22 && Math.abs(p.x) < 8 ? 5.8 : 4; }
   mirar(yaw: number, pitch: number): void { this.jogador = mirarJogador(this.jogador, yaw, pitch); }
   objetivo(): Objetivo { return objetivo3(this.estado, this.zona, this.resolvido); }
 
@@ -93,7 +111,8 @@ export class Andar3 implements AndarSim {
       eventos.push({ tipo: 'mensagem', texto });
     }
     this.avisou = true;
-    this.moverJogador(dt, intencao);
+    this.moverJogador(dt, intencao, eventos);
+    this.soltarBolas(dt, eventos);
     this.graca = Math.max(0, this.graca - dt);
     if (!this.resolvido && this.entidade.modo === 'ausente' && (this.surgeEm -= dt) <= 0) this.surgir(eventos);
     if (this.isca && (this.isca.resta -= dt) <= 0) this.isca = this.boia = null;
@@ -103,30 +122,65 @@ export class Andar3 implements AndarSim {
     return eventos;
   }
 
-  private moverJogador(dt: number, intencao: Intencao): void {
-    const antes = this.jogador.pos;
-    const devagar = this.naAgua;
-    const depois = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo);
-    if (!devagar) this.jogador = depois;
-    else {
-      const pos = v(antes.x + (depois.pos.x - antes.x) * NA_AGUA, antes.z + (depois.pos.z - antes.z) * NA_AGUA);
-      this.jogador = { ...depois, pos, velocidade: depois.velocidade * NA_AGUA };
-    }
+  private moverJogador(dt: number, intencao: Intencao, eventos: Evento[]): void {
+    this.estrondo = Math.max(0, this.estrondo - dt);
+    const voava = this.jogador.noAr;
+    if (this.descida) this.escorregar(dt);
+    else this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo, { chao: chaoEm, ritmo: this.naAgua ? NA_AGUA : 1 });
+    if (!voava || this.jogador.noAr || !this.naAgua) return;
+    // Caiu na água: espirra, e ele ouve de longe.
+    this.estrondo = 0.3;
+    eventos.push({ tipo: 'som', nome: 'mergulho' });
+  }
+
+  /** Senta na boca do tobogã e vai. No fim, a queda na água. */
+  descer(trilho: number): Evento[] {
+    if (this.descida) return [];
+    this.descida = { trilho, metros: 0, ritmo: 1.6 };
+    return [{ tipo: 'som', nome: 'tobogan' }, { tipo: 'mensagem', texto: TEXTOS_3.desceu }];
+  }
+
+  private escorregar(dt: number): void {
+    const d = this.descida!;
+    const trilho = TOBOGAS[d.trilho]!;
+    d.ritmo = Math.min(5.2, d.ritmo + dt * 1.9);
+    d.metros += d.ritmo * dt;
+    const { pos, altura } = lugarNoTrilho(trilho, d.metros);
+    const fim = d.metros >= comprimentoDo(trilho);
+    // O corpo e a vista acompanham a curva; quem quiser ainda olha em volta.
+    const adiante = lugarNoTrilho(trilho, d.metros + 0.5).pos;
+    const desvio = fim ? 0 : yawPara(pos, adiante) - this.jogador.yaw;
+    const yaw = this.jogador.yaw + Math.atan2(Math.sin(desvio), Math.cos(desvio)) * Math.min(1, dt * 5);
+    this.jogador = { ...this.jogador, pos, altura, yaw, noAr: true, subindo: 0, sentado: !fim, movendo: false, correndo: false, agachado: false, velocidade: 0 };
+    if (fim) this.descida = null;
+  }
+
+  /** De vez em quando um dos canos cospe uma leva de bolinhas de piscina. */
+  private soltarBolas(dt: number, eventos: Evento[]): void {
+    if (this.bolas) this.bolas.idade += dt;
+    if (this.aSalvo || (this.proximasBolas -= dt) > 0) return;
+    this.proximasBolas = PAUSA_DAS_BOLAS;
+    this.bolas = { cano: this.levas++ % CANOS.length, idade: 0 };
+    const pos = v(CANOS[this.bolas.cano]!.x, CANOS[this.bolas.cano]!.z);
+    eventos.push({ tipo: 'som', nome: 'bolinhas', pos });
+    if (dist(pos, this.jogador.pos) < 22) eventos.push({ tipo: 'legenda', texto: TEXTOS_3.legendaBolas, pos });
   }
 
   /** O barulho dos passos. Agachado, nem a água denuncia. */
   private passos(): Ruido | null {
     const { pos, movendo, correndo, agachado } = this.jogador;
-    if (this.aSalvo || this.graca > 0 || !movendo || agachado) return null;
+    if (this.aSalvo || this.graca > 0) return null;
+    if (this.estrondo > 0) return { ponto: pos, alcance: BARULHO.caindoNaAgua };
+    if (!movendo || agachado || this.jogador.noAr) return null;
     if (this.naAgua) return { ponto: pos, alcance: correndo ? BARULHO.correndoNaAgua : BARULHO.andandoNaAgua };
     return correndo ? { ponto: pos, alcance: BARULHO.correndoNoSeco } : null;
   }
 
   private surgir(eventos: Evento[]): void {
-    this.entidade = { ...criarEntidade(PONTOS.toca), modo: 'rondando' };
+    this.entidade = { ...criarEntidade(this.toca), modo: 'rondando' };
     this.graca = PARTIDA.graca;
     this.estado.entidadeAtiva = true;
-    eventos.push({ tipo: 'entidadeSurgiu' }, { tipo: 'legenda', texto: TEXTOS_3.legendaSurgiu, pos: PONTOS.toca });
+    eventos.push({ tipo: 'entidadeSurgiu' }, { tipo: 'legenda', texto: TEXTOS_3.legendaSurgiu, pos: this.toca });
   }
 
   private moverEntidade(dt: number, eventos: Evento[]): void {
@@ -147,7 +201,7 @@ export class Andar3 implements AndarSim {
       const { pos } = this.entidade;
       eventos.push({ tipo: 'som', nome: 'urro', pos }, { tipo: 'legenda', texto: TEXTOS_3.legendaGrito, pos });
     }
-    const podePegar = !this.aSalvo && this.graca <= 0 && this.encarando <= 0;
+    const podePegar = !this.aSalvo && this.graca <= 0 && this.encarando <= 0 && !this.descida && this.jogador.altura < FORA_DO_ALCANCE;
     if (podePegar && agarrou(this.entidade, this.jogador.pos, CAIXAS_FIXAS)) this.capturar(eventos);
   }
 
@@ -155,8 +209,9 @@ export class Andar3 implements AndarSim {
     this.estado.capturas++;
     this.zona = this.estado.achouFundos ? 'fundos' : 'fora';
     this.jogador = criarJogador(this.acordarEm);
-    this.entidade = { ...criarEntidade(PONTOS.toca), modo: 'rondando' };
+    this.entidade = { ...criarEntidade(this.toca), modo: 'rondando' };
     this.graca = PARTIDA.graca;
+    this.descida = null;
     this.isca = this.boia = null;
     this.medo = 0;
     eventos.push({ tipo: 'capturado' }, { tipo: 'salvar' });
@@ -168,7 +223,7 @@ export class Andar3 implements AndarSim {
     );
   }
 
-  /** Abre um dreno: aquela metade seca e o ronco do ralo chama O Banhista. */
+  /** Abre um dreno: aquela parte seca e o ronco do ralo chama O Banhista. */
   abrir(i: number): Evento[] {
     if (this.estado.valvulas.includes(i)) return [];
     const eventos: Evento[] = [];
@@ -182,15 +237,15 @@ export class Andar3 implements AndarSim {
       return [...eventos, { tipo: 'mensagem', texto: TEXTOS_3.venceu }, { tipo: 'resolvido' }, { tipo: 'salvar' }];
     }
     // Ficou no seco? Ele escorre de volta para o tanque.
-    if (!temAgua(this.entidade.pos, this.secos)) this.entidade = { ...this.entidade, pos: PONTOS.toca, alvo: null, caminho: [] };
+    if (!temAgua(this.entidade.pos, this.secos)) this.entidade = { ...this.entidade, pos: this.toca, alvo: null, caminho: [] };
     if (this.boia && !temAgua(this.boia, this.secos)) this.boia = null;
     this.isca = { ponto: this.aguaMaisPerto(pos), resta: DURACAO_DO_DRENO };
-    return [...eventos, { tipo: 'mensagem', texto: TEXTOS_3.dreno(i) }, { tipo: 'salvar' }];
+    return [...eventos, { tipo: 'mensagem', texto: TEXTOS_3.dreno(i, TOTAL_DE_DRENOS - this.estado.valvulas.length) }, { tipo: 'salvar' }];
   }
 
   private aguaMaisPerto(p: Vec2): Vec2 {
     const cheias = quadrados('~T').map((q) => q.centro).filter((c) => temAgua(c, this.secos));
-    return cheias.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a), PONTOS.toca);
+    return cheias.reduce((a, b) => (dist(b, p) < dist(a, p) ? b : a), this.toca);
   }
 
   pegarBoia(): Evento[] {
@@ -223,6 +278,7 @@ export class Andar3 implements AndarSim {
     this.zona = zona;
     this.estado.achouFundos ||= chegando;
     if (!chegando) this.graca = PARTIDA.graca;
+    this.descida = null;
     const pos = chegando ? PONTOS.chegadaFundos : v(PONTOS.portaAmarela.x + 1.2, PONTOS.portaAmarela.z);
     this.jogador = { ...this.jogador, pos, yaw: 0, pitch: 0 };
     const eventos: Evento[] = [{ tipo: 'som', nome: 'porta' }];
@@ -231,10 +287,12 @@ export class Andar3 implements AndarSim {
   }
 
   private interativoPerto(): Interativo | null {
+    if (this.descida) return null;
     let melhor: Interativo | null = null;
     let menor = Infinity;
     for (const item of interativosDoAndar3(this)) {
       const d = dist(this.jogador.pos, item.ponto);
+      if (Math.abs(this.jogador.altura - (item.altura ?? Math.min(0, this.jogador.altura))) > 0.8) continue;
       if (d <= item.raio && d < menor && temLinhaDeVisao(this.jogador.pos, item.ponto, CAIXAS_FIXAS)) [melhor, menor] = [item, d];
     }
     if (melhor || !this.estado.comBoia || this.aSalvo || this.resolvido || !this.alvoDoArremesso()) return melhor;
@@ -252,6 +310,7 @@ export class Andar3 implements AndarSim {
   /** Saída de emergência do menu: volta à chegada sem perder nada. */
   destravar(): Evento[] {
     this.zona = 'fora';
+    this.descida = null;
     this.jogador = criarJogador(PONTOS.nascimento);
     this.graca = PARTIDA.graca;
     return [];

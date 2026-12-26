@@ -1,13 +1,15 @@
 import * as THREE from 'three';
 import { criarRng } from '../../core/rng';
+import type { LuzDoAndar } from '../../render/desgaste';
 import { fosco } from '../../render/malhas';
 import { criarObra, type Canto } from '../../render/obra';
 import { criarFundos, mesinha, portaNaObra, unir } from '../backroom/cena-fundos';
 import { telefone } from '../backroom/cena-objetos';
 import { atlasDeRecados, recortar } from '../backroom/texturas';
 import { NIVEL, TETO } from './agua';
+import { criarBolinhas, criarQuedas, criarTobogas } from './cena-ampliacao';
 import { COGUMELOS } from './cena-arquitetura';
-import { CARACOL, ESCORREGADORES, PONTOS, RASO, VESTIARIO } from './layout';
+import { ANGULO_DO_DRENO, CARACOL, ESCORREGADORES, ESPIRAL, PONTOS, RASO, VESTIARIO } from './layout';
 import { RECADOS_3 } from './recados';
 import type { Andar3 } from './regras';
 import { atlasDaPiscina, NUMEROS, PLACAS_3 } from './texturas';
@@ -24,7 +26,7 @@ function criarDrenos(obra: Obra, placas: THREE.BufferGeometry[]) {
     new THREE.CylinderGeometry(0.05, 0.05, 0.08, 14).rotateX(Math.PI / 2),
   ]);
   const vermelho = fosco('#b3241c', { roughness: 0.35 });
-  const volantes = PONTOS.valvulas.map(({ x }, i) => {
+  const volantes: THREE.Object3D[] = PONTOS.valvulas.slice(0, 2).map(({ x }, i) => {
     const c = obra.em(x, -20);
     c.cil(0.13, 0.13, TETO, '#5f7f80', -0.5, TETO / 2, 0.2);
     c.cil(0.13, 0.13, 1, '#5f7f80', 0, 1.2, 0.2, 'liso', [0, 0, Math.PI / 2]);
@@ -39,16 +41,39 @@ function criarDrenos(obra: Obra, placas: THREE.BufferGeometry[]) {
     volante.position.set(x, 1.2, -19.48);
     return volante;
   });
+  // O do sul sai da coluna da escada branca, na altura do patamar.
+  {
+    const giroDaColuna = Math.PI - ANGULO_DO_DRENO;
+    const { x, z, topo, dentro } = ESPIRAL;
+    const c = obra.em(x, z, giroDaColuna, topo);
+    const frente = dentro + 0.08;
+    c.cil(0.1, 0.1, 2.2, '#5f7f80', 0, 1.1, frente);
+    for (const y of [0.25, 0.85, 1.45, 2.1]) c.cil(0.14, 0.14, 0.06, '#48605f', 0, y, frente);
+    c.cil(0.035, 0.035, 0.22, '#8a8f86', 0, 1.15, frente + 0.13, 'liso', [Math.PI / 2, 0, 0]);
+    placas.push(recortar(0.96, 0.64, PLACAS_3.dreno(2), PLACAS_3.tamanho).translate(0, topo + 2.3, frente + 0.12).rotateY(giroDaColuna).translate(x, 0, z));
+    const volante = new THREE.Mesh(roda, vermelho);
+    const suporte = new THREE.Group();
+    suporte.add(volante);
+    suporte.rotation.y = giroDaColuna;
+    suporte.position.set(x + Math.sin(giroDaColuna) * (frente + 0.24), topo + 1.15, z + Math.cos(giroDaColuna) * (frente + 0.24));
+    volantes.push(suporte);
+  }
+  // Placas na chegada e em cima da passagem para o sul, e a dos tobogãs.
+  placas.push(
+    colar(PLACAS_3.dreno(2), 1.2, 0.8, 0, 3.55, 19.97, Math.PI),
+    colar(PLACAS_3.dreno(2), 1.2, 0.8, 0, 2.2, ESPIRAL.z - ESPIRAL.dentro - 0.02, Math.PI),
+    colar(PLACAS_3.tobogas, 1.2, 0.8, 22.03, 2.6, -8.9 + 2, Math.PI / 2),
+  );
   // A mesma placa na mureta do caminho, antes de cada arco.
   placas.push(colar(PLACAS_3.dreno(0), 0.96, 0.64, -9.97, 2.5, -10.9, Math.PI / 2), colar(PLACAS_3.dreno(1), 0.96, 0.64, 9.97, 2.5, -10.9, -Math.PI / 2));
-  const giro = [-1, -1];
+  const giro = [-1, -1, -1];
   return {
     volantes,
     atualizar(dt: number, secos: readonly boolean[]): void {
       volantes.forEach((v, i) => {
         const alvo = secos[i] ? 1 : 0;
         giro[i] = giro[i]! < 0 ? alvo : giro[i]! + (alvo - giro[i]!) * Math.min(1, dt * 1.6);
-        v.rotation.z = -giro[i]! * Math.PI * 3;
+        (v.children[0] ?? v).rotation.z = -giro[i]! * Math.PI * 3;
       });
     },
   };
@@ -269,7 +294,7 @@ function criarSaida(obra: Obra, atlas: THREE.Texture) {
   };
 }
 
-export function* criarObjetos(andar: Andar3) {
+export function* criarObjetos(andar: Andar3, luz: LuzDoAndar) {
   const grupo = new THREE.Group();
   const obra = criarObra();
   const atlas = atlasDaPiscina();
@@ -282,6 +307,10 @@ export function* criarObjetos(andar: Andar3) {
     ...[-4, 4].map((x) => colar(PLACAS_3.fundura, 0.8, 0.25, x, 0.55, -7.91, 0)),
   );
   const buraco = caracol(obra);
+  yield;
+  const tobogas = criarTobogas(obra);
+  const quedas = criarQuedas(obra, luz);
+  const bolinhas = criarBolinhas(obra);
   yield;
   vestiario(obra, placas);
   chuveiros(obra);
@@ -315,7 +344,7 @@ export function* criarObjetos(andar: Andar3) {
   const piscina = new THREE.Group();
   piscina.add(
     obra.construir(), new THREE.Mesh(unir(placas), new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.4 })), saida.placa, ...drenos.volantes,
-    ...criarEscorregadores(), buraco, ...cogumelos, criarBoias(), solta, chave, recados, olho(),
+    ...criarEscorregadores(), ...tobogas, ...quedas.malhas, bolinhas.malha, buraco, ...cogumelos, criarBoias(), solta, chave, recados, olho(),
   );
   grupo.add(piscina, fundos.grupo);
   let idade = 0;
@@ -328,6 +357,8 @@ export function* criarObjetos(andar: Andar3) {
       fundos.grupo.visible = nosFundos;
       if (nosFundos) return fundos.atualizar(tempo);
       drenos.atualizar(dt, atual.secos);
+      quedas.atualizar(tempo, atual.secos);
+      bolinhas.atualizar(tempo, atual);
       saida.atualizar(tempo, atual.resolvido);
       chave.visible = !atual.lembranca;
       // As folhas descem com a água do jardim.

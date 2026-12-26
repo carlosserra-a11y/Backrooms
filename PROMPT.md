@@ -132,16 +132,21 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **O Olho:** está no céu, acima do buraco. Só a câmera o enxerga: chegue perto do buraco e fotografe para cima. O Zumbido também aparece em foto, se estiver existindo na hora.
 
 ### Andar 3: Pool Room (`poolroom`)
-- **Visual:** azulejos brancos com uma faixa azul, água verde-azulada com reflexo dançando no teto e nas paredes, arcos fundos, escada em espiral que sobe para um buraco preto, escorregadores rosa e azul, boias, vestiário com um armário faltando na contagem. A oeste e a leste, dois jardins aquáticos onde é sempre noite: estrelas, lua, vitórias-régias e cogumelos gigantes acesos.
+- **Visual:** azulejos brancos com uma faixa azul, água verde-azulada com reflexo dançando no teto e nas paredes, arcos fundos, escada em espiral que sobe para um buraco preto, escorregadores rosa e azul, boias, quedas-d'água que entram pela parede e nunca enchem a piscina, vestiário com um armário faltando na contagem. A oeste e a leste, dois jardins aquáticos onde é sempre noite: estrelas, lua, vitórias-régias e cogumelos gigantes acesos.
+- **Salão da escada branca (sul):** escada em caracol de degraus soltos em volta de uma coluna, dentro da água turquesa, com uma claraboia redonda acesa por cima e um vão preto na parede do fundo.
+- **Salão de colunas (oeste):** colunas grossas de azulejo saindo da água verde-escura, vãos de luz no teto e uma faixa seca com falhas de 2 m, que se vencem pulando.
+- **Túneis de anéis:** dois túneis redondos de azulejo, com água verde, ligam a escada branca às alas.
+- **Tobogãs (leste):** uma plataforma com escada e dois tobogãs em que se desce sentado. A queda na água faz barulho.
+- **Bolinhas:** a cada 26 s um de três canos amarelos cospe 80 bolinhas coloridas, que espirram, boiam e somem.
 - **Altura de verdade:** o jogador desce 40 cm na água rasa. O tanque tem rampa ao sul, fundo a 1,7 m e uma escada que sobe até a saída; uma mureta deixa entrar só pelo meio.
 - **Música:** pads aquáticos e gotas em eco, 66 BPM.
 - **Entidade: O Banhista.** Afogado antigo de maiô listrado, boia de criança na cintura, cabelo na cara, olhos de leite e boca caída. É cego e segue o barulho. Rondando, só aparecem as costas e o cabelo; ao ouvir você ele se levanta, urra e a piscina inteira cai a meia-luz, sem piscar e sem ficar preta.
-- **Como vencer (silêncio e nível da água):** andar sem correr, abrir 2 válvulas de dreno e esvaziar o tanque onde ele está. Boias servem de isca: jogue uma e ele vai atrás.
-- **Planta:** 22 × 22 quadrados de 2 m. Chega-se pelo sul; os drenos ficam a noroeste e a nordeste, depois da água rasa. A saída fica atrás do tanque, ao norte: só se chega nela com o tanque seco.
-- **Barulho:** correndo na água ele ouve a 22 m; andando, a 7 m; correndo no seco, a 9 m. Agachado não faz barulho. Na água anda-se 30% mais devagar.
-- **Drenos:** cada um seca uma metade da água e aquele lado fica seguro, mas o ronco do ralo chama O Banhista. Com os dois abertos o tanque esvazia e ele para.
+- **Como vencer (silêncio e nível da água):** andar sem correr, abrir 3 válvulas de dreno e esvaziar o tanque onde ele está. Boias servem de isca: jogue uma e ele vai atrás.
+- **Planta:** 34 × 28 quadrados de 2 m. Chega-se pelo meio; dois drenos ficam a noroeste e a nordeste, depois da água rasa, e o terceiro ao sul, no alto da escada branca, aonde O Banhista não alcança. A saída fica atrás do tanque, ao norte: só se chega nela com o tanque seco.
+- **Barulho:** correndo na água ele ouve a 22 m; andando, a 7 m; correndo no seco, a 9 m; cair na água, 22 m. Agachado não faz barulho. Na água anda-se 30% mais devagar.
+- **Drenos:** cada um seca uma parte da água (oeste, leste e sul) e ali fica seguro, mas o ronco do ralo chama O Banhista. Com os três abertos o tanque esvazia e ele para.
 - **Boias:** leva-se uma por vez, das quatro pilhas. Jogada na água, prende a atenção dele por 12 s.
-- **Recados:** onze nas paredes, no caminho: os dois drenos, como não ser ouvido, a boia, a porta amarela, o telefone e a saída. Cada dreno tem placa com nome, seta e símbolo.
+- **Recados:** dezessete nas paredes, no caminho: os três drenos, a escada branca, os túneis, os vãos, os tobogãs, como não ser ouvido, a boia, a porta amarela, o telefone e a saída. Cada dreno tem placa com nome, seta e símbolo.
 - **O Olho:** fica na água do tanque. Só a câmera o enxerga.
 
 ### Andar 4: Liminal Space (`liminal`)
@@ -215,6 +220,7 @@ Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenh
 | Andar | W A S D | Analógico esquerdo |
 | Olhar | Mouse | Analógico direito |
 | Correr | Shift | L3 |
+| Pular | Espaço | X |
 | Agachar | C | B |
 | Interagir | E | A |
 | Luz da câmera | F (ou mirar) | Y |
@@ -228,7 +234,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 ### 8.1 Celular (toque)
 - **Detecção:** liga sozinho em aparelho cujo ponteiro principal é o dedo (`pointer: coarse`); em Opções > Controles dá para forçar "Sempre" ou "Nunca". `?toque=1` no endereço força, para testar no computador.
 - **Joystick flutuante** na metade esquerda da tela (aparece onde o dedo toca; empurrar até a borda corre). **Arrastar na metade direita** olha ao redor. Dois dedos funcionam ao mesmo tempo.
-- **Botões:** interagir (aparece só quando há o que fazer, com o nome da ação), foto (só com a câmera), lanterna, trocar visão, agachar (liga e desliga), diário e pausa. Tamanho ajustável de 70% a 150%.
+- **Botões:** interagir (aparece só quando há o que fazer, com o nome da ação), foto (só com a câmera), lanterna, trocar visão, pular, agachar (liga e desliga; pular também levanta), diário e pausa. Tamanho ajustável de 70% a 150%.
 - **Conforto:** tela cheia e deitado no primeiro toque (quando o navegador deixa); em pé o jogo funciona com o campo de visão alargado.
 - **Desempenho:** celular começa na qualidade média, desenha em no máximo 1,25 pixel por ponto, usa MSAA 2x; o modo automático ainda baixa se passar de lento.
 - **Instalável (PWA):** manifesto, ícone original e cache offline depois da primeira visita.

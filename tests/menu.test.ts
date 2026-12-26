@@ -25,7 +25,7 @@ describe('resumo de um arquivo no menu', () => {
 
   test('partida no meio do andar 3 mostra drenos e pistas', () => {
     const save = { ...savePadrao(), tempo: 60, andar: { id: 'poolroom', estado: { valvulas: [1], pistas: [0, 2] } } };
-    expect(resumoDoArquivo(save)).toMatchObject({ emAndamento: 'poolroom', titulo: 'Andar 3 · Pool Room', detalhe: 'drenos 1/2 · pistas 2/3 · 1 min' });
+    expect(resumoDoArquivo(save)).toMatchObject({ emAndamento: 'poolroom', titulo: 'Andar 3 · Pool Room', detalhe: 'drenos 1/3 · pistas 2/3 · 1 min' });
   });
 
   test('andar desconhecido no save não quebra o menu', () => {
