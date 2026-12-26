@@ -12,7 +12,7 @@ import { braco, dentes, espasmo, farrapos, garra } from './partes';
  */
 
 /** Junta as peças paradas de um grupo numa malha por material: menos chamadas de desenho. */
-function fundir(grupo: THREE.Object3D): THREE.Group {
+export function fundir(grupo: THREE.Object3D): THREE.Group {
   grupo.updateMatrixWorld(true);
   const inverso = grupo.matrixWorld.clone().invert();
   const pecas = new Map<THREE.Material, THREE.BufferGeometry[]>();
@@ -35,7 +35,7 @@ function fundir(grupo: THREE.Object3D): THREE.Group {
 }
 
 /** Como `fundir`, mas mantém o deslocamento do próprio grupo dentro da malha. */
-const fundirSolto = (grupo: THREE.Object3D): THREE.Group => fundir(new THREE.Group().add(grupo));
+export const fundirSolto = (grupo: THREE.Object3D): THREE.Group => fundir(new THREE.Group().add(grupo));
 
 interface Rosto {
   /** Largura, altura e fundo do crânio, em metros. */
@@ -45,8 +45,11 @@ interface Rosto {
   /** Quanto a boca já é aberta em repouso (0 a 1). */
   boca: number;
   /** Sorriso largo demais, de orelha a orelha; ou goela, da base do nariz até o peito. */
-  tipo: 'sorriso' | 'goela';
+  tipo: 'sorriso' | 'goela' | 'afogado';
 }
+
+/** O sorriso do lado errado: os cantos caem até o queixo. */
+export const curvaInvertida = (x: number): number => -0.3 - 0.7 * x * x;
 
 /** Altura do sorriso em cada ponto da boca: os cantos sobem. */
 const curvaDoSorriso = (x: number): number => -0.47 + 0.62 * x * x;
@@ -61,7 +64,7 @@ const cova = (x: number, y: number, cx: number, cy: number, lx: number, ly: numb
  * Rosto esculpido numa esfera: órbitas, malares, nariz comido e a boca. O alvo de deformação 0
  * é a caça: o sorriso se arreganha ou a goela desce muito além do que uma boca humana abre.
  */
-function esculpirRosto({ medidas: [l, a, f], pele, boca, tipo }: Rosto): THREE.Mesh {
+export function esculpirRosto({ medidas: [l, a, f], pele, boca, tipo }: Rosto): THREE.Mesh {
   const g = new THREE.SphereGeometry(1, 72, 56);
   g.rotateY(Math.PI / 2); // A costura fica na nuca.
   const p = g.getAttribute('position');
@@ -76,8 +79,11 @@ function esculpirRosto({ medidas: [l, a, f], pele, boca, tipo }: Rosto): THREE.M
       const frente = Math.max(0, -z);
       const face = Math.min(1, frente * 2.2);
       const sorri = tipo === 'sorriso';
-      const olhos = sorri ? cova(x, y, -0.36, 0.18, 0.25, 0.23) + cova(x, y, 0.38, 0.15, 0.25, 0.26) : 0.42 * (cova(x, y, -0.36, 0.2, 0.3, 0.2) + cova(x, y, 0.36, 0.2, 0.3, 0.2));
-      const labio = sorri
+      const inchado = tipo === 'afogado';
+      const olhos = sorri || inchado ? cova(x, y, -0.36, 0.18, 0.25, 0.23) + cova(x, y, 0.38, 0.15, 0.25, 0.26) : 0.42 * (cova(x, y, -0.36, 0.2, 0.3, 0.2) + cova(x, y, 0.36, 0.2, 0.3, 0.2));
+      const labio = inchado
+        ? cova(x, y, 0, curvaInvertida(x) - abertura * 0.1, 0.56, 0.05 + abertura * 0.24)
+        : sorri
         ? cova(x, y, 0, curvaDoSorriso(x) - abertura * 0.04, 0.6, 0.075 + abertura * 0.1)
         : cova(x, y, 0, -0.42 - abertura * 0.06, 0.4 + abertura * 0.1, 0.2 + abertura * 0.24);
       const nariz = cova(x, y, 0, -0.1, 0.09, 0.17);
@@ -85,18 +91,20 @@ function esculpirRosto({ medidas: [l, a, f], pele, boca, tipo }: Rosto): THREE.M
       const bochecha = cova(x, y, -0.52, -0.42, 0.17, 0.26) + cova(x, y, 0.52, -0.42, 0.17, 0.26);
       const testa = cova(x, y, 0, 0.36, 0.55, 0.1);
       const rugas = Math.sin(y * 46 + Math.sin(x * 7) * 1.6) * 0.006 * (1 - olhos);
-      const fundo = 1 - face * (olhos * 0.42 + labio * 0.62 + nariz * 0.1 + bochecha * 0.13 - malar * 0.1 - testa * 0.07) + rugas;
+      const fundo = 1 - face * (olhos * 0.42 + labio * 0.62 + nariz * 0.1 + bochecha * (inchado ? -0.12 : 0.13) - malar * 0.1 - testa * 0.07) + rugas;
       // O queixo afina e, no grito, a metade de baixo escorre.
       const baixo = Math.max(0, -y - 0.1);
-      const cai = sorri ? 0.18 : 0.8;
+      const cai = sorri ? 0.18 : inchado ? 0.5 : 0.8;
       const afina = 1 - baixo * (sorri ? 0.2 : 0.12);
       saida[i * 3] = x * l * afina * (1 - 0.1 * abertura * baixo);
       saida[i * 3 + 1] = y * a - baixo * abertura * a * cai;
       saida[i * 3 + 2] = z * f * fundo;
       if (!pintar) continue;
-      const breu = Math.min(1, face * (olhos * (sorri ? 1.1 : 0.85) + labio * 1.35 + nariz * 0.5));
+      // A boca do afogado é negra já do tamanho do grito.
+      const buraco = inchado ? cova(x, y, 0, curvaInvertida(x) - 0.1, 0.55, 0.29) * 1.2 : labio;
+      const breu = Math.min(1, face * (olhos * (sorri ? 1.1 : inchado ? 1.3 : 0.85) + buraco * 1.35 + nariz * 0.5));
       const veia = Math.max(0, Math.sin(x * 19 + y * 13 + Math.sin(y * 9) * 2) - 0.86) * 2.2;
-      cor.copy(clara).multiplyScalar((1 - breu) * (1 - face * bochecha * 0.4 - veia * 0.5) * (0.82 + 0.18 * y));
+      cor.copy(clara).multiplyScalar((1 - breu) * (1 - face * bochecha * (inchado ? 0.1 : 0.4) - veia * 0.5) * (0.82 + 0.18 * y));
       cores.set([Math.max(0.002, cor.r), Math.max(0.002, cor.g), Math.max(0.002, cor.b)], i * 3);
     }
     return saida;
@@ -258,7 +266,7 @@ export function vizinho(): Modelo {
 }
 
 type Ponto3 = readonly [number, number, number];
-const fio = (pontos: readonly Ponto3[], raio: number, material: THREE.Material): THREE.Mesh =>
+export const fio = (pontos: readonly Ponto3[], raio: number, material: THREE.Material): THREE.Mesh =>
   malha(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pontos.map((p) => new THREE.Vector3(...p))), 14, raio, 5), material);
 
 /**

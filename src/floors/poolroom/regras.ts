@@ -9,10 +9,10 @@ import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Objetivo, PaginaD
 import { interativosDoAndar3, type Interativo } from './acoes';
 import { agarrou, passoBanhista, type Ruido } from './banhista';
 import { lerEstado3, type EstadoAndar3 } from './estado';
-import { CAIXAS_FIXAS, LIMITES, margens, PONTOS, quadrados, TANQUE, temAgua } from './layout';
+import { CAIXAS_FIXAS, chaoEm, LIMITES, margens, PONTOS, quadrados, TANQUE, temAgua } from './layout';
 import { objetivo3, PISTAS_3, TEXTOS_3 } from './textos';
 
-const PILARES: readonly Esconderijo[] = quadrados('P').map(({ centro }) => ({ tipo: 'quina', pos: centro, raio: 0.4 }));
+const PILARES: readonly Esconderijo[] = quadrados('P').filter((q) => chaoEm(q.centro) === 0).map(({ centro }) => ({ tipo: 'quina', pos: centro, raio: 0.4 }));
 
 /** Andar com água nas canelas cansa e atrasa. */
 const NA_AGUA = 0.7;
@@ -27,9 +27,8 @@ const PAUSA_DO_GRITO = 14;
 /** Toda a simulação do andar 3, sem nada de tela: testável e determinística. */
 export class Andar3 implements AndarSim {
   readonly id = 'poolroom';
-  /** Provisório: a música própria (pads e gotas, 66 BPM) vem junto com a cena. */
-  readonly tema = 'silencio';
-  readonly assinatura = { som: 'vulto', legenda: 'algo se mexe na água', pausa: 5 } as const;
+  readonly tema = 'poolroom';
+  readonly assinatura = { som: 'borbulha', legenda: 'algo se mexe na água', pausa: 5 } as const;
   readonly temCamera = true;
   readonly tetoBaixo = false;
   jogador: Jogador;
@@ -82,6 +81,8 @@ export class Andar3 implements AndarSim {
   }
 
   caixas(): readonly Caixa[] { return this.agua().caixas; }
+  chaoEm(p: Vec2): number { return chaoEm(p); }
+  tetoEm(): number { return 4; }
   mirar(yaw: number, pitch: number): void { this.jogador = mirarJogador(this.jogador, yaw, pitch); }
   objetivo(): Objetivo { return objetivo3(this.estado, this.zona, this.resolvido); }
 
@@ -144,7 +145,7 @@ export class Andar3 implements AndarSim {
       this.encarando = ENCARA_POR;
       this.proximoGrito = PAUSA_DO_GRITO;
       const { pos } = this.entidade;
-      eventos.push({ tipo: 'som', nome: 'grito', pos }, { tipo: 'legenda', texto: TEXTOS_3.legendaGrito, pos });
+      eventos.push({ tipo: 'som', nome: 'urro', pos }, { tipo: 'legenda', texto: TEXTOS_3.legendaGrito, pos });
     }
     const podePegar = !this.aSalvo && this.graca <= 0 && this.encarando <= 0;
     if (podePegar && agarrou(this.entidade, this.jogador.pos, CAIXAS_FIXAS)) this.capturar(eventos);
@@ -174,7 +175,7 @@ export class Andar3 implements AndarSim {
     if (this.entidade.modo === 'ausente') this.surgir(eventos);
     this.estado.valvulas = [...this.estado.valvulas, i];
     const pos = PONTOS.valvulas[i]!;
-    eventos.push({ tipo: 'som', nome: 'estrondo', pos }, { tipo: 'legenda', texto: TEXTOS_3.legendaDreno, pos });
+    eventos.push({ tipo: 'som', nome: 'dreno', pos }, { tipo: 'legenda', texto: TEXTOS_3.legendaDreno, pos });
     if (this.resolvido) {
       this.isca = this.boia = null;
       this.entidade = { ...this.entidade, modo: 'vencida', alvo: null, caminho: [], pos: PONTOS.toca };
@@ -214,7 +215,7 @@ export class Andar3 implements AndarSim {
     this.estado.comBoia = false;
     this.boia = alvo;
     this.isca = { ponto: alvo, resta: DURACAO_DA_BOIA };
-    return [{ tipo: 'som', nome: 'estrondo', pos: alvo }, { tipo: 'mensagem', texto: TEXTOS_3.jogou }, { tipo: 'salvar' }];
+    return [{ tipo: 'som', nome: 'mergulho', pos: alvo }, { tipo: 'mensagem', texto: TEXTOS_3.jogou }, { tipo: 'salvar' }];
   }
 
   irPara(zona: 'fora' | 'fundos'): Evento[] {

@@ -8,7 +8,7 @@ export interface Andar {
 export const ANDARES: readonly Andar[] = [
   { id: 'dreamcore', nome: 'Dream Core', disponivel: true },
   { id: 'backroom', nome: 'Backroom', disponivel: true },
-  { id: 'poolroom', nome: 'Pool Room', disponivel: false },
+  { id: 'poolroom', nome: 'Pool Room', disponivel: true },
   { id: 'liminal', nome: 'Liminal Space', disponivel: false },
   { id: 'kidcore', nome: 'Kid Core', disponivel: false },
   { id: 'nostalgia', nome: 'Nostalgia Core', disponivel: false },

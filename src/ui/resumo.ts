@@ -2,6 +2,7 @@ import type { Save } from '../core/save';
 import { lerEstado2, TOTAL_DE_RECADOS } from '../floors/backroom/estado';
 import { CASAS } from '../floors/dreamcore/casas';
 import { lerEstado } from '../floors/dreamcore/estado';
+import { lerEstado3 } from '../floors/poolroom/estado';
 import { andarPendente, andarPorId, numeroDoAndar } from '../floors/registro';
 
 export interface Resumo {
@@ -32,6 +33,10 @@ const PROGRESSO: Record<string, (estado: unknown) => string> = {
   backroom(bruto) {
     const e = lerEstado2(bruto);
     return `disjuntores ${e.desligados}/3 · recados ${e.recados.length}/${TOTAL_DE_RECADOS}`;
+  },
+  poolroom(bruto) {
+    const e = lerEstado3(bruto);
+    return `drenos ${e.valvulas.length}/2 · pistas ${e.pistas.length}/3`;
   },
 };
 

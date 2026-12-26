@@ -20,6 +20,8 @@ export interface AjustesCamera {
   tetoBaixo: boolean;
   /** Altura máxima da câmera num ponto, onde o teto varia. */
   tetoEm?: ((p: Vec2) => number) | undefined;
+  /** Altura do chão sob o jogador. */
+  chao?: number;
 }
 
 /** Primeira e terceira pessoa, com braço que encurta antes de atravessar paredes. */
@@ -28,6 +30,7 @@ export class CameraJogo {
   private fase = 0;
   private olhos: number = JOGADOR.olhos;
   private braco: number = DISTANCIA;
+  private chao = 0;
 
   get emTerceira(): boolean {
     return this.mistura > 0.4 && this.braco >= BRACO_MINIMO;
@@ -35,7 +38,7 @@ export class CameraJogo {
 
   /** Posição dos olhos (usada também pela fotografia). */
   primeiraPessoa(camera: THREE.PerspectiveCamera, j: Jogador): void {
-    camera.position.set(j.pos.x, this.olhos, j.pos.z);
+    camera.position.set(j.pos.x, this.chao + this.olhos, j.pos.z);
     camera.rotation.set(j.pitch, j.yaw, 0, 'YXZ');
   }
 
@@ -43,7 +46,7 @@ export class CameraJogo {
     const f = frenteDe(j.yaw);
     const d = direitaDe(j.yaw);
     const atras = DISTANCIA * Math.cos(j.pitch);
-    const desejada = Math.max(0.35, this.olhos + 0.25 - Math.sin(j.pitch) * DISTANCIA);
+    const desejada = Math.max(0.35, this.olhos + 0.25 - Math.sin(j.pitch) * DISTANCIA) + this.chao;
     // Olhando para cima a câmera desce: móvel baixo também barra.
     const barra = Math.min(1.6, desejada);
     const caixas = ajustes.caixas
@@ -56,7 +59,7 @@ export class CameraJogo {
     };
     const lugar = avancar(avancar(j.pos, d, OMBRO), v(-f.x, -f.z), atras);
     const altura = Math.min(ajustes.tetoEm?.(lugar) ?? (ajustes.tetoBaixo ? 2.7 : 6), desejada);
-    this.braco = Math.hypot(lugar.x - j.pos.x, altura - this.olhos, lugar.z - j.pos.z);
+    this.braco = Math.hypot(lugar.x - j.pos.x, altura - this.olhos - this.chao, lugar.z - j.pos.z);
     return new THREE.Vector3(lugar.x, altura, lugar.z);
   }
 
@@ -65,6 +68,8 @@ export class CameraJogo {
     this.mistura = Math.min(1, Math.max(0, this.mistura + (ajustes.terceira ? passo : -passo)));
     const alvoOlhos = j.agachado ? JOGADOR.olhosAgachado : JOGADOR.olhos;
     this.olhos += (alvoOlhos - this.olhos) * Math.min(1, dt * 12);
+    // Degrau: o corpo desce e sobe sem tranco.
+    this.chao += ((ajustes.chao ?? 0) - this.chao) * Math.min(1, dt * 9);
     this.fase += dt * j.velocidade * 3.2;
 
     this.primeiraPessoa(camera, j);

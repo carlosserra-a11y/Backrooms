@@ -168,6 +168,41 @@ export class Efeitos {
           ],
           [{ filtro: 3400, ate: 1100, dur: 1.3, vol: 0.4, atraso: 0.25 }],
         ),
+      // Bolhas que sobem: cada uma é uma nota curta que escorrega para cima.
+      borbulha: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [0, 0.13, 0.22, 0.4, 0.49, 0.71].map((atraso, i) => ({ freq: 150 + ((i * 53) % 110), ate: 390 + ((i * 97) % 210), dur: 0.12, vol: 0.2, atraso })),
+          [{ filtro: 240, ate: 520, dur: 0.9, vol: 0.12 }],
+        ),
+      // O Banhista: um urro por dentro da água, que rompe a superfície no fim.
+      urro: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 58, ate: 132, dur: 0.8, vol: 0.6, forma: 'sawtooth' },
+            { freq: 174, ate: 71, dur: 1.2, vol: 0.3, forma: 'sawtooth', atraso: 0.45 },
+            { freq: 185, ate: 66, dur: 1.2, vol: 0.28, forma: 'sawtooth', atraso: 0.45 },
+            { freq: 612, ate: 244, dur: 0.9, vol: 0.1, forma: 'square', atraso: 0.5 },
+          ],
+          [{ filtro: 260, ate: 1500, dur: 0.7, vol: 0.5 }, { filtro: 1500, ate: 420, dur: 1.1, vol: 0.5, atraso: 0.5 }],
+        ),
+      mergulho: () =>
+        this.tocarEm('efeitos', pos, [{ freq: 210, ate: 62, dur: 0.22, vol: 0.5 }, { freq: 190, ate: 470, dur: 0.14, vol: 0.2, atraso: 0.2 }], [{ filtro: 1400, ate: 520, dur: 0.5, vol: 0.6 }]),
+      // Volante enferrujado, o tampo que solta e o ralo engolindo tudo.
+      dreno: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 320, ate: 250, dur: 0.35, vol: 0.09, forma: 'sawtooth' },
+            { freq: 78, ate: 40, dur: 0.5, vol: 0.7, atraso: 0.4 },
+            ...[0.9, 1.25, 1.55, 2, 2.35].map((atraso, i) => ({ freq: 260 - i * 28, ate: 92, dur: 0.3, vol: 0.22, atraso })),
+          ],
+          [{ filtro: 620, ate: 210, dur: 2.6, vol: 0.5, atraso: 0.5 }],
+        ),
       obturador: () => this.tocarEm('efeitos', pos, [], [{ filtro: 3000, dur: 0.06, vol: 0.6 }, { filtro: 1800, dur: 0.09, vol: 0.5, atraso: 0.1 }]),
     };
     receitas[nome]();
@@ -210,8 +245,12 @@ export class Efeitos {
     this.chiado({ filtro: 260, ate: 420, dur, vol: 0.035 }, destino);
   }
 
-  passo(correndo: boolean, agachado: boolean): void {
+  passo(correndo: boolean, agachado: boolean, naAgua = false): void {
     const vol = correndo ? 0.3 : agachado ? 0.05 : 0.14;
+    if (naAgua) {
+      const tom = 230 + Math.random() * 90;
+      return this.tocarEm('efeitos', undefined, [{ freq: tom, ate: tom * 1.7, dur: 0.1, vol: vol * 0.5, atraso: 0.06 }], [{ filtro: 1100 + Math.random() * 400, ate: 480, dur: 0.24, vol: vol * 1.3 }]);
+    }
     this.tocarEm('efeitos', undefined, [], [{ filtro: 380 + Math.random() * 120, dur: 0.09, vol }]);
   }
 

@@ -15,7 +15,8 @@ export type NomeSom =
   | 'janela'
   | 'vitoria'
   | 'obturador' | 'batidas' | 'batidasLonge' | 'vulto' | 'rangido'
-  | 'zumbido' | 'disjuntor' | 'erro' | 'apagao' | 'grito' | 'guincho';
+  | 'zumbido' | 'disjuntor' | 'erro' | 'apagao' | 'grito' | 'guincho'
+  | 'borbulha' | 'urro' | 'mergulho' | 'dreno';
 
 /** O que a simulação conta para a interface, o áudio e o save. */
 export type Evento =
@@ -57,6 +58,10 @@ export interface FaseSim {
   caixas(): readonly Caixa[];
   esconderijos?(): readonly Esconderijo[];
   fresta?: Fresta | null;
+  /** Altura do chão num ponto, para andares que descem abaixo de zero. */
+  chaoEm?(p: Vec2): number;
+  /** Com os pés na água: o passo chapinha. */
+  readonly naAgua?: boolean;
 }
 
 /** O que fazer agora, sempre à vista. Cada linha pode apontar para um lugar. */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { criarRng } from '../core/rng';
 import { capsula, cone, enrugar, esfera, grupoEm, luminoso, osso, torneado } from './anatomia';
+import { banhista } from './afogado';
 import { vizinho, zumbido } from './chefes';
 import { braco, dentes, espasmo, farrapos, garra } from './partes';
 import { bloco, fosco, malha, sombraDeContato } from './malhas';
@@ -21,43 +22,6 @@ export interface Modelo {
   rosto?: THREE.Object3D;
   /** Mostra o pior de uma vez, sem esperar a animação. */
   escancarar?(): void;
-}
-
-/** 3. O Banhista: afogado, inchado, de cabelo colado na cara e boia na cintura. */
-function banhista(): Modelo {
-  const pele = fosco('#9fb6ad', { roughness: 0.25 });
-  const escuro = fosco('#06100f', { roughness: 0.2 });
-  const tronco = torneado([[0.02, 0.6], [0.34, 0.75], [0.46, 1.1], [0.36, 1.5], [0.2, 1.72], [0.05, 1.78]], pele);
-  enrugar(tronco, 0.035, 13);
-  const boia = malha(new THREE.TorusGeometry(0.52, 0.11, 14, 36), fosco('#c2547a', { roughness: 0.35 }), 0, 0.95, 0);
-  boia.rotation.x = Math.PI / 2;
-  const rng = criarRng(33);
-  const cabelo = Array.from({ length: 60 }, () => {
-    const a = rng() * Math.PI * 2;
-    return capsula(0.009, 0.35 + rng() * 0.45, escuro, Math.sin(a) * 0.16, 1.78 - rng() * 0.2, Math.cos(a) * 0.16);
-  });
-  const cabeca = grupoEm(0, 0, 0, esfera(0.19, pele, 0, 1.94, 0), ...cabelo, esfera(0.03, luminoso('#bfffee'), 0.05, 1.93, -0.19));
-  const bracos = [-1, 1].map((lado) => braco(lado, 0.42, 1.5, 0.6, pele, garra(pele, escuro, 1.1)));
-  const pernas = [-0.18, 0.18].map((x) => grupoEm(x, 0.75, 0, osso(0.7, 0.16, 0.09, pele)));
-  const gotas = Array.from({ length: 14 }, () => esfera(0.018, fosco('#cdf4ff', { roughness: 0.1, metalness: 0.4 })));
-  const grupo = grupoEm(0, 0, 0, tronco, boia, cabeca, ...bracos.map((b) => b.ombro), ...pernas, ...gotas);
-  return {
-    grupo,
-    animar(tempo, agitacao) {
-      tronco.scale.set(1 + Math.sin(tempo * 1.1) * 0.035, 1, 1 + Math.sin(tempo * 1.1) * 0.05);
-      boia.rotation.y = Math.sin(tempo * 0.5) * 0.2;
-      cabeca.rotation.z = Math.sin(tempo * 0.45) * 0.08 + espasmo(tempo, 3) * 0.12;
-      bracos.forEach(({ ombro, antebraco }, i) => {
-        ombro.rotation.x = agitacao * 1.4 + Math.sin(tempo * 0.9 + i * 3) * 0.12;
-        antebraco.rotation.x = 0.3;
-      });
-      gotas.forEach((g, i) => {
-        const queda = (tempo * 0.7 + i * 0.173) % 1;
-        const a = i * 2.4;
-        g.position.set(Math.sin(a) * 0.45, 1.6 * (1 - queda * queda), Math.cos(a) * 0.45);
-      });
-    },
-  };
 }
 
 /** 4. O Passageiro: terno impecável, rosto liso esticado e uma boca na vertical. */
@@ -350,7 +314,7 @@ export interface Ficha {
 const FICHAS_BASE: readonly Ficha[] = [
   { andar: 'Dream Core', nome: 'O Vizinho', texto: 'Bate três vezes. Só quer que você abra.', altura: 3, criar: vizinho },
   { andar: 'Backroom', nome: 'O Zumbido', texto: 'Não tem olhos. Ouve a lâmpada falhar.', altura: 2.5, criar: zumbido },
-  { andar: 'Pool Room', nome: 'O Banhista', texto: 'Ouve a água se mexer.', altura: 2.3, criar: banhista },
+  { andar: 'Pool Room', nome: 'O Banhista', texto: 'Não enxerga. Ouve a água se mexer.', altura: 2.4, criar: banhista },
   { andar: 'Liminal Space', nome: 'O Passageiro', texto: 'Só anda quando ninguém olha.', altura: 2.8, criar: passageiro },
   { andar: 'Kid Core', nome: 'O Animador', texto: 'A festa acabou. Ele não sabe.', altura: 3.4, criar: animador },
   { andar: 'Nostalgia Core', nome: 'Quem Chama Para o Jantar', texto: 'Usa a voz de quem você ama.', altura: 2.4, criar: quemChama },

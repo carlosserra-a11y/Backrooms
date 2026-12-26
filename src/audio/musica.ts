@@ -1,7 +1,7 @@
 import { camadasMusica } from '../fear/medo';
 import type { Motor } from './motor';
 
-export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'terror' | 'silencio';
+export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'terror' | 'silencio';
 
 /** Melodia original do menu: caixinha quebrada em ré menor, com o trítono rondando. */
 const TERROR = [0, null, 6, 5, null, 1, 0, null, 8, null, 7, 6, null, null, 1, null, 12, null, 11, 6, null, 5, 3, null, 1, null, 0, null, -6, null, null, null];
@@ -22,6 +22,11 @@ const CORRENTE = [
   12, null, null, 15, null, null, 14, null, 10, null, null, null, 7, null, null, null,
   12, null, null, 15, null, 19, 18, null, 14, null, null, null, 11, null, null, null,
 ];
+/** 66 BPM em colcheias. Quatro acordes suspensos que nunca resolvem e gotas soltas por cima (semitons a partir de sol). */
+const PASSO_DA_PISCINA = 60 / 66 / 2;
+const SOL_HZ = 98;
+const ONDAS = [[0, 7, 14, 21], [-4, 8, 15, 19], [-7, 5, 12, 21], [-2, 5, 10, 17]] as const;
+const GOTAS = [31, null, null, 38, null, null, null, 33, null, 26, null, null, 36, null, null, null, 29, null, null, 40, null, 38, null, null, null, null, 32, null, null, 25, null, null];
 /** Em quantos passos o zumbido vira melodia (cerca de 40 s). */
 const PASSOS_ATE_CANTAR = 80;
 
@@ -38,7 +43,7 @@ export class Musica {
 
   usarTema(tema: Tema): void {
     if (tema === this.tema) return;
-    if (this.tema === 'backroom') this.emudecer();
+    if (this.tema === 'backroom' || this.tema === 'poolroom') this.emudecer();
     this.parar();
     const ctx = this.motor.ctx;
     const saida = this.motor.saida('musica');
@@ -51,6 +56,7 @@ export class Musica {
     this.passo = 0;
     if (tema === 'terror') this.abrirTerror(volume);
     else if (tema === 'backroom') this.abrirBackroom();
+    else if (tema === 'poolroom') this.abrirPiscina();
     else if (tema === 'zumbido') this.zumbido([60, 120, 182], this.ganhos.base!, 0.05);
     else this.zumbido([55, 58.3, 82.4], this.ganhos.distorcao!, 0.09, 'sawtooth');
   }
@@ -207,6 +213,57 @@ export class Musica {
     this.nos.push(lfo, alcance);
   }
 
+  /** Eco comprido de sala azulejada e, para o medo, um grave que ondula debaixo d'água. */
+  private abrirPiscina(): void {
+    const ctx = this.motor.ctx!;
+    const { volume, base, distorcao } = this.ganhos;
+    volume!.gain.setValueAtTime(0.0001, ctx.currentTime);
+    const atraso = ctx.createDelay(2);
+    atraso.delayTime.value = PASSO_DA_PISCINA * 1.5;
+    const volta = ctx.createGain();
+    volta.gain.value = 0.62;
+    const abafado = ctx.createBiquadFilter();
+    abafado.type = 'lowpass';
+    abafado.frequency.value = 2300;
+    atraso.connect(abafado).connect(volta).connect(atraso);
+    abafado.connect(base!);
+    this.nos.push(atraso, volta, abafado);
+    this.eco = atraso;
+    this.zumbido([49, 49.6, 69.3, 73.4], distorcao!, 0.12, 'sawtooth');
+  }
+
+  /** Acorde que enche e esvazia como maré. */
+  private onda(freq: number, quando: number, desafino: number): void {
+    const ctx = this.motor.ctx!;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, quando);
+    g.gain.linearRampToValueAtTime(0.045, quando + 2.4);
+    g.gain.linearRampToValueAtTime(0.0001, quando + 8.4);
+    g.connect(this.ganhos.base!);
+    for (const afino of [desafino, desafino - 9]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      osc.detune.value = afino;
+      osc.connect(g);
+      osc.start(quando);
+      osc.stop(quando + 8.5);
+    }
+  }
+
+  private passoDaPiscina(quando: number): void {
+    const { base, pulso } = this.ganhos;
+    const bambo = Math.sin(this.passo * 0.21) * 9;
+    if (this.passo % 16 === 0) for (const grau of ONDAS[(this.passo / 16) % ONDAS.length]!) this.onda(SOL_HZ * 2 ** (grau / 12), quando, bambo);
+    const gota = GOTAS[this.passo % GOTAS.length];
+    if (gota !== null && gota !== undefined) {
+      const freq = SOL_HZ * 2 ** (gota / 12);
+      for (const [destino, vol] of [[base!, 0.05], [this.eco!, 0.09]] as const) this.tom(destino, freq, quando, 0.5, vol, bambo);
+    }
+    if (this.passo % 2 === 0) this.tom(pulso!, 49, quando, 0.4, 0.5);
+    if (this.passo % 4 === 3) this.tom(pulso!, 73, quando, 0.18, 0.16);
+  }
+
   /** Nota que cresce devagar, com timbre de reator: parece sair da própria lâmpada. */
   private corrente(destino: AudioNode, freq: number, quando: number, vol: number, desafino: number): void {
     const ctx = this.motor.ctx!;
@@ -251,13 +308,14 @@ export class Musica {
       this.agendar(t, PASSO_DO_TERROR, (quando) => this.passoDoTerror(quando));
       return;
     }
-    if (this.tema !== 'dreamcore' && this.tema !== 'backroom') return;
+    if (this.tema !== 'dreamcore' && this.tema !== 'backroom' && this.tema !== 'poolroom') return;
     const c = camadasMusica(medo);
     this.ganhos.volume!.gain.setTargetAtTime(c.volume, t, 0.1);
     this.ganhos.base!.gain.setTargetAtTime(c.base, t, 0.1);
     this.ganhos.pulso!.gain.setTargetAtTime(c.pulso, t, 0.1);
     this.ganhos.distorcao!.gain.setTargetAtTime(c.distorcao * (0.4 + 0.6 * psicodelia), t, 0.1);
     if (this.tema === 'backroom') this.agendar(t, PASSO_DO_BACKROOM, (quando) => this.passoDoBackroom(quando));
+    else if (this.tema === 'poolroom') this.agendar(t, PASSO_DA_PISCINA, (quando) => this.passoDaPiscina(quando));
     else this.agendar(t, BATIDA / 2, (quando) => this.tocarPasso(quando));
   }
 
@@ -270,7 +328,7 @@ export class Musica {
     }
   }
 
-  /** Larga os sons do andar 2 sumindo por uns 4 s, em vez de cortar: o silêncio chega aos poucos. */
+  /** Larga os sons do andar sumindo por uns 4 s, em vez de cortar: o silêncio chega aos poucos. */
   private emudecer(): void {
     const t = this.motor.ctx!.currentTime;
     const { nos } = this;

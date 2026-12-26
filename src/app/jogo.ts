@@ -303,7 +303,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   }
 
   /** Som de quando não há mais perigo: o andar das salas amarelas termina em silêncio. */
-  const temaDaCalma = () => (andarAtual()?.id === 'backroom' ? 'silencio' : 'zumbido');
+  const temaDaCalma = () => (andarAtual()?.id === 'dreamcore' || !andarAtual() ? 'zumbido' : 'silencio');
 
   function jogar(): void {
     estado = 'jogando';
@@ -581,6 +581,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
         caixas: sim.caixas(),
         balanco: opcoes.balanco,
         tremor: opcoes.tremor ? medo : 0,
+        chao: sim.chaoEm?.(sim.jogador.pos) ?? 0,
         tetoBaixo: andar ? andar.tetoBaixo : true,
         tetoEm: andar?.tetoEm ? (p) => andar.tetoEm!(p) : undefined,
       });

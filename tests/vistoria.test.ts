@@ -233,17 +233,17 @@ describe('passagem de andar', () => {
   });
 
   test('vencer o último andar que existe mostra o fim e não trava', async () => {
-    const jogo = await ligarJogo({ ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'backroom', estado: VENCIDO } });
+    const jogo = await ligarJogo({ ...savePadrao(), concluidos: ['dreamcore', 'backroom'], andar: { id: 'poolroom', estado: VENCIDO } });
     jogo.clicar('Continuar');
     sairDoAndar(jogo);
     expect(jogo.estado()).toBe('fim');
-    expect(jogo.salvo()).toMatchObject({ concluidos: ['dreamcore', 'backroom'], andar: null });
+    expect(jogo.salvo()).toMatchObject({ concluidos: ['dreamcore', 'backroom', 'poolroom'], andar: null });
     jogo.clicar('Voltar ao menu');
     expect(jogo.estado()).toBe('menu');
   });
 
   test('save apontando para um andar que ainda não existe não quebra', async () => {
-    const save = { ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'poolroom', estado: {} } };
+    const save = { ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'liminal', estado: {} } };
     expect(resumoDoArquivo(save).titulo).toContain('Andar 2');
     const jogo = await ligarJogo(save);
     jogo.clicar('Continuar');

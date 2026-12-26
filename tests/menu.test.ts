@@ -23,8 +23,13 @@ describe('resumo de um arquivo no menu', () => {
     expect(resumoDoArquivo(save)).toMatchObject({ emAndamento: 'backroom', titulo: 'Andar 2 · Backroom', detalhe: 'disjuntores 1/3 · recados 2/12 · 2 min' });
   });
 
+  test('partida no meio do andar 3 mostra drenos e pistas', () => {
+    const save = { ...savePadrao(), tempo: 60, andar: { id: 'poolroom', estado: { valvulas: [1], pistas: [0, 2] } } };
+    expect(resumoDoArquivo(save)).toMatchObject({ emAndamento: 'poolroom', titulo: 'Andar 3 · Pool Room', detalhe: 'drenos 1/2 · pistas 2/3 · 1 min' });
+  });
+
   test('andar desconhecido no save não quebra o menu', () => {
-    for (const id of ['constructor', 'poolroom', 'nada']) {
+    for (const id of ['constructor', 'liminal', 'nada']) {
       expect(resumoDoArquivo({ ...savePadrao(), andar: { id, estado: null } }).vazio).toBe(true);
     }
   });
@@ -35,7 +40,7 @@ describe('resumo de um arquivo no menu', () => {
   });
 
   test('venceu tudo que existe', () => {
-    const save = { ...savePadrao(), concluidos: ['dreamcore', 'backroom'], tempo: 60 };
+    const save = { ...savePadrao(), concluidos: ['dreamcore', 'backroom', 'poolroom'], tempo: 60 };
     expect(resumoDoArquivo(save)).toEqual({ vazio: false, vencido: true, titulo: 'Todos os andares vencidos', detalhe: '1 min' });
   });
 
@@ -170,12 +175,12 @@ describe('telas do menu', () => {
   test('a galeria só diz "próxima atualização" para andar que ainda não existe', () => {
     const m = montar();
     m.clicar('Galeria');
-    const avisos = Array.from({ length: 4 }, () => {
+    const avisos = Array.from({ length: 5 }, () => {
       const tem = m.texto().includes('próxima atualização');
       m.clicar('Próxima');
       return tem;
     });
-    expect(avisos).toEqual([false, false, false, true]);
+    expect(avisos).toEqual([false, false, false, false, true]);
   });
 
   test('trocar de andar com partida no meio pede confirmação', () => {
@@ -190,8 +195,8 @@ describe('telas do menu', () => {
 
   test('o fim aponta o primeiro andar que ainda não existe', () => {
     const m = montar();
-    m.telas.fim('Andar 2');
-    expect(m.texto()).toContain('Andar 2 vencido');
-    expect(m.texto()).toContain('andar 3, Pool Room');
+    m.telas.fim('Andar 3');
+    expect(m.texto()).toContain('Andar 3 vencido');
+    expect(m.texto()).toContain('andar 4, Liminal Space');
   });
 });

@@ -176,7 +176,7 @@ function criarRelogios(obra: ReturnType<typeof criarObra>, ordem: readonly numbe
 }
 
 /** Telefone vermelho de disco, com gancho e fio em espiral. */
-function telefone(c: Canto): void {
+export function telefone(c: Canto): void {
   const vermelho = '#a5141f';
   c.caixa(0.24, 0.05, 0.22, vermelho, 0, 0.73, 0);
   c.caixa(0.2, 0.06, 0.15, vermelho, 0, 0.77, -0.02, 'liso', [0.35, 0, 0]);

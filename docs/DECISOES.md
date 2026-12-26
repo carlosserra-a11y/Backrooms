@@ -40,6 +40,12 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **O Zumbido não some mais durante a caçada.** Existir só debaixo de cada lâmpada ruim parecia defeito. Ele escurece as lâmpadas em volta, em degraus, sem piscar.
 - **"Reiniciar andar" pergunta antes.** Um clique errado apagava o progresso do andar.
 
+## Andar 3
+- **Água por conta, sem espelho de verdade.** Um reflexo real desenharia a cena duas vezes e pesaria em computador fraco. A água calcula onde ficam os painéis do teto e desenha só o brilho deles.
+- **O corpo desce.** Um chão liso com água pintada por cima parecia cenário. A colisão continua plana; só câmera e personagem mudam de altura, com suavidade.
+- **Escorregadores e escada têm colisão, inclusive para O Banhista.** Atravessar um pilar foi o tipo de defeito apontado no chefe do andar 2.
+- **Meia-luz na caçada, nunca preto.** O susto precisa do escuro, mas o jogador precisa ver por onde fugir.
+
 ## Pontos de atenção
 - **Publicação:** no plano gratuito, o GitHub Pages exige repositório público. Se ele for privado, publicamos pela Vercel.
 - **Nome:** o dono escolheu "Backroom". O termo é usado por muitos jogos e por um filme da A24, então fica difícil de achar na busca e pode gerar confusão com o filme. Vale rever antes de publicar em loja.

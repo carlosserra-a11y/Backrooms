@@ -105,7 +105,7 @@ describe('O Banhista', () => {
       eventos.push(...a.atualizar(DT, { ...parado, frente: 0.01 + 0.05, lado: 0 }));
       if (a.estado.capturas) pegoEm = i * DT;
     }
-    expect(eventos.some((e) => e.tipo === 'som' && e.nome === 'grito')).toBe(true);
+    expect(eventos.some((e) => e.tipo === 'som' && e.nome === 'urro')).toBe(true);
     expect(pegoEm).toBeGreaterThan(1);
   });
 

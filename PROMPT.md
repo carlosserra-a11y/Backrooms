@@ -132,15 +132,17 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **O Olho:** está no céu, acima do buraco. Só a câmera o enxerga: chegue perto do buraco e fotografe para cima. O Zumbido também aparece em foto, se estiver existindo na hora.
 
 ### Andar 3: Pool Room (`poolroom`)
-- **Visual:** azulejos brancos, água verde-azulada, arcos, escada em espiral, escorregadores rosa e azul, boias, cogumelos gigantes em um jardim aquático noturno, vestiário, poço escuro com escada circular.
+- **Visual:** azulejos brancos com uma faixa azul, água verde-azulada com reflexo dançando no teto e nas paredes, arcos fundos, escada em espiral que sobe para um buraco preto, escorregadores rosa e azul, boias, vestiário com um armário faltando na contagem. A oeste e a leste, dois jardins aquáticos onde é sempre noite: estrelas, lua, vitórias-régias e cogumelos gigantes acesos.
+- **Altura de verdade:** o jogador desce 40 cm na água rasa. O tanque tem rampa ao sul, fundo a 1,7 m e uma escada que sobe até a saída; uma mureta deixa entrar só pelo meio.
 - **Música:** pads aquáticos e gotas em eco, 66 BPM.
-- **Entidade: O Banhista.** Nada sob a água e segue o barulho.
+- **Entidade: O Banhista.** Afogado antigo de maiô listrado, boia de criança na cintura, cabelo na cara, olhos de leite e boca caída. É cego e segue o barulho. Rondando, só aparecem as costas e o cabelo; ao ouvir você ele se levanta, urra e a piscina inteira cai a meia-luz, sem piscar e sem ficar preta.
 - **Como vencer (silêncio e nível da água):** andar sem correr, abrir 2 válvulas de dreno e esvaziar o tanque onde ele está. Boias servem de isca: jogue uma e ele vai atrás.
-- **Situação:** regras, planta e testes prontos em `src/floors/poolroom/`. Faltam a cena 3D, a música e os recados; até lá o andar fica fechado no menu.
 - **Planta:** 22 × 22 quadrados de 2 m. Chega-se pelo sul; os drenos ficam a noroeste e a nordeste, depois da água rasa. A saída fica atrás do tanque, ao norte: só se chega nela com o tanque seco.
 - **Barulho:** correndo na água ele ouve a 22 m; andando, a 7 m; correndo no seco, a 9 m. Agachado não faz barulho. Na água anda-se 30% mais devagar.
 - **Drenos:** cada um seca uma metade da água e aquele lado fica seguro, mas o ronco do ralo chama O Banhista. Com os dois abertos o tanque esvazia e ele para.
 - **Boias:** leva-se uma por vez, das quatro pilhas. Jogada na água, prende a atenção dele por 12 s.
+- **Recados:** onze nas paredes, no caminho: os dois drenos, como não ser ouvido, a boia, a porta amarela, o telefone e a saída. Cada dreno tem placa com nome, seta e símbolo.
+- **O Olho:** fica na água do tanque. Só a câmera o enxerga.
 
 ### Andar 4: Liminal Space (`liminal`)
 - **Visual:** shopping fechado com teto pintado de céu, cidade em miniatura dentro de um prédio vista por uma janela, vagão de trem parado acima das nuvens, parquinho interno apagado, cama no meio do campo, porta preta sozinha no gramado, escada para uma porta no alto de um muro.
@@ -335,7 +337,7 @@ Regras:
 | 0 | Projeto, renderização, movimento, colisão, câmeras 1ª/3ª, opções básicas | Ando em uma sala de teste a 60 fps e troco de câmera |
 | 1 | Menu, Sala Zero, porta, corredor de transição, salvamento | Começo o jogo e atravesso a porta sem tela de carregamento |
 | 2 | **Andar 1 completo**: entidade, medo, música, Sala dos Fundos, pistas, diário, câmera instantânea | Jogo do começo ao fim sem erro e **sinto apreensão** |
-| 3 | Andares 2 e 3. **Em andamento:** andar 2 em construção, aguardando o teste do dono; o andar 3 só começa depois | Os dois terminam, com salvamento |
+| 3 | Andares 2 e 3. **Em andamento:** andares 2 e 3 prontos, aguardando o teste do dono no andar 3 | Os dois terminam, com salvamento |
 | 4 | Andares 4, 5 e 6 | Idem |
 | 5 | Andares 7, 8 e 9 | Idem |
 | 6 | Andares 10 e 11, finais | Jogo inteiro do começo ao fim |

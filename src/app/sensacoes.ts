@@ -20,7 +20,7 @@ export function criarSensacoes(efeitos: Efeitos) {
     passo = j.movendo ? passo + dt * j.velocidade : 0;
     if (passo > 1.7) {
       passo = 0;
-      efeitos.passo(j.correndo, j.agachado);
+      efeitos.passo(j.correndo, j.agachado, sim.naAgua);
     }
     coracao -= dt;
     if (sim.medo > 0.35 && coracao <= 0) {

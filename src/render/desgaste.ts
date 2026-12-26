@@ -164,11 +164,23 @@ export interface LuzDoAndar {
 
 const JA_ILUMINADO = 'luzPorMapa';
 
+/** O que muda de um andar para outro. Sem nada, vale a sala amarela de forro baixo. */
+export interface AjusteDaLuz {
+  /** Altura do forro, em metros. */
+  teto?: number;
+  /** Cor da luz e do mínimo no escuro, em GLSL (pode usar `vLuzPonto`). */
+  tom?: string;
+  minimo?: string;
+  /** O chão desce abaixo de zero e continua recebendo a luz das lâmpadas. */
+  fundo?: boolean;
+}
+
 /**
  * Troca a luz ambiente do material pela do mapa: uma leitura de textura por ponto no
  * lugar de dezenas de lâmpadas. Fora da área do mapa, o material continua como era.
  */
-export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: M, luz: LuzDoAndar): M {
+export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: M, luz: LuzDoAndar, ajuste: AjusteDaLuz = {}): M {
+  const { teto = 2.8, tom = 'vec3(1.0, 0.975, 0.85)', minimo = 'vec3(0.05, 0.047, 0.038)', fundo = false } = ajuste;
   if (material.userData[JA_ILUMINADO]) return material;
   material.userData[JA_ILUMINADO] = true;
   const antes = material.onBeforeCompile;
@@ -220,9 +232,9 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
         float lzPiso = step(0.7, lzFace.y) * step(-0.02, lzY) * step(lzY, 0.06);
         {
           vec2 a = step(claraboia.xy, vLuzPonto.xz) * step(vLuzPonto.xz, claraboia.zw);
-          float acima = smoothstep(2.82, 3.3, lzY);
+          float acima = smoothstep(${num(teto + 0.02)}, ${num(teto + 0.5)}, lzY);
           lzForca = mix(lzForca, mix(lzForca * 0.22, luzDeCima, a.x * a.y), acima);
-          lzForca = mix(luzDeBaixo * exp(lzY * 0.1), lzForca, smoothstep(-0.4, -0.03, lzY));
+          ${fundo ? 'lzForca *= exp(min(lzY + 0.4, 0.0) * 0.45);' : 'lzForca = mix(luzDeBaixo * exp(lzY * 0.1), lzForca, smoothstep(-0.4, -0.03, lzY));'}
           // Trilha: pelo amassado e encardido onde se passa sempre.
           float trilha = max(lzMapa.a - 0.5, 0.0) * 2.0 * lzPiso * lzArea;
           diffuseColor.rgb *= mix(vec3(1.0), vec3(0.7, 0.66, 0.58), trilha);
@@ -236,10 +248,10 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
           vec3 de = normalize(vec3(lzMapa.gb * 2.0 - 1.0, 0.75).xzy);
           float total = lzForca * (0.38 + 0.78 * max(dot(n, de), 0.0));
           float parede = 1.0 - step(0.5, abs(lzFace.y));
-          float quina = 1.0 - 0.34 * exp(-max(lzY, 0.0) * 6.0) - 0.22 * exp(-max(2.8 - lzY, 0.0) * 7.0);
-          total *= mix(1.0, quina, parede * step(0.0, lzY) * step(lzY, 2.8));
+          float quina = 1.0 - 0.34 * exp(-max(lzY, 0.0) * 6.0) - 0.22 * exp(-max(${num(teto)} - lzY, 0.0) * 7.0);
+          total *= mix(1.0, quina, parede * step(0.0, lzY) * step(lzY, ${num(teto)}));
           total *= 1.0 - max(0.5 - lzMapa.a, 0.0) * 1.5 * lzPiso;
-          irradiance = mix(irradiance, (vec3(1.0, 0.975, 0.85) * total + vec3(0.05, 0.047, 0.038)) * PI, lzArea);
+          irradiance = mix(irradiance, (${tom} * total + ${minimo}) * PI, lzArea);
           iblIrradiance *= 1.0 - lzArea;
           radiance *= mix(1.0, min(lzForca, 1.4), lzArea);
         }`,
@@ -254,13 +266,13 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
         #endif`,
       );
   };
-  material.customProgramCacheKey = () => `${chave}:mapa`;
+  material.customProgramCacheKey = () => `${chave}:mapa${Object.keys(ajuste).length ? JSON.stringify(ajuste) : ''}`;
   return material;
 }
 
 /** Ilumina pelo mapa tudo o que há num grupo, inclusive peças feitas por outros módulos. */
-export function iluminarGrupo(grupo: THREE.Object3D, luz: LuzDoAndar): void {
+export function iluminarGrupo(grupo: THREE.Object3D, luz: LuzDoAndar, ajuste?: AjusteDaLuz): void {
   grupo.traverse((objeto) => {
-    for (const m of [(objeto as THREE.Mesh).material].flat()) if (m instanceof THREE.MeshStandardMaterial) iluminarPorMapa(m, luz);
+    for (const m of [(objeto as THREE.Mesh).material].flat()) if (m instanceof THREE.MeshStandardMaterial) iluminarPorMapa(m, luz, ajuste);
   });
 }
