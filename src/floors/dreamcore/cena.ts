@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import { concluir, type EmFatias } from '../../core/fatias';
 import { bloco, fosco, malha } from '../../render/malhas';
 import { criarProtagonista, criarVizinho } from '../../render/personagens';
+import { semVestir } from '../../render/traje';
 import { criarObra } from '../../render/obra';
 import { portaDeMadeira } from '../../render/fluorescente';
 import { acabado } from '../../render/superficies';
@@ -98,20 +100,28 @@ function luzes(scene: THREE.Scene) {
   };
 }
 
-export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje: CorDoTraje) {
+/** `comCorpo`: o fundo do menu nunca mostra o protagonista. */
+export function* montarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje: CorDoTraje, comCorpo = true): EmFatias<CenaDeFase> {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#dcaeb4', 28, 210);
-  const mundo = criarMundo();
-  const casas = criarCasas();
+  const mundo = yield* criarMundo();
+  yield;
+  const casas = yield* criarCasas();
+  yield;
   const fundos = criarFundos();
+  yield;
   const recados = criarRecados();
-  const protagonista = criarProtagonista(traje);
+  yield;
+  const protagonista = comCorpo ? criarProtagonista(traje) : semVestir(() => criarProtagonista(traje));
+  yield;
   const vizinho = criarVizinho();
+  yield;
   const seguirSombra = luzes(scene);
   const coisas = objetos(scene);
   scene.add(mundo.grupo, casas.grupo, casas.luzes, fundos.grupo, fundos.luz, recados.grupo, protagonista.grupo, vizinho.grupo);
   protagonista.grupo.visible = false;
 
+  yield;
   dividirMateriais([mundo.grupo, casas.grupo, fundos.grupo, coisas.assento]);
   /** A Sala dos Fundos e a vila nunca se veem: desenha uma ou outra. */
   const mostrarLugar = (): void => {
@@ -143,3 +153,6 @@ export function criarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje: C
   };
   return cena;
 }
+
+export const criarCenaDreamcore = (andar: Andar1, camera: THREE.Camera, traje: CorDoTraje): CenaDeFase =>
+  concluir(montarCenaDreamcore(andar, camera, traje));

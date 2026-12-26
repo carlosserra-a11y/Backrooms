@@ -34,6 +34,8 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **Luzes sem regularidade no andar 2.** É o que as fontes contam do filme e da foto; grade certinha parece escritório comum.
 - **Setor apagado é seguro.** O Zumbido vive da luz que falha; sem luz, ele não existe. Isso inverte o medo do escuro e ensina a regra do andar.
 - **O próximo andar é preparado antes da porta.** Montar tudo na hora de atravessar congelava a imagem em computador fraco.
+- **Lanterna sempre na cena, com força zero quando apagada.** Ligar e desligar a luz de verdade obrigava a compilar todos os shaders duas vezes, com trancos de até 0,6 s.
+- **"Reiniciar andar" pergunta antes.** Um clique errado apagava o progresso do andar.
 
 ## Pontos de atenção
 - **Publicação:** no plano gratuito, o GitHub Pages exige repositório público. Se ele for privado, publicamos pela Vercel.

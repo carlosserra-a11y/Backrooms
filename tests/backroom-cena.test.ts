@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { expect, test, vi } from 'vitest';
+import { concluir } from '../src/core/fatias';
 import { criarRng } from '../src/core/rng';
 import { criarArquitetura } from '../src/floors/backroom/cena-arquitetura';
 import { criarMobilia } from '../src/floors/backroom/cena-mobilia';
@@ -52,8 +53,8 @@ const pincel: unknown = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPri
 vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => pincel }) });
 
 const andar = new Andar2(criarRng(5));
-const arquitetura = criarArquitetura();
-const mobilia = criarMobilia(arquitetura.luz);
+const arquitetura = concluir(criarArquitetura());
+const mobilia = concluir(criarMobilia(arquitetura.luz));
 const cena = new THREE.Group().add(arquitetura.grupo, mobilia.grupo);
 const girar = (segundos: number): void => {
   for (let i = 0; i < segundos * 30; i++) arquitetura.atualizar(1 / 30, i / 30, andar);

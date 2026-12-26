@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
+import { concluir } from '../src/core/fatias';
 import { dist, v, yawPara, type Vec2 } from '../src/core/math';
 import { acharCaminho } from '../src/core/nav';
 import { criarRng } from '../src/core/rng';
@@ -9,6 +10,8 @@ import { criarCasas } from '../src/floors/dreamcore/cena-casas';
 import { PONTOS } from '../src/floors/dreamcore/layout';
 import { Andar1 } from '../src/floors/dreamcore/regras';
 import type { Evento } from '../src/floors/tipos';
+
+type Casas = ReturnType<typeof criarCasas> extends Generator<undefined, infer T> ? T : never;
 
 // A cena é conferida sem navegador: as texturas viram imagens vazias.
 vi.mock('../src/render/superficies', () => ({
@@ -151,9 +154,9 @@ describe('esconderijo', () => {
 });
 
 describe('cena das casas', () => {
-  let casas: ReturnType<typeof criarCasas>;
+  let casas: Casas;
   const camera = new THREE.PerspectiveCamera();
-  beforeAll(() => void (casas = criarCasas()));
+  beforeAll(() => void (casas = concluir(criarCasas())));
 
   const olharDe = (andar: Andar1, pos: Vec2): void => {
     teleportar(andar, pos);

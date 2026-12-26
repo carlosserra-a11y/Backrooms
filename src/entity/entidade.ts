@@ -165,7 +165,8 @@ const velocidadeDe = (modo: Modo): number =>
 /** Entalada por tempo demais: reaparece longe, fora de vista. */
 function desentalar(e: Entidade, ctx: ContextoEntidade): Entidade {
   let pos = pontoAberto(ctx);
-  for (let i = 0; i < 50 && dist(pos, ctx.jogador.pos) < 20; i++) pos = pontoAberto(ctx);
+  const aVista = (): boolean => dist(pos, ctx.jogador.pos) < 20 || temLinhaDeVisao(ctx.jogador.pos, pos, ctx.caixas);
+  for (let i = 0; i < 50 && aVista(); i++) pos = pontoAberto(ctx);
   return { ...mudar(e, 'rondando', null), pos, presaPor: 0 };
 }
 

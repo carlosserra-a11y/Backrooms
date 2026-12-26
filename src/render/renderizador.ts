@@ -10,7 +10,7 @@ import type { Qualidade } from '../core/save';
 import { limiteDeResolucao, nivelInicial } from '../core/toque';
 import { SHADER_DO_MEDO } from './shader';
 
-type Nivel = Exclude<Qualidade, 'auto'>;
+export type Nivel = Exclude<Qualidade, 'auto'>;
 
 const NIVEIS: Record<Nivel, { escala: number; bloom: boolean; sombra: number }> = {
   baixo: { escala: 0.7, bloom: false, sombra: 0 },
@@ -22,13 +22,13 @@ const ORDEM: Nivel[] = ['baixo', 'medio', 'alto', 'ultra'];
 
 export const SEGUNDOS_PARA_BAIXAR = 4;
 const QUADRO_LENTO = 1 / 45;
-/** Daqui para cima é janela escondida ou carregamento, não falta de placa de vídeo. */
-const ENGASGADA = 0.09;
 
+/** Engasgo solto se perde entre quadros bons; placa fraca (mesmo a 8 fps) soma até baixar. */
 export function contarLentidao(acumulado: number, dt: number): number {
-  if (dt >= ENGASGADA) return acumulado;
   return dt > QUADRO_LENTO ? acumulado + dt : Math.max(0, acumulado - dt);
 }
+
+const umQuadro = (): Promise<unknown> => new Promise((r) => requestAnimationFrame(r));
 
 /** Trabalho em fatias: `yield` devolve o quadro; uma promessa pede para esperar por ela. */
 export type Trabalho = Generator<Promise<unknown> | undefined, void>;
@@ -107,13 +107,17 @@ export class Renderizador {
   /** Falso enquanto um andar é preparado: essa lentidão é passageira. */
   vigiar = true;
   private baixando = false;
+  /** Avisa que o automático precisou baixar, para começar assim da próxima vez. */
+  aoBaixar: (nivel: Nivel) => void = () => {};
 
   /** `celular`: aparelho de toque. Começa mais leve e desenha em resolução menor. */
   constructor(
     readonly canvas: HTMLCanvasElement,
     private readonly celular = false,
+    /** Onde o automático parou da última vez neste aparelho. */
+    private aprendido: Nivel | null = null,
   ) {
-    this.nivel = nivelInicial(celular);
+    this.nivel = aprendido ?? nivelInicial(celular);
     this.webgl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.type = THREE.PCFShadowMap;
@@ -208,18 +212,18 @@ export class Renderizador {
     this.iluminar(scene, reflexo);
   }
 
-  /** `extras`: o que só entra na cena durante o jogo. `luz`: uma luz que o jogador ainda pode acender. */
-  *prepararShaders(scene: THREE.Scene, extras: readonly THREE.Object3D[] = [], luz?: THREE.Light): Trabalho {
-    if (!luz) this.ajustarCena(scene);
+  /** `luz`: a que chega com a câmera. `extras`: o que só entra na cena durante o jogo. */
+  *prepararShaders(scene: THREE.Scene, luz: THREE.Light, extras: readonly THREE.Object3D[] = []): Trabalho {
+    this.ajustarCena(scene);
     const vistos = new Set<string>();
     const unicas = desenhaveisDe([scene, ...extras]).filter((m) => {
       const chave = `${materiaisDe(m).map((x) => x.id)}|${m instanceof THREE.InstancedMesh ? Number(m.instanceColor !== null) : ''}`;
       return !vistos.has(chave) && Boolean(vistos.add(chave));
     });
-    for (let i = 0; i < unicas.length; i += 2) {
-      if (luz) scene.add(luz);
-      this.pedirShaders(scene, unicas.slice(i, i + 2));
-      luz?.removeFromParent();
+    for (const malha of unicas) {
+      scene.add(luz);
+      this.pedirShaders(scene, [malha]);
+      luz.removeFromParent();
       yield;
     }
     yield* this.estrearProgramas();
@@ -238,8 +242,9 @@ export class Renderizador {
   }
 
   /** Desenha a cena num canto invisível, poucas malhas por vez: sobem as geometrias e o mapa de sombra. */
-  *aquecer(scene: THREE.Scene): Trabalho {
+  *aquecer(scene: THREE.Scene, luz: THREE.Light): Trabalho {
     const malhas: ComMaterial[] = [];
+    luz.layers.enable(CAMADA_DE_AQUECIMENTO);
     scene.traverseVisible((o) => {
       // As luzes ficam nas duas camadas: com outra conta de luzes os shaders seriam outros.
       if (o instanceof THREE.Light && o.layers.test(this.camera.layers)) o.layers.enable(CAMADA_DE_AQUECIMENTO);
@@ -252,7 +257,9 @@ export class Renderizador {
         m.layers.enable(CAMADA_DE_AQUECIMENTO);
         m.frustumCulled = false;
       }
+      scene.add(luz);
       this.noEnsaio(() => this.webgl.render(scene, this.sonda));
+      luz.removeFromParent();
       lote.forEach((m, n) => {
         m.layers.disable(CAMADA_DE_AQUECIMENTO);
         m.frustumCulled = recorte[n]!;
@@ -263,7 +270,7 @@ export class Renderizador {
 
   definirQualidade(qualidade: Qualidade): void {
     this.automatico = qualidade === 'auto';
-    this.nivel = qualidade === 'auto' ? nivelInicial(this.celular) : qualidade;
+    this.nivel = qualidade === 'auto' ? (this.aprendido ?? nivelInicial(this.celular)) : qualidade;
     this.aplicarNivel();
   }
 
@@ -330,7 +337,7 @@ export class Renderizador {
     const atual = ORDEM.indexOf(this.nivel);
     if (this.quadrosLentos < SEGUNDOS_PARA_BAIXAR || atual === 0) return;
     this.quadrosLentos = 0;
-    void this.baixarPara(ORDEM[atual - 1]!);
+    void this.baixarPara(ORDEM[atual - 1]!).finally(() => (this.baixando = false));
   }
 
   /** Tirar as sombras troca todos os shaders: compila os novos antes, com o jogo andando. */
@@ -340,16 +347,27 @@ export class Renderizador {
       this.baixando = true;
       const { scene } = this.passeCena;
       const malhas = desenhaveisDe([scene]);
-      this.webgl.shadowMap.enabled = false;
-      this.pedirShaders(scene, malhas);
-      this.webgl.shadowMap.enabled = true;
-      this.pedirShaders(scene, malhas); // Volta aos atuais, que já existem, até os novos ficarem prontos.
+      // Se o jogador escolher outra qualidade no meio, para na hora: ligar a sombra de volta seria desfazer a escolha.
+      const vale = (): boolean => this.automatico && this.nivel === antigo && this.passeCena.scene === scene;
+      for (let i = 0; i < malhas.length && vale(); i += 2) {
+        const lote = malhas.slice(i, i + 2);
+        this.webgl.shadowMap.enabled = false;
+        this.pedirShaders(scene, lote);
+        this.webgl.shadowMap.enabled = true;
+        this.pedirShaders(scene, lote); // Volta aos atuais, que já existem, até os novos ficarem prontos.
+        await umQuadro();
+      }
       await Promise.race([this.programasProntos(), new Promise((r) => setTimeout(r, 8000))]);
+      const estreia = this.estrearProgramas();
+      estreia.next(); // A espera já aconteceu acima.
+      while (!estreia.next().done) await umQuadro();
       this.baixando = false;
     }
     // O jogador pode ter escolhido outra qualidade enquanto isso.
     if (!this.automatico || this.nivel !== antigo) return;
     this.nivel = novo;
+    this.aprendido = novo;
+    this.aoBaixar(novo);
     this.aplicarNivel();
   }
 

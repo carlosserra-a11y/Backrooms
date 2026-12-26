@@ -271,7 +271,7 @@ function criarRecados(): THREE.Object3D | null {
   );
 }
 
-export function criarObjetos(andar: Andar2) {
+export function* criarObjetos(andar: Andar2) {
   const grupo = new THREE.Group();
   const obra = criarObra();
   const cartazes: THREE.BufferGeometry[] = [];
@@ -287,9 +287,13 @@ export function criarObjetos(andar: Andar2) {
   const amarela = encosto(PONTOS.portaAmarela);
   portaEscondida(obra.em(amarela.x, amarela.z, amarela.giro));
 
+  yield;
   const recados = criarRecados();
+  yield;
   const fundos = criarFundos();
+  yield;
   const zumbido = criarZumbido();
+  yield;
   grupo.add(obra.construir(), new THREE.Mesh(unir(cartazes), placas), monitor.grupo, disjuntores.grupo, saida.grupo, etiqueta, fundos.grupo, zumbido.grupo);
   if (recados) grupo.add(recados);
 

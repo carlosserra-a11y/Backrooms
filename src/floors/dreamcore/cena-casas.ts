@@ -657,14 +657,22 @@ function folhaDeDesenho(casa: Casa, indice: number) {
   return { folha, brilho };
 }
 
-export function criarCasas() {
+export function* criarCasas() {
   const grupo = new THREE.Group();
   const obras: Obras = { casca: criarObra(), recheio: criarObra() };
-  const detalhes = CASAS.map((casa, i) => construirCasa(obras, casa, i));
+  const detalhes: Detalhes[] = [];
+  for (const [i, casa] of CASAS.entries()) {
+    detalhes.push(construirCasa(obras, casa, i));
+    yield;
+  }
   detalhes.push(construirCasaDoRitual(obras));
+  yield;
 
   const centros: Vec2[] = [...CASAS.map((casa) => casa.centro), CASA_VERMELHA.centro];
-  const recheios = fatiar(obras.recheio.construir(), centros);
+  const miolo = obras.recheio.construir();
+  yield;
+  const recheios = fatiar(miolo, centros);
+  yield;
   const poNoAr = poeira();
   const sujeira = materialDasMarcas();
   const claro = new THREE.MeshBasicMaterial({
@@ -676,10 +684,12 @@ export function criarCasas() {
     return planos.claro;
   });
 
+  yield;
   const molde = moldeDaPorta();
   const portas = CASAS.map((casa) => portaDaCasa(casa, molde));
   const breu = criarBreu();
   const desenhos = CASAS.map(folhaDeDesenho);
+  yield;
 
   const dobradica = new THREE.Group();
   dobradica.position.set(11, 0, -6);
@@ -697,8 +707,11 @@ export function criarCasas() {
   segredo.position.set(16.68, 1.7, -10);
   segredo.rotation.y = Math.PI / 2;
   segredo.layers.set(1); // Só a câmera fotográfica enxerga.
+  yield;
+  const casca = obras.casca.construir();
+  yield;
   grupo.add(
-    obras.casca.construir(),
+    casca,
     ...recheios,
     dobradica,
     segredo,

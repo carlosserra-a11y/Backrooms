@@ -76,8 +76,8 @@ const TENTATIVAS = 16;
 const DURACAO_ATRAS: Faixa = [5, 8];
 const DURACAO_PORTA: Faixa = [6.5, 9];
 const DISTANCIA_LENTOS: Faixa = [7, 24];
-/** A folha se mexendo dá para ver de mais longe que um corpo parado. */
-const ALCANCE_DA_PORTA = 30;
+/** Mais longe que isto o rosto na porta vira um pontinho. */
+const ALCANCE_DA_PORTA = 24;
 const VISTA_DOS_LENTOS = 0.7;
 const CHANCE_DE_ESPIAR = 0.4;
 /** Porta que sirva é rara no mapa: quando há uma, quase sempre vale. */
@@ -98,7 +98,7 @@ const RECOLHE_SE_ASSUSTA = 6;
 export const MEIO_CORPO = 0.34;
 export const MEIO_ROSTO = 0.3;
 const PARA_FORA_CORPO = 0.12;
-const PARA_FORA_ROSTO = -0.04;
+const PARA_FORA_ROSTO = 0.08;
 
 /** Medidas da folha e do giro iguais às da cena das casas. */
 const DOBRADICA = 0.76;
@@ -211,8 +211,8 @@ function esconder(ctx: ContextoVultos, ultimo: Vec2 | undefined, soPorta: boolea
     .map((e) => ({ e, longe: dist(jogador.pos, e.pos), desvio: Math.abs(diferencaAngular(yawPara(jogador.pos, e.pos), jogador.yaw)) }))
     .filter(({ e, longe, desvio }) =>
       longe >= DISTANCIA_LENTOS[0] && longe <= (e.tipo === 'porta' ? ALCANCE_DA_PORTA : DISTANCIA_LENTOS[1]) && desvio <= VISTA_DOS_LENTOS && !(ultimo && dist(ultimo, e.pos) < 0.5))
-    // Perto do centro da vista, com um pouco de sorte para não ser sempre o mesmo.
-    .map((c) => ({ ...c, nota: c.desvio + rng() * 0.2 }))
+    // Perto do centro da vista e do jogador, com um pouco de sorte para não ser sempre o mesmo.
+    .map((c) => ({ ...c, nota: c.desvio + c.longe * 0.015 + rng() * 0.2 }))
     .sort((a, b) => a.nota - b.nota);
   const tentar = (tipo: Esconderijo['tipo']) => {
     for (const { e } of candidatos) {

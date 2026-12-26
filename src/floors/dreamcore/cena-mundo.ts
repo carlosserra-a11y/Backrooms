@@ -142,15 +142,19 @@ function placaEEscada(): THREE.Group {
   return grupo;
 }
 
-export function criarMundo() {
+export function* criarMundo() {
   const grupo = new THREE.Group();
   const relvado = desgastar(acabado('grama', { color: '#c3d6a0' }, [110, 110]), { gramado: 'mundo' });
   const chao = new THREE.Mesh(new THREE.PlaneGeometry(260, 260), relvado);
   chao.rotation.x = -Math.PI / 2;
   chao.receiveShadow = true;
+  yield;
   const rosa = terraBatida();
+  yield;
   const ceu = criarCeu();
-  const planta = criarVegetacao();
+  yield;
+  const planta = yield* criarVegetacao();
+  yield;
   grupo.add(
     ceu.grupo,
     chao,

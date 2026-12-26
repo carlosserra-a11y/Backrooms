@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import type { EmFatias } from '../core/fatias';
 import { criarRng } from '../core/rng';
 import type { CorDoTraje } from '../core/traje';
-import { criarCenaBackroom } from '../floors/backroom/cena';
+import { montarCenaBackroom } from '../floors/backroom/cena';
 import { Andar2 } from '../floors/backroom/regras';
-import { criarCenaDreamcore } from '../floors/dreamcore/cena';
+import { montarCenaDreamcore } from '../floors/dreamcore/cena';
 import { Andar1 } from '../floors/dreamcore/regras';
 import { criarCenaSalaZero } from '../floors/salazero/cena';
 import { v } from '../core/math';
@@ -15,7 +16,7 @@ import { descartarCena } from '../render/malhas';
 import type { Renderizador, Trabalho } from '../render/renderizador';
 import { assarAosPoucos, type Nome } from '../render/superficies';
 import { grao } from '../render/texturas';
-import { moldarAosPoucos, semVestir } from '../render/traje';
+import { moldarAosPoucos } from '../render/traje';
 import { luzDaLanterna } from './lanterna';
 
 export interface Nivel {
@@ -24,17 +25,17 @@ export interface Nivel {
   cena: CenaDeFase;
 }
 
-type Fabrica = (camera: THREE.Camera, traje: CorDoTraje, salvo: unknown) => { sim: AndarSim; cena: CenaDeFase };
+type Fabrica = (camera: THREE.Camera, traje: CorDoTraje, salvo: unknown) => EmFatias<{ sim: AndarSim; cena: CenaDeFase }>;
 
 /** Andar novo = uma linha aqui e `disponivel: true` em `floors/registro.ts`. */
 const FABRICAS: Record<string, Fabrica> = {
-  dreamcore(camera, traje, salvo) {
+  *dreamcore(camera, traje, salvo) {
     const sim = new Andar1(criarRng(Date.now()), salvo);
-    return { sim, cena: criarCenaDreamcore(sim, camera, traje) };
+    return { sim, cena: yield* montarCenaDreamcore(sim, camera, traje) };
   },
-  backroom(_camera, traje, salvo) {
+  *backroom(_camera, traje, salvo) {
     const sim = new Andar2(criarRng(Date.now()), salvo);
-    return { sim, cena: criarCenaBackroom(sim, traje) };
+    return { sim, cena: yield* montarCenaBackroom(sim, traje) };
   },
 };
 
@@ -43,10 +44,10 @@ export function criarSalaZero(traje: CorDoTraje): Nivel {
   return { id: 'salazero', sim, cena: criarCenaSalaZero(sim, traje) };
 }
 
-export function criarAndar(id: string, camera: THREE.Camera, traje: CorDoTraje, salvo?: unknown): Nivel & { sim: AndarSim } {
+export function* criarAndar(id: string, camera: THREE.Camera, traje: CorDoTraje, salvo?: unknown): EmFatias<Nivel & { sim: AndarSim }> {
   const fabrica = FABRICAS[id];
   if (!fabrica) throw new Error(`Andar desconhecido: ${id}`);
-  return { id: 'andar', ...fabrica(camera, traje, salvo) };
+  return { id: 'andar', ...(yield* fabrica(camera, traje, salvo)) };
 }
 
 /** Escurece a vila: pouca luz, névoa fechada e o céu de pesadelo. */
@@ -58,7 +59,7 @@ function anoitecer(scene: THREE.Scene): void {
 }
 
 /** O fundo do menu: a vila de noite, o Olho vermelho e alguém chegando perto. */
-export function criarMenu(camera: THREE.Camera, traje: CorDoTraje): Nivel & { sim: Andar1 } {
+export function* criarMenu(camera: THREE.Camera, traje: CorDoTraje): EmFatias<Nivel & { sim: Andar1 }> {
   const sim = new Andar1(criarRng(1));
   sim.temCamera = true;
   sim.medo = 0.8;
@@ -67,7 +68,7 @@ export function criarMenu(camera: THREE.Camera, traje: CorDoTraje): Nivel & { si
   sim.portas = sim.portas.map((_, i) => i % 3 === 0);
   sim.jogador = criarJogador(v(0, 8));
   sim.entidade = { ...criarEntidade(v(-3, 3)), modo: 'na_casa', yaw: Math.PI };
-  const cena = semVestir(() => criarCenaDreamcore(sim, camera, traje));
+  const cena = yield* montarCenaDreamcore(sim, camera, traje, false);
   anoitecer(cena.scene);
   return { id: 'menu', sim, cena };
 }
@@ -89,10 +90,10 @@ const DA_SALA: readonly Nome[] = ['papel', 'carpete', 'forro', 'madeira'];
 const DA_VILA: readonly Nome[] = [...DA_SALA, 'grama', 'terra', 'tabuas', 'florido', 'estofado', 'ripado', 'telha', 'casca'];
 const SUPERFICIES: Record<string, readonly Nome[]> = { menu: DA_VILA, salazero: DA_SALA, dreamcore: DA_VILA, backroom: [...DA_SALA, 'estofado'] };
 
-function criarNivel(d: Destino, camera: THREE.Camera, traje: CorDoTraje): Nivel {
-  if (d.tipo === 'menu') return criarMenu(camera, traje);
+function* criarNivel(d: Destino, camera: THREE.Camera, traje: CorDoTraje): EmFatias<Nivel> {
+  if (d.tipo === 'menu') return yield* criarMenu(camera, traje);
   if (d.tipo === 'salazero') return criarSalaZero(traje);
-  return criarAndar(d.id, camera, traje, d.salvo);
+  return yield* criarAndar(d.id, camera, traje, d.salvo);
 }
 
 export interface Etapa {
@@ -109,7 +110,7 @@ export interface TempoDaEtapa {
 }
 
 /** Promessa que não volta (placa perdida) não pode prender o jogador na tela de carregamento. */
-const ESPERA_MAXIMA = 8000;
+const ESPERA_MAXIMA = 25000;
 
 /** Faz as etapas em fatias, só enquanto couber no orçamento de cada quadro. */
 export function criarPreparo(etapas: readonly Etapa[], relogio: () => number = () => performance.now()) {
@@ -192,15 +193,14 @@ export function criarAntessala(render: Placa, extras: readonly THREE.Object3D[],
   let menu: Nivel | null = null;
   const lixo: Nivel[] = [];
   const historico: { chave: string; etapas: readonly TempoDaEtapa[] }[] = [];
+  /** A lanterna entra na cena junto com a câmera: os shaders já precisam contar com ela. */
   const luz = luzDaLanterna();
 
   const naPlaca = (v: Vaga): Etapa[] => [
     { nome: 'reflexo', trabalho: () => render.prepararReflexo(v.nivel!.cena.scene, v.nivel!.cena.reflexo) },
-    { nome: 'shaders', trabalho: () => render.prepararShaders(v.nivel!.cena.scene, extras) },
-    // Acender a lanterna muda a conta de luzes, e com ela todos os shaders.
-    { nome: 'shaders com lanterna', trabalho: () => render.prepararShaders(v.nivel!.cena.scene, extras, luz) },
+    { nome: 'shaders', trabalho: () => render.prepararShaders(v.nivel!.cena.scene, luz, extras) },
     { nome: 'texturas na placa', trabalho: () => render.enviarTexturas(v.nivel!.cena.scene, extras) },
-    { nome: 'aquecimento', trabalho: () => render.aquecer(v.nivel!.cena.scene) },
+    { nome: 'aquecimento', trabalho: () => render.aquecer(v.nivel!.cena.scene, luz) },
   ];
 
   function montar(v: Vaga, destino: Destino, traje: CorDoTraje): Etapa[] {
@@ -218,7 +218,7 @@ export function criarAntessala(render: Placa, extras: readonly THREE.Object3D[],
       {
         nome: 'cena',
         *trabalho() {
-          v.nivel = criarNivel(destino, render.camera, traje);
+          v.nivel = yield* criarNivel(destino, render.camera, traje);
           yield;
           // Só a imagem, nunca a simulação: deixa luzes e objetos como no primeiro quadro.
           v.nivel.cena.atualizar(1 / 60, 0);

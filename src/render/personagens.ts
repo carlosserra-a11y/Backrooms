@@ -134,12 +134,17 @@ export function criarVizinho() {
   const { grupo } = modelo;
   // Um pouco menor que no Bestiário, para o telhado não atravessar o teto das casas.
   grupo.scale.setScalar(0.92);
+  // A lamparina nunca sai da cena, só apaga: mudar a conta de luzes recompila todos os shaders, bem na hora do susto.
+  const corpo = grupo.children.filter((o) => !(o instanceof THREE.Light));
+  const luzes = grupo.children.filter((o) => o instanceof THREE.Light).map((luz) => ({ luz, forca: luz.intensity }));
   let agitacao = 0;
 
   return {
     grupo,
     atualizar(e: Entidade, dt: number, tempo: number): void {
-      grupo.visible = e.modo !== 'ausente';
+      const presente = e.modo !== 'ausente';
+      for (const o of corpo) o.visible = presente;
+      for (const { luz, forca } of luzes) luz.intensity = presente ? forca : 0;
       grupo.position.set(e.pos.x, 0, e.pos.z);
       girar(grupo, e.yaw, dt);
       const batendo = e.modo === 'batendo' && e.paradaPor > 0;

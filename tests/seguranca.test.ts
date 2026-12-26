@@ -248,3 +248,16 @@ describe('duas abas abertas', () => {
     expect(a.ler(1).concluidos).toEqual(['dreamcore']);
   });
 });
+
+test('o nível de qualidade aprendido vale por uma semana e ignora lixo', () => {
+  const m = new Map<string, string>();
+  const d = criarDeposito({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => void m.set(k, v), removeItem: (k) => void m.delete(k) });
+  expect(d.nivelAprendido()).toBeNull();
+  d.lembrarNivel('medio', 1000);
+  expect(d.nivelAprendido(2000)).toBe('medio');
+  expect(d.nivelAprendido(1000 + 8 * 24 * 3600 * 1000)).toBeNull();
+  for (const lixo of ['', 'medio', 'medio|x', 'ultra|1', '__proto__|1']) {
+    m.set('portazero.nivel', lixo);
+    expect(d.nivelAprendido(2)).toBeNull();
+  }
+});

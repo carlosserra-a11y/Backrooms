@@ -231,7 +231,7 @@ const ALCANCE = 11;
  * Assa uma vez o que cada lâmpada ilumina (luz direta com sombra das paredes, mais a que
  * dá a volta nas quinas). Depois, acender ou apagar é só somar de novo.
  */
-export function criarMapaDeLuz(planta: PlantaDaLuz, fontes: readonly FonteDeLuz[], usoDoChao: (x: number, z: number) => number) {
+export function* criarMapaDeLuz(planta: PlantaDaLuz, fontes: readonly FonteDeLuz[], usoDoChao: (x: number, z: number) => number) {
   const { min, lado, porMetro } = planta;
   const n = Math.round(lado * porMetro);
   const meio = (i: number): number => min + (i + 0.5) / porMetro;
@@ -301,7 +301,11 @@ export function criarMapaDeLuz(planta: PlantaDaLuz, fontes: readonly FonteDeLuz[
     }
     return { onde: Uint32Array.from(onde), valores: Float32Array.from(valores) };
   }
-  const assadas = fontes.map(assar);
+  const assadas: ReturnType<typeof assar>[] = [];
+  for (const f of fontes) {
+    assadas.push(assar(f));
+    yield;
+  }
 
   // Uma casca de meia-luz dentro da parede: a borda escurece como canto, sem ficar preta.
   const casca: [number, number[]][] = [];

@@ -52,7 +52,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   let save: Save = deposito.carregar();
   const aparelho = aparelhoDeToque();
   let toqueLigado = modoDeToque(opcoes.toque, aparelho);
-  const render = new Renderizador(canvas, aparelho);
+  const render = new Renderizador(canvas, aparelho, deposito.nivelAprendido());
+  render.aoBaixar = (nivel) => deposito.lembrarNivel(nivel);
   const camera = new CameraJogo();
   const motor = new Motor();
   const efeitos = new Efeitos(motor);
@@ -252,6 +253,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     if (novo.id === 'menu') branco = 0;
     else veu = 0;
     aoChegar?.();
+    // Saiu para outra janela durante a espera: o andar não começa sozinho.
+    if (document.hasFocus?.() === false) pausar();
     adiantar();
   }
 
@@ -269,8 +272,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     chegada = null;
     hud.carregando(false);
     if (estado !== 'carregando') return;
-    abrirMenu();
-    hud.mensagem('Não consegui abrir este andar. Tente de novo.');
+    abrirMenu('Não consegui abrir este andar. Tente de novo.');
   }
 
   /** Soma o tempo de jogo ao arquivo, sem mexer no ponto salvo do andar. */
@@ -325,7 +327,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     tinhaTrava = false;
   }
 
-  function abrirMenu(): void {
+  function abrirMenu(aviso?: string): void {
     parar('menu');
     jogado = 0;
     chegada = null;
@@ -333,7 +335,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     else ir({ tipo: 'menu' }, () => {});
     musica.usarTema('terror');
     motor.retomar();
-    telas.principal();
+    telas.principal(aviso);
   }
 
   function pausar(): void {
@@ -624,8 +626,12 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     window.addEventListener('pagehide', gravarPendente);
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      pausar();
-      hud.mensagem('A placa de vídeo reiniciou. Recarregue a página se a imagem não voltar.');
+      chegada = null; // Nenhum andar pode chegar e tampar o aviso.
+      hud.carregando(false);
+      parar('menu');
+      motor.suspender();
+      gravarPendente();
+      telas.imagemPerdida();
     });
     let anterior = performance.now();
     const laco = (agora: number): void => {
@@ -642,6 +648,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     interno: {
       render,
       nivel: () => nivel,
+      vulto: () => vultos.vulto,
       estado: () => estado,
       /** Tempo de cada etapa do preparo dos níveis, em ms (o atual e os últimos dez). */
       preparo: () => antessala.relatorio(),

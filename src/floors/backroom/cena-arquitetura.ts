@@ -588,28 +588,27 @@ function materiais(): Record<Acabamento, THREE.MeshStandardMaterial> {
 const VISTA = 35;
 const LUZES_PERTO = 2;
 
-export function criarArquitetura() {
+export function* criarArquitetura() {
   const grupo = new THREE.Group();
   const f = criarFolhas();
-  paredes(f);
-  pilares(f);
-  pisos(f);
-  forro(f);
-  vigas(f);
-  divisas(f);
-  buraco(f);
-  tirasSoltas(f);
+  for (const parte of [paredes, pilares, pisos, forro, vigas, divisas, buraco, tirasSoltas]) {
+    parte(f);
+    yield;
+  }
   const { minX, maxX, minZ, maxZ } = BURACO;
-  const mapa = criarMapaDeLuz(
+  const mapa = yield* criarMapaDeLuz(
     { min: X0 - 8, lado: 64, porMetro: 3, aberto: abertoParaLuz, claraboia: [minX - 2, minZ - 2.2, maxX + 2, maxZ + 2] },
     LUMINARIAS,
     criarUsoDoChao(),
   );
+  yield;
   const prontos = materiais();
+  yield;
   for (const m of Object.values(prontos)) iluminarPorMapa(m, mapa.luz);
   // Presa a um material, a textura do mapa é liberada junto com a cena.
   Object.assign(prontos.laje, { mapaDaLuz: mapa.luz.mapaDaLuz.value });
   const pedacos = f.construir(prontos);
+  yield;
 
   const { aros, vidros } = luminarias();
   iluminarPorMapa(aros.material as THREE.MeshStandardMaterial, mapa.luz);
@@ -618,6 +617,7 @@ export function criarArquitetura() {
   furos.forEach((p, i) => grelhas.setMatrixAt(i, new THREE.Matrix4().makeTranslation(p.x, ALTURA_DO_FORRO, p.z)));
   const abobada = ceu();
   const segredo = olho();
+  yield;
   // Para o que não lê o mapa de luz (e para a Sala dos Fundos).
   const ambiente = new THREE.HemisphereLight('#c9b26a', '#d6bd78', 0.9);
   const perto = Array.from({ length: LUZES_PERTO }, () => ({ luz: new THREE.PointLight('#fff3d2', 0, 7, 2), dona: -1 }));

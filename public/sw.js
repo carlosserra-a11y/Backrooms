@@ -3,6 +3,8 @@
 // Mudou este arquivo? Suba o número.
 const VERSAO = 'backroom-v3';
 const DO_JOGO = /^(backroom|porta-zero)-/;
+// O servidor pode mandar "Vary: Origin", e o script da página pede com outra origem que a da instalação.
+const SEM_VARY = { ignoreVary: true };
 const RAIZ = new URL('./', self.location.href);
 
 const abrir = () => caches.open(VERSAO);
@@ -48,7 +50,7 @@ async function redePrimeiro(evento, chave, guardar) {
     if (resposta.ok) evento.waitUntil(semTravar(guardar(resposta.clone())));
     return resposta;
   } catch (erro) {
-    const guardada = await (await abrir()).match(chave);
+    const guardada = await (await abrir()).match(chave, SEM_VARY);
     if (guardada) return guardada;
     throw erro;
   }
@@ -56,7 +58,7 @@ async function redePrimeiro(evento, chave, guardar) {
 
 async function cachePrimeiro(evento) {
   const cache = await abrir();
-  const guardada = await cache.match(evento.request);
+  const guardada = await cache.match(evento.request, SEM_VARY);
   if (guardada) return guardada;
   const resposta = await fetch(evento.request);
   if (resposta.ok) evento.waitUntil(semTravar(cache.put(evento.request, resposta.clone())));

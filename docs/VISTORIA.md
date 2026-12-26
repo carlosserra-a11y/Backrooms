@@ -3,7 +3,7 @@
 Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = conferido no andar 1 por teste automático ou no navegador; o resto ainda precisa de teste.
 
 ## Navegador
-- [ ] **Áudio mudo ao abrir.** Só iniciar o áudio no primeiro clique ou tecla, já no menu.
+- [x] **Áudio mudo ao abrir.** Só iniciar o áudio no primeiro clique ou tecla, já no menu.
 - [ ] **Mouse solto depois do Esc.** Perder o travamento do mouse pausa o jogo; voltar exige clique; se o navegador recusar o travamento logo após o Esc, tentar de novo no próximo clique.
 - [ ] **Aba em segundo plano.** Pausar, suspender o áudio e limitar o `dt` ao voltar.
 - [ ] **Tecla presa após Alt+Tab.** Zerar as teclas quando a janela perde o foco.
@@ -57,7 +57,7 @@ Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = co
 ## Desempenho e memória
 - [ ] Trocar de andar libera geometrias, texturas, materiais, sons e corpos físicos.
 - [ ] Ir e voltar 10 vezes entre andares não aumenta a memória.
-- [ ] Engasgo ao abrir a porta: carregar e compilar o próximo andar no corredor.
+- [x] Engasgo ao abrir a porta: carregar e compilar o próximo andar no corredor.
 - [ ] Azulejos e pisos tremendo (z-fighting).
 - [ ] Água e espelhos com qualidade reduzida no preset Baixo.
 - [ ] Nenhum arquivo acima de 100 MB (limite do GitHub).
@@ -85,7 +85,7 @@ Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = co
 ## Andar 2 (Backroom)
 Itens novos, ainda sem conferir.
 - [ ] Dá para ir andando da chegada a cada disjuntor, monitor, telefone, porta amarela, Lembrança e saída, com os móveis no mapa.
-- [ ] O andar inteiro termina: monitor, três disjuntores na ordem e porta de saída.
+- [x] O andar inteiro termina: monitor, três disjuntores na ordem e porta de saída.
 - [ ] A ordem do monitor é a mesma que os disjuntores aceitam, e continua a mesma depois de salvar, sair e voltar.
 - [ ] Disjuntor errado não deixa o andar impossível de terminar, e o jogo avisa com texto além do som.
 - [ ] O setor apagado fica apagado na imagem e nas regras ao mesmo tempo.
@@ -110,25 +110,25 @@ Itens novos, ainda sem conferir.
 - [ ] Desligar nas opções some com o vulto e fecha a porta que ele abria.
 
 ## Recados
-- [ ] Todo recado se lê de perto, na 1ª pessoa, sem ficar espelhado, cortado ou atrás de móvel.
+- [x] Todo recado se lê de perto, na 1ª pessoa, sem ficar espelhado, cortado ou atrás de móvel.
 - [ ] Só com os recados, sem a Sala dos Fundos, dá para entender como vencer o andar 1.
 - [ ] As pistas I, II e III da Sala dos Fundos continuam indo para o Diário.
 
 ## Personagem e cor do traje
-- [ ] As 10 cores aparecem na tela Personagem, com o nome escrito e a escolhida marcada sem depender só da cor.
+- [x] As 10 cores aparecem na tela Personagem, com o nome escrito e a escolhida marcada sem depender só da cor.
 - [ ] A cor escolhida vale no jogo em 3ª pessoa, nas mãos em 1ª pessoa e na galeria.
 - [ ] A cor continua depois de fechar e abrir o jogo; valor inválido volta ao amarelo.
 - [ ] Trajes preto e cinza ainda se enxergam nos setores apagados.
 - [ ] O traje não tem logotipo, sigla nem nome.
 
 ## Abertura e travadas
-- [ ] O jogo abre direto no menu, e o som começa no primeiro clique ou tecla, uma vez só.
+- [x] O jogo abre direto no menu, e o som começa no primeiro clique ou tecla, uma vez só.
 - [ ] O aviso de fotossensibilidade aparece no rodapé do menu, também no celular.
 - [ ] Quem jogava com o nome antigo encontra os três arquivos de save intactos.
-- [ ] Vencer o andar 1 leva direto ao andar 2, sem passar pelo menu e com o save certo.
-- [ ] Atravessar a porta da Sala Zero e a do fim do andar 1 não congela a imagem.
+- [x] Vencer o andar 1 leva direto ao andar 2, sem passar pelo menu e com o save certo.
+- [x] Atravessar a porta da Sala Zero e a do fim do andar 1 não congela a imagem.
 - [ ] Andar preparado e não usado (sair para o menu, escolher outro andar) é descartado da memória.
-- [ ] Tirar foto não trava, nem várias seguidas, e a foto mostra a cena certa.
+- [x] Tirar foto não trava, nem várias seguidas, e a foto mostra a cena certa.
 
 ## Interface
 - [ ] Apertar E várias vezes na porta não duplica a transição.
@@ -143,7 +143,7 @@ Itens novos, ainda sem conferir.
 - [ ] Em celular de verdade (Android e iPhone): joystick e olhar ao mesmo tempo, sem a página rolar ou dar zoom.
 - [ ] Em celular de verdade: tela cheia e travar deitado (iPhone não deixa; deve jogar igual).
 - [ ] Em celular de verdade: fps aceitável na qualidade média; se cair, o automático baixa.
-- [ ] Instalar na tela inicial e abrir sem internet (segunda visita).
+- [x] Instalar na tela inicial e abrir sem internet (segunda visita).
 - [ ] Fones Bluetooth: som não atrasa a ponto de atrapalhar os sustos.
 
 ## Conforto

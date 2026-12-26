@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { concluir, type EmFatias } from '../../core/fatias';
 import { iluminarGrupo } from '../../render/desgaste';
 import { reflexoAmarelo } from '../../render/fluorescente';
 import { criarProtagonista } from '../../render/personagens';
@@ -13,16 +14,20 @@ const NEVOA_ACESA = new THREE.Color('#756628');
 const NEVOA_APAGADA = new THREE.Color('#070603');
 
 /** Junta arquitetura, móveis, objetos com entidade e o protagonista. */
-export function criarCenaBackroom(andar: Andar2, traje: CorDoTraje): CenaDeFase {
+export function* montarCenaBackroom(andar: Andar2, traje: CorDoTraje): EmFatias<CenaDeFase> {
   const scene = new THREE.Scene();
   const fundo = new THREE.Color();
   const nevoa = new THREE.Fog('#000000', 7, 34);
   scene.background = fundo;
   scene.fog = nevoa;
-  const arquitetura = criarArquitetura();
-  const mobilia = criarMobilia(arquitetura.luz);
-  const objetos = criarObjetos(andar);
+  const arquitetura = yield* criarArquitetura();
+  yield;
+  const mobilia = yield* criarMobilia(arquitetura.luz);
+  yield;
+  const objetos = yield* criarObjetos(andar);
+  yield;
   const protagonista = criarProtagonista(traje);
+  yield;
   protagonista.grupo.visible = false;
   // Quem veio de outro módulo também escurece com o setor em que está.
   iluminarGrupo(objetos.grupo, arquitetura.luz);
@@ -46,3 +51,5 @@ export function criarCenaBackroom(andar: Andar2, traje: CorDoTraje): CenaDeFase 
     },
   };
 }
+
+export const criarCenaBackroom = (andar: Andar2, traje: CorDoTraje): CenaDeFase => concluir(montarCenaBackroom(andar, traje));

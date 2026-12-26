@@ -385,18 +385,24 @@ function etiquetas(): THREE.Mesh {
 }
 
 /** Três canteiros (um por faixa do mapa) para a tela não desenhar a mobília toda sempre. */
-export function criarMobilia(luz: LuzDoAndar) {
+export function* criarMobilia(luz: LuzDoAndar) {
   const grupo = new THREE.Group();
   const faixas = [criarObra(), criarObra(), criarObra()];
   const faixa = (x: number): ReturnType<typeof criarObra> => faixas[x < -9 ? 0 : x < 9 ? 1 : 2]!;
   for (const m of MOVEIS) DESENHOS[m.tipo](faixa(m.x).em(m.x, m.z, (m.giro * Math.PI) / 2), m);
   const em: ReturnType<typeof criarObra>['em'] = (x = 0, z = 0, giro = 0, y = 0) => faixa(x).em(x, z, giro, y);
+  yield;
   absurdos(em);
   volta(em);
   cabos(em);
+  yield;
   // Um cabide de arame torto no perfil do forro, em cima de nada.
   em(-5, -13).cil(0.002, 0.002, 0.5, METAL, 0, ALTURA_DO_FORRO - 0.25, 0);
-  const estaticos = faixas.map((f) => f.construir());
+  const estaticos: THREE.Object3D[] = [];
+  for (const f of faixas) {
+    estaticos.push(f.construir());
+    yield;
+  }
   grupo.add(...estaticos, cadeiras(), etiquetas());
   iluminarGrupo(grupo, luz);
   return { grupo, atualizar: (x: number): void => void (grupo.visible = x < 100) };

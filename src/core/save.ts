@@ -203,6 +203,11 @@ function lerOpcoes(bruto: string | null): Opcoes {
 }
 
 /** Save com backup; se o navegador bloquear o armazenamento, segue em memória. */
+const CHAVE_NIVEL = 'portazero.nivel';
+/** Depois disto o automático tenta de novo do começo: a lentidão pode ter sido de um dia ruim. */
+const VALIDADE_DO_NIVEL = 7 * 24 * 3600 * 1000;
+const NIVEIS_APRENDIDOS = ['baixo', 'medio', 'alto'] as const;
+
 export function criarDeposito(armazenamento: Armazenamento | null) {
   let acessivel = armazenamento !== null;
   /** Chaves cuja última gravação falhou: o que vale é a memória, não o que ficou no navegador. */
@@ -278,6 +283,13 @@ export function criarDeposito(armazenamento: Armazenamento | null) {
   }
 
   return {
+    /** Qualidade em que o automático parou neste aparelho, se for recente. */
+    nivelAprendido(agora = Date.now()): (typeof NIVEIS_APRENDIDOS)[number] | null {
+      const [nivel, quando] = (ler(CHAVE_NIVEL) ?? '').split('|');
+      const idade = agora - Number(quando);
+      return idade >= 0 && idade < VALIDADE_DO_NIVEL ? (NIVEIS_APRENDIDOS.find((n) => n === nivel) ?? null) : null;
+    },
+    lembrarNivel: (nivel: string, agora = Date.now()): void => void tentar(CHAVE_NIVEL, `${nivel}|${agora}`),
     get persistente() {
       return persistente();
     },

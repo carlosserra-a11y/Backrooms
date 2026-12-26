@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { Group, PerspectiveCamera, Scene } from 'three';
+import { DirectionalLight, Group, Light, Mesh, PerspectiveCamera, Scene, type Object3D } from 'three';
 import { Motor } from '../src/audio/motor';
 import { caixa, moverComColisao, type Caixa } from '../src/core/colisao';
 import { criarEntrada } from '../src/core/entrada';
 import { v, type Vec2 } from '../src/core/math';
 import { acharCaminho } from '../src/core/nav';
 import { criarRng } from '../src/core/rng';
-import { savePadrao, type Save } from '../src/core/save';
+import { criarDeposito, savePadrao, type Save } from '../src/core/save';
 import { vetorDoJoystick } from '../src/core/toque';
 import { CASAS, dentroDe, pontosDaCasa } from '../src/floors/dreamcore/casas';
 import { PONTOS } from '../src/floors/dreamcore/layout';
@@ -112,6 +112,8 @@ function abrirPagina(toque = false): void {
 // ---------- O que depende da placa de vídeo ou de arquivos de outros agentes ----------
 
 const desenhar = vi.hoisted(() => vi.fn());
+/** Como o preparo do próximo nível responde: pronto na hora, ainda montando ou com erro. */
+const preparo = vi.hoisted(() => ({ pronto: true, falha: null as Error | null }));
 
 vi.mock('../src/render/renderizador', () => ({
   Renderizador: class {
@@ -145,10 +147,14 @@ vi.mock('../src/app/nivel', () => {
         avancar: () => {},
         descartar: () => {},
         relatorio: () => ({}),
-        pronto: true,
+        get pronto() {
+          return preparo.pronto;
+        },
+        get falha() {
+          return preparo.falha;
+        },
         ocupada: true,
         trabalhando: false,
-        falha: null,
       };
     },
   };
@@ -158,10 +164,12 @@ async function ligarJogo(save?: Save) {
   if (save) guardado.set('portazero.save', JSON.stringify(save));
   const { criarJogo } = await import('../src/app/jogo');
   const raiz = new No();
-  const jogo = criarJogo(new No('canvas') as unknown as HTMLCanvasElement, raiz as unknown as HTMLElement);
+  const canvas = new No('canvas');
+  const jogo = criarJogo(canvas as unknown as HTMLCanvasElement, raiz as unknown as HTMLElement);
   jogo.iniciar();
   return {
     raiz,
+    canvas,
     ...jogo.interno,
     sim: () => jogo.interno.nivel().sim as Andar1,
     /** O jogo grava num momento de folga; fechar a página é o que força o que falta. */
@@ -188,6 +196,7 @@ function sairDoAndar(jogo: JogoLigado): void {
 beforeEach(() => {
   abrirPagina();
   desenhar.mockClear();
+  Object.assign(preparo, { pronto: true, falha: null });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -476,4 +485,177 @@ describe('paredes e portas', () => {
     const fim = acharCaminho(andar.grade, pontosDaCasa(casa).dentroDaPorta, escondido)!.at(-1)!;
     expect(dentroDe(casa, fim)).toBe(true);
   });
+});
+
+// ---------- Rodada 2: preparo em segundo plano, qualidade e luzes ----------
+
+describe('esperando o próximo nível', () => {
+  const VENCENDO = { ...savePadrao(), andar: { id: 'dreamcore', estado: VENCIDO } };
+
+  async function esperando(): Promise<JogoLigado> {
+    const jogo = await ligarJogo(VENCENDO);
+    jogo.clicar('Continuar');
+    preparo.pronto = false;
+    sairDoAndar(jogo);
+    expect(jogo.estado()).toBe('carregando');
+    return jogo;
+  }
+
+  test('fechar a página na espera da passagem já deixa o andar 1 vencido', async () => {
+    const jogo = await esperando();
+    expect(jogo.salvo()).toMatchObject({ concluidos: ['dreamcore'], andar: null });
+    for (const c of ['interagir', 'pausa', 'diario', 'foto'] as const) jogo.comando(c);
+    for (let i = 0; i < 60; i++) jogo.quadro(DT);
+    expect(jogo.estado()).toBe('carregando');
+    preparo.pronto = true;
+    jogo.quadro(DT);
+    expect(jogo.estado()).toBe('jogando');
+    expect(jogo.salvo()).toMatchObject({ concluidos: ['dreamcore'], andar: { id: 'backroom' } });
+  });
+
+  test('continuar antes de o menu ficar pronto volta para a partida, não para o menu', async () => {
+    const jogo = await ligarJogo({ ...savePadrao(), andar: { id: 'dreamcore', estado: { temCamera: true } } });
+    jogo.clicar('Continuar');
+    jogo.comando('pausa');
+    preparo.pronto = false;
+    jogo.clicar('Sair para o menu');
+    jogo.quadro(DT);
+    expect(jogo.estado()).toBe('menu');
+    jogo.clicar('Continuar');
+    jogo.quadro(DT);
+    preparo.pronto = true;
+    jogo.quadro(DT);
+    expect(jogo.estado()).toBe('jogando');
+    expect(jogo.nivel().id).toBe('andar');
+    expect(jogo.sim().temCamera).toBe(true);
+  });
+
+  test('fechar a página enquanto o andar reinicia não perde o progresso antigo', async () => {
+    const jogo = await ligarJogo(VENCENDO);
+    jogo.clicar('Continuar');
+    jogo.comando('pausa');
+    preparo.pronto = false;
+    jogo.clicar('Reiniciar andar');
+    vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 1500);
+    jogo.clicar('Perder o que fez');
+    expect(jogo.estado()).toBe('carregando');
+    expect(jogo.salvo().andar).toMatchObject({ id: 'dreamcore', estado: { resolvido: true } });
+  });
+
+  test('se o andar não abrir, o aviso aparece', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const jogo = await esperando();
+    preparo.falha = new Error('sem memória');
+    jogo.quadro(DT);
+    preparo.falha = null;
+    jogo.quadro(DT);
+    expect(jogo.estado()).toBe('menu');
+    expect(jogo.raiz.textContent).toContain('Não consegui abrir este andar');
+  });
+
+  test('perder a placa de vídeo na espera mantém o aviso na tela', async () => {
+    const jogo = await esperando();
+    jogo.canvas.dispatchEvent(evento('webglcontextlost'));
+    expect(jogo.raiz.textContent).toContain('A imagem parou');
+    preparo.pronto = true;
+    jogo.quadro(DT);
+    expect(jogo.estado()).not.toBe('jogando');
+  });
+});
+
+describe('qualidade automática', () => {
+  type Interno = { nivel: string; automatico: boolean; webgl: { shadowMap: { enabled: boolean } }; baixarPara(n: string): Promise<void>; definirQualidade(q: string): void };
+
+  test('escolher "baixo" durante a queda automática deixa as sombras desligadas', async () => {
+    const { Renderizador } = await vi.importActual<typeof import('../src/render/renderizador')>('../src/render/renderizador');
+    const quadros: (() => void)[] = [];
+    vi.stubGlobal('requestAnimationFrame', (f: () => void) => quadros.push(f));
+    const scene = new Scene().add(new Mesh(), new Mesh(), new Mesh(), new Mesh(), new Mesh(), new Mesh());
+    const webgl = { shadowMap: { enabled: true }, info: { programs: [] }, compile: () => {}, getRenderTarget: () => null, setRenderTarget: () => {} };
+    // Sem placa de vídeo: só os campos que a troca de qualidade usa.
+    const render = Object.assign(Object.create(Renderizador.prototype) as object, {
+      webgl, nivel: 'alto', automatico: true, baixando: false, aprendido: null, celular: false, aoBaixar: () => {},
+      passeCena: { scene }, ajustes: new WeakMap(), programasUsados: new WeakSet(), bloom: {}, composer: { renderTarget1: { samples: 2 }, renderTarget2: { samples: 2 } }, redimensionar: () => {},
+    }) as unknown as Interno;
+    const queda = render.baixarPara('medio');
+    render.definirQualidade('baixo');
+    expect(webgl.shadowMap.enabled).toBe(false);
+    let acabou = false;
+    void queda.then(() => (acabou = true));
+    for (let i = 0; i < 50 && !acabou; i++) {
+      quadros.splice(0).forEach((f) => f());
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    expect(acabou).toBe(true);
+    expect(render.nivel).toBe('baixo');
+    expect(webgl.shadowMap.enabled).toBe(false);
+  });
+});
+
+/** Outra conta de luzes obriga o three a compilar todos os shaders da cena de novo: é um tranco no meio do jogo. */
+describe('conta de luzes', () => {
+  const pincel: unknown = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : pincel), set: () => true, apply: () => pincel });
+  const comPincel = (): void => void vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => pincel }) });
+  const contar = (cena: Object3D): string => {
+    const tipos: string[] = [];
+    cena.traverseVisible((o) => void (o instanceof Light && tipos.push(o.type + (o instanceof DirectionalLight && o.castShadow ? '+' : ''))));
+    return tipos.sort().join(' ');
+  };
+
+  test('andar 1: a conta não muda quando O Vizinho aparece', { timeout: 60000 }, async () => {
+    comPincel();
+    const { criarCenaDreamcore } = await import('../src/floors/dreamcore/cena');
+    const andar = new Andar1(criarRng(1), { temCamera: true });
+    const cena = criarCenaDreamcore(andar, new PerspectiveCamera(), 'amarelo');
+    cena.atualizar(DT, 0);
+    const antes = contar(cena.scene);
+    andar.entidade = { ...andar.entidade, modo: 'rondando' };
+    cena.atualizar(DT, DT);
+    expect(contar(cena.scene)).toBe(antes);
+  });
+
+  test('andar 2: a conta não muda com O Zumbido, os disjuntores nem a Sala dos Fundos', { timeout: 60000 }, async () => {
+    comPincel();
+    const { criarCenaBackroom } = await import('../src/floors/backroom/cena');
+    const { Andar2 } = await import('../src/floors/backroom/regras');
+    const andar = new Andar2(criarRng(1));
+    const cena = criarCenaBackroom(andar, 'amarelo');
+    const passar = (): string => {
+      for (let i = 0; i < 90; i++) cena.atualizar(DT, i * DT);
+      return contar(cena.scene);
+    };
+    const antes = passar();
+    andar.desligar(andar.estado.ordem[0]!);
+    andar.presenca = 1;
+    expect(passar()).toBe(antes);
+    andar.irPara('fundos');
+    expect(passar()).toBe(antes);
+    andar.irPara('fora');
+    andar.desligar(andar.estado.ordem[1]!);
+    andar.desligar(andar.estado.ordem[2]!);
+    expect(andar.resolvido).toBe(true);
+    expect(passar()).toBe(antes);
+  });
+});
+
+test('o andar 2 volta igual do armazenamento, com 0, 1, 2 e 3 disjuntores desligados', async () => {
+  const { Andar2 } = await import('../src/floors/backroom/regras');
+  const memoria = new Map<string, string>();
+  const deposito = () =>
+    criarDeposito({ getItem: (k) => memoria.get(k) ?? null, setItem: (k, valor) => void memoria.set(k, valor), removeItem: (k) => void memoria.delete(k) });
+  for (let semente = 1; semente <= 12; semente++) {
+    let andar = new Andar2(criarRng(semente));
+    const { ordem } = andar.estado;
+    Object.assign(andar.estado, { viuMonitor: true, recados: [0, 7], pistas: [2], capturas: 2, olho: true, lembranca: true });
+    for (let n = 0; n <= 3; n++) {
+      if (n) andar.desligar(ordem[n - 1]!);
+      const estado = andar.salvar();
+      deposito().gravar({ ...savePadrao(), andar: { id: 'backroom', estado } });
+      andar = new Andar2(criarRng(99), deposito().carregar().andar!.estado);
+      expect(andar.salvar()).toEqual(estado);
+      expect(andar.apagados.filter(Boolean)).toHaveLength(n);
+    }
+    expect(andar.resolvido).toBe(true);
+    expect(andar.entidade.modo).toBe('vencida');
+  }
 });

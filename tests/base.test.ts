@@ -124,8 +124,17 @@ describe('qualidade automática', () => {
     expect(rodar(1 / 30, 6)).toBeGreaterThanOrEqual(SEGUNDOS_PARA_BAIXAR);
   });
 
-  test('janela escondida ou engasgada de carregamento não baixa a qualidade', () => {
-    expect(rodar(0.1, 30)).toBe(0);
+  test('placa muito fraca, abaixo de 10 quadros por segundo, também baixa', () => {
+    expect(rodar(0.1, 6)).toBeGreaterThanOrEqual(SEGUNDOS_PARA_BAIXAR);
+  });
+
+  test('engasgo solto de carregamento não baixa a qualidade', () => {
+    let acumulado = 0;
+    for (let s = 0; s < 30; s++) {
+      acumulado = contarLentidao(acumulado, 0.1);
+      for (let q = 0; q < 54; q++) acumulado = contarLentidao(acumulado, 1 / 60);
+    }
+    expect(acumulado).toBe(0);
   });
 
   test('a 60 quadros por segundo não acumula', () => {

@@ -249,6 +249,8 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 - **Metas:** 60 fps em 1080p no Alto em uma RX 570 4 GB; 30 fps no Baixo em vídeo integrado.
 - **Sem travadas:** o próximo andar é montado e compilado **antes** de o jogador atravessar a porta, e a câmera instantânea tira a foto sem congelar a imagem.
 - **Orçamento por andar:** até 300 draw calls, 500 mil triângulos visíveis, 40 MB de download, 3 s de carregamento.
+- **Sem travar ao atravessar portas:** o próximo nível é montado em segundo plano, em pedaços pequenos (`src/app/nivel.ts`, `src/core/fatias.ts`), enquanto se joga o atual. A lanterna apagada continua na cena com força zero, para acendê-la não recompilar nada. Se a porta for aberta antes de tudo ficar pronto, aparece "Abrindo a porta…".
+- **Qualidade aprendida:** no automático, o jogo baixa a qualidade se passar de lento e lembra o nível por 7 dias, para não travar de novo na próxima vez.
 
 ## 11. Menus, conforto e segurança
 
@@ -270,7 +272,7 @@ Em qualquer ambiente, a cada 14 a 30 s mais ou menos, uma silhueta aparece por p
 - **Pela porta:** uma porta se entreabre, ele espia e ela fecha, com um rangido e a legenda "uma porta range".
 - **Passando:** cruza a vista em menos de um segundo, com um sopro e a legenda "um vulto passa". Este virou **raro**: cerca de 1 em cada 7, ou quando não há onde se esconder por perto (como na Sala Zero).
 
-Os lentos duram de 5 a 9 s e se recolhem depressa se você chega a menos de 5 m. No andar 2 eles só usam os pilares.
+Quem espia mostra a maior parte do rosto, e as portas usadas ficam a no máximo 24 m, para dar para ver. Os lentos duram de 5 a 9 s e se recolhem depressa se você chega a menos de 5 m. No andar 2 eles só usam os pilares.
 
 O vulto nunca ataca, não colide, não muda o jogo, não surge durante perseguição e pode ser desligado em Opções > Conforto. As portas que ele abre são só imagem: não mudam a porta de verdade. A animação do menu também para com "Reduzir flashes".
 

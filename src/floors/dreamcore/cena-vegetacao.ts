@@ -264,9 +264,11 @@ function arvores() {
   return { grupo, atualizar: (t: number) => void (tempo.value = t) };
 }
 
-export function criarVegetacao() {
+export function* criarVegetacao() {
   const grama = relva();
+  yield;
   const copas = arvores();
+  yield;
   const grupo = new THREE.Group();
   grupo.add(grama.malha, flores(), copas.grupo);
   return {

@@ -82,7 +82,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     );
   }
 
-  function principal(): void {
+  function principal(aviso?: string): void {
     const n = acoes.arquivoAtual();
     const resumo = acoes.resumo(n);
     const continuar = resumo.vazio
@@ -91,6 +91,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     abrir('menu principal', [
       el('p', 'chamada', 'ele ainda está esperando'),
       letreiro(),
+      ...(aviso ? [nota(aviso)] : []),
       el('nav', 'lista', [
         ...continuar,
         botao('Jogar', () => entrada(n), resumo.vazio ? 'botao destaque' : 'botao'),
@@ -279,8 +280,21 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     abrir('menu', [titulo('Configurações'), painelDeOpcoes(acoes.opcoes(), (o) => acoes.mudarOpcoes(o)), botao('Voltar', voltar)]);
   }
 
-  function pausa(noAndar: boolean): void {
-    abrir('pausa', [
+  let reiniciarArmadoEm = 0;
+
+  function pausa(noAndar: boolean, confirmando = false): void {
+    const reiniciar = botao(
+      confirmando ? 'Perder o que fez no andar? Clique de novo' : 'Reiniciar andar',
+      () => {
+        if (!confirmando) {
+          reiniciarArmadoEm = performance.now();
+          return pausa(noAndar, true);
+        }
+        if (confirmaApagar(reiniciarArmadoEm, performance.now())) acoes.reiniciar();
+      },
+      'botao reiniciar',
+    );
+    const tela = [
       titulo('Pausa'),
       nota(
         acoes.toque()
@@ -290,9 +304,20 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       el('nav', 'lista', [
         botao('Continuar', () => acoes.retomar()),
         botao('Configurações', () => opcoes(() => pausa(noAndar))),
-        ...(noAndar ? [botao('Destravar (volta à entrada)', () => acoes.destravar()), botao('Reiniciar andar', () => acoes.reiniciar())] : []),
+        ...(noAndar ? [botao('Destravar (volta à entrada)', () => acoes.destravar()), reiniciar] : []),
         botao('Sair para o menu', () => acoes.sair()),
       ]),
+    ];
+    if (confirmando) abrir('pausa', tela, '.reiniciar');
+    else abrir('pausa', tela);
+  }
+
+  /** A placa de vídeo reiniciou: sem isto o jogador só veria a tela parada. */
+  function imagemPerdida(): void {
+    abrir('menu', [
+      titulo('A imagem parou'),
+      nota('A placa de vídeo do aparelho reiniciou. Seu progresso está guardado.'),
+      botao('Recarregar o jogo', () => location.reload(), 'botao destaque'),
     ]);
   }
 
@@ -337,6 +362,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     pausa,
     diario,
     fim,
+    imagemPerdida,
     erro: (texto: string) => abrir('aviso', [letreiro(), nota(texto)]),
     fechar: () => {
       tela.className = 'tela';

@@ -1,65 +1,86 @@
 # Vistoria do jogo: defeitos e roteiro de teste
 
-Rodada 1, 25/12/2026. Feita lendo o código e com testes automáticos (`tests/vistoria.test.ts`). **Ninguém jogou nesta rodada**, e outros agentes ainda estavam mexendo nos arquivos: os números de linha podem ter andado.
+Rodada 2, 25/12/2026, com todo o trabalho juntado. Feita lendo o código e com testes automáticos (`tests/vistoria.test.ts`). **Ninguém jogou nesta vistoria.** O jogo ainda muda: os números de linha podem andar.
 
-- **Confirmado**: um teste mostra o defeito. Ele está marcado como `test.fails`; quando alguém corrigir, o teste acusa e deve virar `test` comum.
+- **Confirmado**: um teste mostra o defeito. Enquanto não é corrigido, fica marcado como `test.fails`; depois vira `test` comum. **Hoje não há nenhum em aberto.**
 - **Suspeita**: vista na leitura, sem prova.
-- As correções são sugestões. Nenhuma foi aplicada nem testada.
 
-## Defeitos confirmados
+# Rodada 2
 
-| # | Gravidade | Onde | Como acontece | Correção sugerida |
-|---|---|---|---|---|
-| 1 | **Alta** | `src/app/jogo.ts`, funções `imersivo` e `acordar` (linha 600) | iPhone: o primeiro toque pede tela cheia. Onde o navegador não tem `requestFullscreen`, a chamada dá erro antes de `motor.iniciar`, e o jogo fica **sem som**. O teste simula a falta da função; falta confirmar num iPhone. | Em `acordar`, chamar `motor.iniciar(opcoes)` antes de `imersivo()`. Em `imersivo`, começar com `if (!toqueLigado \|\| !document.documentElement.requestFullscreen) return;`. O botão "Tela cheia" (`src/ui/opcoes.ts:96`) tem a mesma chamada sem proteção: não criar o botão quando a função não existe. |
-| 2 | Média | `src/render/camera.ts:43` | 3ª pessoa: andando rente à parede da direita, a câmera fica a 3,6 cm dela e a imagem precisa de 13,6 cm. A parede é cortada e se vê o outro lado. Em posições sorteadas, a folga foi menor que 12 cm em 7 de 600 no andar 1 e em 38 de 600 no andar 2. | Testar o braço contra caixas aumentadas em cerca de 0,2 m de cada lado, em vez de descontar 8% do comprimento. |
-| 3 | Média | `src/render/camera.ts:18` e `48` | Andar 2: com teto baixo a câmera sobe até 2,7 m, mas o forro rebaixado fica a 2,2 m. Olhando para baixo, ela passa do forro. | Trocar `tetoBaixo: boolean` por `teto: number`, com a altura do forro onde o jogador está, e limitar a câmera a `teto - 0.15`. |
-| 4 | Média | `src/render/camera.ts:43` | Olhando para cima, a câmera desce e entra em sofá, cama ou mesa: o braço ignora tudo com menos de 1,6 m. Aconteceu em 2 de 600 posições sorteadas em cada andar. | Calcular `altura` antes e passar `Math.min(1.6, altura)` como altura mínima de `primeiraBatida`. |
-| 5 | Média | `src/core/nav.ts:51-68` | O caminho até quem está atrás da barraca (casa 4 do andar 1, ponto -9,83 / -19,10) termina **do lado de fora da casa**: a célula livre mais próxima é escolhida sem olhar paredes. A entidade pode ir para o lado errado da parede. | Em `livreMaisProxima`, preferir células sem parede entre elas e o ponto; só usar as outras se não houver nenhuma. |
-| 6 | Média | `src/app/jogo.ts:566` (`quadro`) | Girar o celular ou mudar a janela com a pausa ou o diário aberto: o jogo não desenha de novo. Mudar o tamanho limpa a imagem, então o fundo deve ficar preto até continuar. O teste prova a falta do desenho; o preto precisa ser visto. | Na pausa e no diário, chamar `desenhar(0)` no quadro seguinte a uma mudança de tamanho ou de qualidade. |
-| 7 | Média | `src/app/jogo.ts:606` (`visibilitychange`) | Trocar de aba ou bloquear o celular no menu não chama o silêncio: só o estado "jogando" reage. A música pode seguir tocando. | Com a página escondida, chamar sempre `motor.suspender()`. Ao voltar, chamar `motor.retomar()` se o estado não for pausa. |
-| 8 | Baixa | `src/ui/toque.ts:57-61` e `src/core/entrada.ts:26-32` | Celular: agachado, a janela perde o foco. O personagem levanta, mas o botão continua aceso e o toque seguinte não faz nada. | Fazer o botão ler o estado de `entrada`, ou chamar o `soltarTudo` do toque também no `blur` e no `mostrar(true)`. |
-| 9 | Baixa | `src/player/jogador.ts:61-65` | Joystick pela metade: anda a 1,25 m/s, mas informa 2,5. Passos e pernas ficam rápidos demais. | `velocidade = base * bonus * Math.min(1, tamanho)` e `passo = (base * bonus * dt) / Math.max(1, tamanho)`. |
-| 10 | Baixa | `src/render/camera.ts:45` | 3ª pessoa: olhando para os próprios pés, o corpo some, porque o braço só conta a distância no chão. | Incluir a diferença de altura entre a câmera e os olhos no `Math.hypot`. |
-| 11 | Baixa | `src/floors/registro.ts:26-29` | `proximoAndar` de um andar desconhecido devolve o andar 1 em vez de nenhum. Não achei caminho no jogo atual que chegue aqui. | `const n = numeroDoAndar(id); if (!n) return null;` |
+## Defeitos confirmados (os quatro já corrigidos)
 
-## Já resolvido por outros
+Os testes deles passam como `test` comum. As linhas são de antes da correção. Falta ver no jogo o 12 (sem tranco quando O Vizinho surge) e o 14.
 
-- "Escolher andar" apagava sem aviso a partida em andamento. Agora `src/ui/telas.ts` pergunta antes. O arquivo ainda guarda um andar por vez: depois de confirmar, o progresso se perde mesmo. Há teste.
+| # | Situação | Gravidade | Onde | Como acontece | Correção sugerida na época |
+|---|---|---|---|---|---|
+| 12 | Corrigido | Média | `src/render/personagens.ts:142` (a luz nasce em `src/render/entidades.ts:137`) | Andar 1: a lamparina do Vizinho é uma luz dentro do grupo que fica invisível até ele surgir. Quando ele aparece, a cena passa a ter uma luz a mais, e o Three.js precisa compilar de novo os shaders iluminados. O teste prova a mudança na conta de luzes; o tamanho do tranco não foi medido. | Tirar a luz do grupo e deixá-la sempre na cena, com força 0 enquanto ele não existe, como já se faz na lanterna e na Sala dos Fundos. Ela precisa seguir a posição dele. |
+| 13 | Corrigido | Média | `src/render/renderizador.ts:350-357` (`baixarPara`) | A qualidade automática está caindo de alta para média e o jogador escolhe "baixo" ou "médio". O laço continua e religa as sombras a cada lote. No fim, a função sai sem desfazer: as sombras ficam ligadas num nível que não tem sombra. | Parar o laço quando `!this.automatico` ou `this.nivel !== antigo`, e restaurar com `this.webgl.shadowMap.enabled = this.comSombra`, não `true`. |
+| 14 | Corrigido | Média | `src/app/jogo.ts:627-631` (`webglcontextlost`) | A placa de vídeo reinicia durante o carregamento. A tela "A imagem parou" aparece, mas o nível fica pronto, fecha essa tela e começa a jogar com a imagem perdida. | Guardar que a placa caiu e não entrar no nível (`preparar`) enquanto isso valer. |
+| 15 | Corrigido | Baixa | `src/app/jogo.ts:273-274` (`preparar`) | O andar não consegue ser montado. O jogo volta ao menu sem explicação: `abrirMenu` esconde o painel antes de a mensagem ser escrita nele. | Mostrar o aviso numa tela do menu. |
 
 ## Suspeitas
 
 | Gravidade | Onde | O que pode acontecer |
 |---|---|---|
-| Média | `src/ui/telas.ts:293` | "Reiniciar andar" zera o andar com um clique, sem perguntar. É assim no código; falta decidir se é intencional. |
-| Média | `src/app/jogo.ts` (`webglcontextlost`) | O aviso de placa de vídeo reiniciada vai para o painel do jogo, que fica escondido na pausa e no menu. O jogador pode só ver a tela parada. |
-| Baixa | `src/entity/entidade.ts:165-170` | A entidade entalada "reaparece fora de vista", mas o código só confere 20 m de distância. Em campo aberto pode surgir à vista. |
-| Baixa | `src/entity/entidade.ts:186` | Sem caminho, a pausa da isca vira 3 s, mesmo que faltassem 10. |
-| Baixa | `src/app/jogo.ts` (`quadro`) | Abrir e fechar o diário muito rápido pode pausar o jogo, porque soltar o mouse demora um pouco. |
-| Baixa | `src/app/jogo.ts` (`carregando`) | O carregamento em fatias é novo. Falta ver o que acontece ao trocar de aba ou apertar Esc durante a espera. |
-| Baixa | `src/app/jogo.ts` (traje) | Mudar a cor do traje na pausa pode não valer para o andar já aberto. |
+| Média | `src/app/jogo.ts` (`pausar` durante `carregando`) | Trocar de aba ou perder o foco na espera não pausa. O andar pode começar sozinho, talvez sem o mouse preso. Esc também não cancela a espera. |
+| Baixa | `src/render/renderizador.ts:347-362` | Se a compilação der erro no meio da queda, `baixando` fica ligado: a qualidade automática não baixa mais. Usar `try/finally`. |
+| Baixa | `src/app/nivel.ts:113` | Cada espera pela placa de vídeo pode durar até 25 s. Sem botão de cancelar, parece travado. |
+| Baixa | `src/app/nivel.ts` (`planejar`, menu guardado) | Voltar ao menu depois de mudar a qualidade pode dar um tranco: o menu guardado entra sem preparo. |
+| Baixa | `src/render/camera.ts:49-51` | Em 3ª pessoa, a lista de caixas é recriada a cada quadro. Pode pesar em aparelho fraco; não foi medido. |
+| Baixa | `src/entity/entidade.ts` | Sem caminho, a pausa da isca vira 3 s, mesmo que faltassem 10 (vem da rodada 1). |
+| Baixa | `src/app/jogo.ts` (`quadro`) | Abrir e fechar o diário muito rápido pode pausar o jogo (vem da rodada 1). |
 
 ## Conferido sem achar defeito
 
-Por teste:
-- Sair do andar 1 abre o andar 2 e grava os dois fatos. Apertar E quatro vezes não pula o andar 2.
-- Save antigo de quem já venceu o andar 1 continua no andar 2. Save que aponta para andar inexistente não quebra.
-- O último andar mostra o fim e volta ao menu.
-- Pausar e perder o foco soltam as teclas. Segurar E não repete a ação.
-- O diário para o tempo e fecha com Tab. Esconder a aba jogando pausa e silencia.
-- A porta da primeira casa do andar 1 não fecha em cima do jogador.
+Por teste, com o carregamento simulado:
+- Fechar a página na espera entre os andares: o andar 1 fica vencido, e o andar 2 é gravado ao chegar. Apertar E, Esc, Tab ou foto na espera não faz nada.
+- Continuar antes de o menu ficar pronto volta para a partida, com o progresso.
+- Fechar a página enquanto o andar reinicia mantém o progresso antigo.
+
+Por teste, com as regras e a cena reais do andar 2:
+- Gravar e reabrir com 0, 1, 2 e 3 disjuntores desligados devolve o mesmo estado, em 12 partidas sorteadas.
+- As cinco ordens possíveis terminam (199 partidas). Os 28 pontos e recados conferidos têm caminho desde a chegada.
+- A conta de luzes não muda com O Zumbido, os disjuntores nem a Sala dos Fundos.
 
 Por sorteio, nos dois andares (amostra pequena, não prova que nunca acontece):
-- O jogador não atravessou paredes nem saiu do mapa em 15 corridas por andar.
-- Os 40 pontos sorteados por andar tinham caminho.
-- A entidade não ficou presa em 200 s simulados por andar.
+- Câmera em 3ª pessoa: folga mínima de 20 cm das paredes em 600 posições por andar, nunca dentro de móvel baixo.
+- O jogador não saiu do mapa nem entrou mais de 1,3 cm em parede. A entidade não ficou presa em 80 s simulados por andar.
 
-Esses testes trocam o carregamento, a placa de vídeo e as regras do andar 2 por versões simples. A passagem com o andar 2 de verdade fica para a rodada 2.
+Só por leitura: lanterna sempre na cena, nível de qualidade guardado, mapa de luz em fatias, vultos e cache offline.
+
+**Não conferido:** a passagem com carregamento e placa de vídeo de verdade, tempo de espera, trancos, som e celular.
 
 ---
 
-# Roteiro da rodada 2
+# Rodada 1
 
-**[C]** dá para testar em código. **[J]** só jogando. Em cada parte, olhar também o console do navegador: não pode haver erro.
+Os 11 defeitos foram **corrigidos**, e os testes deles passam como `test` comum. As linhas citadas são as da época. O 1 ainda precisa ser visto num iPhone.
+
+| # | Situação | Gravidade | Onde | Como acontece | Correção sugerida na época |
+|---|---|---|---|---|---|
+| 1 | Corrigido | **Alta** | `src/app/jogo.ts`, funções `imersivo` e `acordar` (linha 600) | iPhone: o primeiro toque pede tela cheia. Onde o navegador não tem `requestFullscreen`, a chamada dá erro antes de `motor.iniciar`, e o jogo fica **sem som**. O teste simula a falta da função; falta confirmar num iPhone. | Em `acordar`, chamar `motor.iniciar(opcoes)` antes de `imersivo()`. Em `imersivo`, começar com `if (!toqueLigado \|\| !document.documentElement.requestFullscreen) return;`. O botão "Tela cheia" (`src/ui/opcoes.ts:96`) tem a mesma chamada sem proteção: não criar o botão quando a função não existe. |
+| 2 | Corrigido | Média | `src/render/camera.ts:43` | 3ª pessoa: andando rente à parede da direita, a câmera fica a 3,6 cm dela e a imagem precisa de 13,6 cm. A parede é cortada e se vê o outro lado. Em posições sorteadas, a folga foi menor que 12 cm em 7 de 600 no andar 1 e em 38 de 600 no andar 2. | Testar o braço contra caixas aumentadas em cerca de 0,2 m de cada lado, em vez de descontar 8% do comprimento. |
+| 3 | Corrigido | Média | `src/render/camera.ts:18` e `48` | Andar 2: com teto baixo a câmera sobe até 2,7 m, mas o forro rebaixado fica a 2,2 m. Olhando para baixo, ela passa do forro. | Trocar `tetoBaixo: boolean` por `teto: number`, com a altura do forro onde o jogador está, e limitar a câmera a `teto - 0.15`. |
+| 4 | Corrigido | Média | `src/render/camera.ts:43` | Olhando para cima, a câmera desce e entra em sofá, cama ou mesa: o braço ignora tudo com menos de 1,6 m. Aconteceu em 2 de 600 posições sorteadas em cada andar. | Calcular `altura` antes e passar `Math.min(1.6, altura)` como altura mínima de `primeiraBatida`. |
+| 5 | Corrigido | Média | `src/core/nav.ts:51-68` | O caminho até quem está atrás da barraca (casa 4 do andar 1, ponto -9,83 / -19,10) termina **do lado de fora da casa**: a célula livre mais próxima é escolhida sem olhar paredes. A entidade pode ir para o lado errado da parede. | Em `livreMaisProxima`, preferir células sem parede entre elas e o ponto; só usar as outras se não houver nenhuma. |
+| 6 | Corrigido | Média | `src/app/jogo.ts:566` (`quadro`) | Girar o celular ou mudar a janela com a pausa ou o diário aberto: o jogo não desenha de novo. Mudar o tamanho limpa a imagem, então o fundo deve ficar preto até continuar. O teste prova a falta do desenho; o preto precisa ser visto. | Na pausa e no diário, chamar `desenhar(0)` no quadro seguinte a uma mudança de tamanho ou de qualidade. |
+| 7 | Corrigido | Média | `src/app/jogo.ts:606` (`visibilitychange`) | Trocar de aba ou bloquear o celular no menu não chama o silêncio: só o estado "jogando" reage. A música pode seguir tocando. | Com a página escondida, chamar sempre `motor.suspender()`. Ao voltar, chamar `motor.retomar()` se o estado não for pausa. |
+| 8 | Corrigido | Baixa | `src/ui/toque.ts:57-61` e `src/core/entrada.ts:26-32` | Celular: agachado, a janela perde o foco. O personagem levanta, mas o botão continua aceso e o toque seguinte não faz nada. | Fazer o botão ler o estado de `entrada`, ou chamar o `soltarTudo` do toque também no `blur` e no `mostrar(true)`. |
+| 9 | Corrigido | Baixa | `src/player/jogador.ts:61-65` | Joystick pela metade: anda a 1,25 m/s, mas informa 2,5. Passos e pernas ficam rápidos demais. | `velocidade = base * bonus * Math.min(1, tamanho)` e `passo = (base * bonus * dt) / Math.max(1, tamanho)`. |
+| 10 | Corrigido | Baixa | `src/render/camera.ts:45` | 3ª pessoa: olhando para os próprios pés, o corpo some, porque o braço só conta a distância no chão. | Incluir a diferença de altura entre a câmera e os olhos no `Math.hypot`. |
+| 11 | Corrigido | Baixa | `src/floors/registro.ts:26-29` | `proximoAndar` de um andar desconhecido devolve o andar 1 em vez de nenhum. Não achei caminho no jogo atual que chegue aqui. | `const n = numeroDoAndar(id); if (!n) return null;` |
+
+Também resolvidos desde então:
+- "Escolher andar" e "Reiniciar andar" pedem confirmação.
+- O aviso de placa de vídeo reiniciada tem tela própria.
+- A entidade entalada só reaparece fora de vista, quando há onde.
+- `public/sw.js`: sem internet, o jogo abria em branco quando o servidor mandava "Vary: Origin". Agora a busca no cache ignora esse cabeçalho (`ignoreVary`). Achado e corrigido pelo coordenador; a vistoria não repetiu esse teste.
+
+---
+
+# Roteiro do que falta testar
+
+**[C]** dá para testar em código. **[J]** só jogando. **[ok]** conferido em código na rodada 2. Os números de defeito são os da rodada 1. Em cada parte, olhar também o console do navegador: não pode haver erro.
 
 ## Menu
 - [C] Todo botão abre uma tela, e "Voltar" retorna à tela certa.
@@ -101,15 +122,15 @@ Esses testes trocam o carregamento, a placa de vídeo e as regras do andar 2 por
 
 ## Passagem do andar 1 para o 2
 - [C] Refazer com o andar 2 e o carregamento de verdade.
-- [C] Fechar a página durante o carregamento e reabrir no andar 2.
+- [ok] Fechar a página durante o carregamento e reabrir no andar 2.
 - [J] Tempo de espera, clarão, mensagem do andar e mouse ainda preso ao jogo.
 - [J] Trocar de aba, apertar Esc e girar o celular durante a espera.
 
 ## Andar 2 (Backroom)
-- [C] As seis ordens dos disjuntores terminam. O erro religa tudo.
-- [C] Salvar com 0, 1 e 2 disjuntores desligados e recarregar.
-- [C] O Zumbido não captura no escuro, na carência nem logo ao aparecer.
-- [C] Todo recado, pista, disjuntor e porta pode ser alcançado.
+- [ok] As cinco ordens possíveis dos disjuntores terminam (1-2-3 nunca sai). O erro religa tudo.
+- [ok] Salvar com 0, 1 e 2 disjuntores desligados e recarregar.
+- [ok] O Zumbido não captura no escuro, na carência nem logo ao aparecer.
+- [ok] Todo recado, pista, disjuntor e porta pode ser alcançado.
 - [J] Câmera sob o forro rebaixado e nos corredores estreitos (defeitos 2 e 3).
 - [J] As luzes que falham avisam que O Zumbido vem; o escuro continua jogável.
 - [J] Depois de vencer: tela final e volta ao menu.
