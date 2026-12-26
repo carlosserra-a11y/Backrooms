@@ -2,18 +2,20 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
+    <!-- Só carrega o que é do próprio jogo. data:/blob: são as fotos da câmera. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#100c07" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="Porta Zero" />
+    <meta name="apple-mobile-web-app-title" content="Backroom" />
     <link rel="manifest" href="/Backrooms/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/Backrooms/icones/apple-touch-icon.png" />
-    <title>Porta Zero</title>
+    <title>Backroom</title>
     <link rel="icon" type="image/png" href="/Backrooms/icones/icone-192.png" />
-    <script type="module" crossorigin src="/Backrooms/assets/index-C1BU3Oor.js"></script>
-    <link rel="stylesheet" crossorigin href="/Backrooms/assets/index-B7xF1AfK.css">
+    <script type="module" crossorigin src="/Backrooms/assets/index-Vi3e6g3O.js"></script>
+    <link rel="stylesheet" crossorigin href="/Backrooms/assets/index-LyK5vtvu.css">
   </head>
   <body>
     <canvas id="tela"></canvas>

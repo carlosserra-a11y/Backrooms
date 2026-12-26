@@ -1,7 +1,7 @@
 {
-  "name": "Porta Zero",
-  "short_name": "Porta Zero",
-  "description": "Jogo de suspense em primeira e terceira pessoa. Abra a porta.",
+  "name": "Backroom",
+  "short_name": "Backroom",
+  "description": "Jogo de suspense em primeira e terceira pessoa. Ache a saída.",
   "lang": "pt-BR",
   "start_url": "./",
   "scope": "./",
