@@ -43,6 +43,8 @@ export class Andar1 implements AndarSim {
   desenhos: number[];
   recados: IdDeRecado[];
   private proximaBatida = 0;
+  private encarando = 0;
+  private proximoGrito = 0;
 
   private graca = 0;
   /** Espera a tela clarear antes de dizer o que fazer. */
@@ -190,7 +192,7 @@ export class Andar1 implements AndarSim {
       rng: this.rng,
       protegido: this.zona === 'fundos' || this.graca > 0,
       isca: casaAcesa ? { ponto: PONTOS.centroCasa, area: CASA } : null,
-      fatorVelocidade: this.capturas >= PARTIDA.capturasParaDica ? PARTIDA.fatorAposDica : 1,
+      fatorVelocidade: this.encarando > 0 ? 0.02 : this.capturas >= PARTIDA.capturasParaDica ? PARTIDA.fatorAposDica : 1,
       batida: this.esconderijo(),
       proibido: (p) => this.dentroDeCasaFechada(p),
     };
@@ -199,10 +201,22 @@ export class Andar1 implements AndarSim {
   private moverEntidade(dt: number, eventos: Evento[]): void {
     if (this.entidade.modo === 'ausente') return;
     const contexto = this.contexto();
+    const cacava = this.entidade.modo === 'perseguindo';
+    this.encarando = Math.max(0, this.encarando - dt);
+    this.proximoGrito -= dt;
     this.entidade = passoEntidade(this.entidade, contexto, dt);
+    if (!cacava && this.entidade.modo === 'perseguindo' && this.proximoGrito <= 0) this.gritar(eventos);
     const exposto = this.zona === 'fora' && this.graca <= 0;
     if (exposto && capturou(this.entidade, this.jogador.pos, contexto.caixas)) this.capturar(eventos);
     this.baterNaPorta(dt, eventos);
+  }
+
+  /** Ao ver você ele para, a porta da cabeça se abre e o rosto grita. Só então corre. */
+  private gritar(eventos: Evento[]): void {
+    const { pos } = this.entidade;
+    this.encarando = 0.9;
+    this.proximoGrito = 14;
+    eventos.push({ tipo: 'som', nome: 'grito', pos }, { tipo: 'legenda', texto: TEXTOS.legendaGrito, pos });
   }
 
   private baterNaPorta(dt: number, eventos: Evento[]): void {

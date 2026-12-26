@@ -1,29 +1,21 @@
 import * as THREE from 'three';
 import { diferencaAngular } from '../../core/math';
+import { darBote } from '../../render/chefes';
 import { ENTIDADES } from '../../render/entidades';
 import { ALTURA_DO_FORRO, ALTURA_REBAIXADA, letraDoPonto } from './layout';
 import type { Andar2 } from './regras';
 
 const FICHA = ENTIDADES[1]!;
-/** Segundos entre saltos: menos de 3 por segundo. */
-const PAUSA = 0.36;
-/** Se ficar para trás mais que isto, salta antes: a figura não pode enganar sobre a distância. */
-const ATRASO_MAXIMO = 1;
+/** Reapareceu longe (captura ou setor apagado): muda de lugar de uma vez, sem deslizar pelo mapa. */
+const SALTO = 3;
 
-/** O Zumbido: aparece com `andar.presenca` e anda aos saltos, como quadros que faltam. */
+/** O Zumbido: ganha corpo com `andar.presenca` e anda de forma contínua, sem pulos. */
 export function criarZumbido() {
   const modelo = FICHA.criar();
   const { grupo } = modelo;
   grupo.visible = false;
-  let sombra: THREE.MeshBasicMaterial | null = null;
-  grupo.traverse((o) => {
-    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshBasicMaterial && o.material.map) sombra = o.material;
-  });
-  const mancha = sombra as THREE.MeshBasicMaterial | null;
-  const alvo = { x: 0, z: 0, yaw: 0 };
   let mostrada = 0;
   let agitacao = 0;
-  let espera = 0;
   let altura = 1;
 
   return {
@@ -32,33 +24,29 @@ export function criarZumbido() {
       const e = andar.entidade;
       const existe = e.modo !== 'ausente' && e.modo !== 'vencida' && !andar.resolvido && andar.zona === 'fora';
       const surgindo = existe && mostrada < 0.01;
-      // Vencida, ela se desfaz em estática por cerca de um segundo.
-      mostrada += ((existe ? andar.presenca : 0) - mostrada) * Math.min(1, dt * (existe ? 6 : 2.5));
+      // Vencida, ela some no lugar em cerca de um segundo.
+      mostrada += ((existe ? andar.presenca : 0) - mostrada) * Math.min(1, dt * (existe ? 4 : 2.5));
       grupo.visible = mostrada > 0.02;
       if (!existe && !grupo.visible) mostrada = 0;
 
-      espera -= dt;
-      const longe = Math.hypot(e.pos.x - alvo.x, e.pos.z - alvo.z) > ATRASO_MAXIMO;
-      if (existe && (espera <= 0 || longe || surgindo)) {
-        alvo.x = e.pos.x;
-        alvo.z = e.pos.z;
-        alvo.yaw = e.yaw;
-        espera = PAUSA;
+      if (existe) {
+        const [dx, dz] = [e.pos.x - grupo.position.x, e.pos.z - grupo.position.z];
+        const passo = surgindo || Math.hypot(dx, dz) > SALTO ? 1 : Math.min(1, dt * 12);
+        grupo.position.x += dx * passo;
+        grupo.position.z += dz * passo;
+        grupo.position.y = 0;
+        grupo.rotation.y += diferencaAngular(e.yaw, grupo.rotation.y) * (passo === 1 ? 1 : Math.min(1, dt * 7));
       }
-      const passo = surgindo ? 1 : Math.min(1, dt * 14);
-      grupo.position.x += (alvo.x - grupo.position.x) * passo;
-      grupo.position.z += (alvo.z - grupo.position.z) * passo;
-      grupo.rotation.y += diferencaAngular(alvo.yaw, grupo.rotation.y) * passo;
       if (!grupo.visible) return;
 
       // Sob o forro rebaixado ela se encolhe em vez de atravessar o teto.
       const teto = letraDoPonto(e.pos) === 'b' ? ALTURA_REBAIXADA : ALTURA_DO_FORRO;
       altura += (Math.min(1, (teto - 0.08) / FICHA.altura) - altura) * Math.min(1, dt * 5);
       grupo.scale.set(1, altura, 1);
-      agitacao += ((e.modo === 'perseguindo' ? 1 : 0.2) - agitacao) * Math.min(1, dt * 3);
+      agitacao += ((e.modo === 'perseguindo' ? 1 : 0.12) - agitacao) * Math.min(1, dt * 3);
       modelo.presenca?.(mostrada);
-      if (mancha) mancha.opacity = mostrada;
       modelo.animar(tempo, agitacao);
     },
+    bote: (camera: THREE.Camera, tempo: number, t: number, tremer: boolean): void => darBote(modelo, camera, tempo, t, tremer),
   };
 }

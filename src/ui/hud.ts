@@ -1,4 +1,11 @@
+import type { Objetivo } from '../floors/tipos';
 import { el } from './dom';
+
+/** Linha do objetivo já medida: `giro` em radianos (0 = à frente, positivo = à direita). */
+export interface Rumo {
+  giro: number;
+  metros: number;
+}
 
 /** Informação durante o jogo: o mínimo possível, para não quebrar o suspense. */
 export function criarHud(raiz: HTMLElement) {
@@ -11,7 +18,11 @@ export function criarHud(raiz: HTMLElement) {
   const flash = el('div', 'hud-flash');
   const foto = el('img', 'hud-polaroid');
   foto.alt = 'Última fotografia';
-  const atalhos = el('div', 'hud-atalhos', 'Tab diário · V visão · Esc pausa');
+  const atalhos = el('div', 'hud-atalhos', 'Tab diário · V visão · F luz · Esc pausa');
+  const tituloDoObjetivo = el('div', 'hud-objetivo-titulo');
+  const linhasDoObjetivo = el('div');
+  const objetivo = el('div', 'hud-objetivo', [tituloDoObjetivo, linhasDoObjetivo]);
+  const semLuz = el('div', 'hud-sem-luz');
   const miraDica = mira.querySelector('.hud-mira-dica')!;
   const painel = el('div', 'hud', [
     el('div', 'hud-ponto'),
@@ -23,6 +34,8 @@ export function criarHud(raiz: HTMLElement) {
     foto,
     flash,
     atalhos,
+    objetivo,
+    semLuz,
   ]);
   // Fora do painel: aparece também com o resto escondido, vindo do menu. A opacidade
   // anima no compositor do navegador e segue viva mesmo num quadro demorado.
@@ -42,6 +55,8 @@ export function criarHud(raiz: HTMLElement) {
 
   let textoDaAcao = '';
   let larguraDoFolego = '';
+  let textoDoObjetivo = '';
+  let setas: { seta: HTMLElement; metros: HTMLElement }[] = [];
 
   const mostrar = (no: HTMLElement, visivel: boolean): void => void no.classList.toggle('visivel', visivel);
 
@@ -70,6 +85,32 @@ export function criarHud(raiz: HTMLElement) {
     polaroid(url: string): void {
       foto.src = url;
       fimFoto = relogio + 3.5;
+    },
+    /** O objetivo à vista, com seta e distância em cada linha que tem lugar. */
+    objetivo(o: Objetivo | null, rumos: readonly (Rumo | null)[]): void {
+      mostrar(objetivo, o !== null);
+      if (!o) return;
+      const novo = [o.titulo, ...o.linhas.map((l) => l.texto)].join('|');
+      if (novo !== textoDoObjetivo) {
+        textoDoObjetivo = novo;
+        tituloDoObjetivo.textContent = o.titulo;
+        setas = o.linhas.map(() => ({ seta: el('span', 'hud-objetivo-seta', '↑'), metros: el('span', 'hud-objetivo-metros') }));
+        linhasDoObjetivo.replaceChildren(...o.linhas.map((l, i) => el('div', 'hud-objetivo-linha', [setas[i]!.seta, el('span', '', l.texto), setas[i]!.metros])));
+      }
+      rumos.forEach((rumo, i) => {
+        const linha = setas[i];
+        if (!linha) return;
+        linha.seta.style.visibility = rumo ? 'visible' : 'hidden';
+        if (!rumo) return;
+        linha.seta.style.transform = `rotate(${Math.round((rumo.giro * 180) / Math.PI)}deg)`;
+        const metros = `${Math.round(rumo.metros)} m`;
+        if (linha.metros.textContent !== metros) linha.metros.textContent = metros;
+      });
+    },
+    /** Lembrete de quem apagou a luz no escuro. */
+    semLuz(ver: boolean): void {
+      if (ver) semLuz.textContent = toque ? 'Toque em ✦ para acender a luz da câmera' : '[F] Acender a luz da câmera';
+      mostrar(semLuz, ver);
     },
     carregando(ver: boolean): void {
       if (ver) carregando.textContent = 'Abrindo a porta…';

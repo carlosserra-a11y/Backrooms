@@ -9,6 +9,13 @@ export function brilhoDaLampada(l: Lampada, indice: number, tempo: number, apaga
   return onda > 0.9 ? 0.12 : onda > 0.6 ? 0.55 : 1;
 }
 
+/** Ele leva a falha junto: perto dele as lâmpadas baixam. Em degraus, para não refazer o mapa a cada quadro. */
+const SOMBRA_DELE = 7;
+export function abafarPerto(l: Lampada, ele: Vec2, presenca: number): number {
+  const perto = Math.max(0, 1 - dist(l, ele) / SOMBRA_DELE) * presenca;
+  return 1 - Math.round(Math.min(1, perto * 1.5) * 4) * 0.2;
+}
+
 const ALCANCE_DA_FALHA = 5;
 const ALCANCE_FIRME = 3;
 

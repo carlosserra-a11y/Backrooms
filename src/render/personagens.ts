@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { TRAJE_PADRAO, type CorDoTraje } from '../core/traje';
 import type { Entidade } from '../entity/entidade';
 import type { Jogador } from '../player/jogador';
+import { darBote } from './chefes';
 import { ENTIDADES } from './entidades';
 import { sombraDeContato } from './malhas';
 import { alturaNoChao, cadencia, pose, QUADRIL, type EntradaDaPose, type Pose } from './pose';
@@ -132,8 +133,6 @@ export function criarProtagonista(traje: CorDoTraje = TRAJE_PADRAO) {
 export function criarVizinho() {
   const modelo = ENTIDADES[0]!.criar();
   const { grupo } = modelo;
-  // Um pouco menor que no Bestiário, para o telhado não atravessar o teto das casas.
-  grupo.scale.setScalar(0.92);
   // A lamparina nunca sai da cena, só apaga: mudar a conta de luzes recompila todos os shaders, bem na hora do susto.
   const corpo = grupo.children.filter((o) => !(o instanceof THREE.Light));
   const luzes = grupo.children.filter((o) => o instanceof THREE.Light).map((luz) => ({ luz, forca: luz.intensity }));
@@ -143,6 +142,8 @@ export function criarVizinho() {
     grupo,
     atualizar(e: Entidade, dt: number, tempo: number): void {
       const presente = e.modo !== 'ausente';
+      // Um pouco menor que no Bestiário, para o telhado não atravessar o teto das casas.
+      grupo.scale.setScalar(0.92);
       for (const o of corpo) o.visible = presente;
       for (const { luz, forca } of luzes) luz.intensity = presente ? forca : 0;
       grupo.position.set(e.pos.x, 0, e.pos.z);
@@ -155,5 +156,6 @@ export function criarVizinho() {
       // Três batidas, pausa: no mesmo ritmo do som.
       if (batendo) modelo.bater?.(tempo);
     },
+    bote: (camera: THREE.Camera, tempo: number, t: number, tremer: boolean): void => darBote(modelo, camera, tempo, t, tremer),
   };
 }

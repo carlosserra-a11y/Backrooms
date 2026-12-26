@@ -139,7 +139,7 @@ const suave = (a: number, b: number, x: number): number => {
 let chevron: { map: THREE.DataTexture; normalMap: THREE.DataTexture; roughnessMap: THREE.DataTexture } | null = null;
 
 /**
- * Papel de chevron miúdo, bege-amarelado e de contraste baixo (não cintila de longe).
+ * Papel de chevron miúdo, amarelo-mostarda e de contraste baixo (não cintila de longe).
  * Uma repetição cobre 1,2 m: duas tiras de 60 cm com a junta levantada.
  */
 export function papelDeChevron(extra: THREE.MeshStandardMaterialParameters = {}): THREE.MeshStandardMaterial {
@@ -161,7 +161,7 @@ export function papelDeChevron(extra: THREE.MeshStandardMaterialParameters = {})
       const junta = suave(0.006, 0.001, Math.min(tira, 1 - tira));
       const beira = suave(0.05, 0, Math.min(tira, 1 - tira));
       const tom = 0.95 + (mancha[i]! - 0.5) * 0.17 + (fibra[i]! - 0.5) * 0.03 - tinta * 0.115 - junta * 0.3 - beira * 0.035;
-      cores.set([Math.min(255, 208 * tom), Math.min(255, 190 * tom), Math.min(255, (126 - tinta * 8) * tom), 255], i * 4);
+      cores.set([Math.min(255, 215 * tom), Math.min(255, 192 * tom), Math.min(255, (110 - tinta * 8) * tom), 255], i * 4);
       aspereza.set([255, (0.76 + mancha[i]! * 0.16 - tinta * 0.1) * 255, 0, 255], i * 4);
       altura[i] = fibra[i]! * 0.12 + tinta * 0.12 + beira * 0.35 - junta * 0.9;
     }

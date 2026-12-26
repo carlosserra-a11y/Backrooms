@@ -302,6 +302,52 @@ body {
   opacity: 0.45;
 }
 
+.hud-objetivo {
+  top: 1.1rem;
+  left: 1.2rem;
+  max-width: min(24rem, 46vw);
+  padding: 0.5rem 0.75rem;
+  background: rgba(8, 6, 4, 0.55);
+  border-left: 2px solid var(--mofo);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  opacity: 0;
+  transition: opacity 300ms;
+}
+
+.hud-objetivo-titulo {
+  color: var(--mofo);
+}
+
+.hud-objetivo-linha {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.hud-objetivo-seta {
+  display: inline-block;
+  width: 1rem;
+  text-align: center;
+}
+
+.hud-objetivo-metros {
+  margin-left: auto;
+  opacity: 0.7;
+}
+
+.hud-sem-luz {
+  top: 62%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  opacity: 0;
+}
+
+.hud-objetivo.visivel,
+.hud-sem-luz.visivel {
+  opacity: 1;
+}
+
 @keyframes flash {
   from {
     opacity: 0.9;

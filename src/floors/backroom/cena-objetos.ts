@@ -3,11 +3,11 @@ import { v, type Vec2 } from '../../core/math';
 import { criarObra, type Canto } from '../../render/obra';
 import { criarFundos, mesinha, portaNaObra, unir } from './cena-fundos';
 import { criarZumbido } from './cena-zumbido';
-import type { EstadoAndar2 } from './estado';
+import { horaDoDisjuntor, horaEscrita, type EstadoAndar2 } from './estado';
 import { ALTURA_DO_FORRO, centroDe, letraDoPonto, LIMITES, PONTOS, QUADRADO } from './layout';
 import { RECADOS } from './recados';
 import type { Andar2 } from './regras';
-import { atlasDePlacas, atlasDeRecados, CURSOR, luzNoChao, PLACAS, recortar, telaDoMonitor } from './texturas';
+import { atlasDePlacas, atlasDeRecados, atlasDeRelogios, CURSOR, luzNoChao, PLACAS, recortar, telaDoMonitor } from './texturas';
 
 /** Pé da parede atrás de um ponto, e o giro que faz +z local apontar para a sala. */
 interface Encosto extends Vec2 {
@@ -89,7 +89,8 @@ function criarMonitor(obra: ReturnType<typeof criarObra>) {
 
   return {
     grupo,
-    desenhar: (estado: EstadoAndar2): void => imagem.desenhar(estado.ordem, estado.desligados, estado.resolvido),
+    desenhar: (e: EstadoAndar2): void =>
+      imagem.desenhar([0, 1, 2].map((i) => (e.relogios.includes(i) ? horaEscrita(horaDoDisjuntor(e.ordem, i)) : null)), [0, 1, 2].map((i) => caiu(e, i)), e.resolvido),
     atualizar(tempo: number): void {
       cursor.visible = tempo % 1.1 < 0.6;
       varredura.position.y = 1.375 - ((tempo * 0.16) % 1) * 0.31;
@@ -159,6 +160,21 @@ function criarDisjuntores(obra: ReturnType<typeof criarObra>, cartazes: THREE.Bu
   };
 }
 
+/** Relógio de escola ao lado de cada disjuntor. O mostrador brilha um pouco: dá para achar no escuro. */
+function criarRelogios(obra: ReturnType<typeof criarObra>, ordem: readonly number[]): THREE.Mesh {
+  const mostradores = PONTOS.relogios.map((r, i) => {
+    const giro = r.z < 0 ? 0 : Math.PI;
+    const c = obra.em(r.x, r.z, giro);
+    c.cil(0.3, 0.3, 0.07, '#2a251c', 0, 1.75, 0.035, 'liso', [Math.PI / 2, 0, 0]);
+    const face = new THREE.CircleGeometry(0.262, 32);
+    const uv = face.getAttribute('uv');
+    for (let k = 0; k < uv.count; k++) uv.setX(k, (i + uv.getX(k)) / 3);
+    return face.translate(0, 1.75, 0.074).rotateY(giro).translate(r.x, 0, r.z);
+  });
+  const mapa = atlasDeRelogios([0, 1, 2].map((i) => horaDoDisjuntor(ordem, i)));
+  return new THREE.Mesh(unir(mostradores), new THREE.MeshStandardMaterial({ map: mapa, color: '#a8a190', roughness: 0.9, emissive: '#ffffff', emissiveMap: mapa, emissiveIntensity: 0.05 }));
+}
+
 /** Telefone vermelho de disco, com gancho e fio em espiral. */
 function telefone(c: Canto): void {
   const vermelho = '#a5141f';
@@ -220,7 +236,10 @@ function criarSaida(obra: ReturnType<typeof criarObra>, cartazes: THREE.BufferGe
   for (let i = 0; i < uvChao.count; i++) uvChao.setY(i, 1 - uvChao.getY(i));
   const luz = new THREE.Mesh(unir([chao, fresta]), brilho);
   luz.visible = false;
-  grupo.add(tranca, luz);
+  // Placa de emergência: com tudo apagado, é o que se vê de longe.
+  const emergencia = new THREE.Mesh(recortar(0.96, 0.36, PLACAS.saida, PLACAS.tamanho).translate(0, 2.4, 0.05), new THREE.MeshBasicMaterial({ map: atlasDePlacas(), color: new THREE.Color(1.5, 1.7, 1.5) }));
+  emergencia.visible = false;
+  grupo.add(tranca, luz, emergencia);
   let solta = -1;
   return {
     grupo,
@@ -228,7 +247,7 @@ function criarSaida(obra: ReturnType<typeof criarObra>, cartazes: THREE.BufferGe
       const alvo = aberta ? 1 : 0;
       solta = solta < 0 ? alvo : solta + (alvo - solta) * Math.min(1, dt * 3);
       tranca.rotation.z = -1.42 * solta;
-      luz.visible = solta > 0.01;
+      luz.visible = emergencia.visible = solta > 0.01;
       brilho.opacity = solta * (0.5 + 0.06 * Math.sin(tempo * 1.3));
     },
   };
@@ -261,7 +280,7 @@ function criarRecados(): THREE.Object3D | null {
   if (!RECADOS.length) return null;
   const { mapa, tamanho, recorte } = atlasDeRecados(RECADOS);
   const planos = RECADOS.map((r, i) =>
-    recortar(1.4, 0.7, recorte(i), tamanho)
+    recortar(1.8, 0.9, recorte(i), tamanho)
       .rotateY(r.yaw)
       .translate(r.pos.x + Math.sin(r.yaw) * 0.012, r.altura, r.pos.z + Math.cos(r.yaw) * 0.012),
   );
@@ -287,6 +306,7 @@ export function* criarObjetos(andar: Andar2) {
   const amarela = encosto(PONTOS.portaAmarela);
   portaEscondida(obra.em(amarela.x, amarela.z, amarela.giro));
 
+  const relogios = criarRelogios(obra, andar.estado.ordem);
   yield;
   const recados = criarRecados();
   yield;
@@ -294,16 +314,15 @@ export function* criarObjetos(andar: Andar2) {
   yield;
   const zumbido = criarZumbido();
   yield;
-  grupo.add(obra.construir(), new THREE.Mesh(unir(cartazes), placas), monitor.grupo, disjuntores.grupo, saida.grupo, etiqueta, fundos.grupo, zumbido.grupo);
+  grupo.add(obra.construir(), new THREE.Mesh(unir(cartazes), placas), monitor.grupo, disjuntores.grupo, saida.grupo, etiqueta, relogios, fundos.grupo, zumbido.grupo);
   if (recados) grupo.add(recados);
 
-  let ultimoDesligados = -1;
-  let ultimoResolvido = false;
+  let ultimo = '';
   function atualizar(dt: number, tempo: number, atual: Andar2): void {
     const { estado } = atual;
-    if (estado.desligados !== ultimoDesligados || estado.resolvido !== ultimoResolvido) {
-      ultimoDesligados = estado.desligados;
-      ultimoResolvido = estado.resolvido;
+    const agora = `${estado.desligados}|${estado.resolvido}|${estado.relogios.length}`;
+    if (agora !== ultimo) {
+      ultimo = agora;
       monitor.desenhar(estado);
     }
     monitor.atualizar(tempo);
@@ -316,5 +335,5 @@ export function* criarObjetos(andar: Andar2) {
     zumbido.atualizar(dt, tempo, atual);
   }
   atualizar(0, 0, andar);
-  return { grupo, atualizar };
+  return { grupo, atualizar, bote: zumbido.bote };
 }

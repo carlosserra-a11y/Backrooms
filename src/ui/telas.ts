@@ -299,7 +299,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       nota(
         acoes.toque()
           ? 'Joystick à esquerda anda (até a borda, corre) · arraste à direita para olhar · botões redondos: foto, lanterna, visão, agachar · ☰ diário'
-          : 'WASD anda · Shift corre · C agacha · E interage · F lanterna · V troca a visão · Tab diário · botão direito + clique fotografa',
+          : 'WASD anda · Shift corre · C agacha · E interage · F luz da câmera · V troca a visão · Tab diário · botão direito + clique fotografa',
       ),
       el('nav', 'lista', [
         botao('Continuar', () => acoes.retomar()),

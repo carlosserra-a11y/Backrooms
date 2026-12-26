@@ -167,44 +167,37 @@ export function telaDoMonitor() {
   const g = (mapa.image as HTMLCanvasElement).getContext('2d')!;
   const [verde, claro, fraco] = ['#5dff8f', '#d3ffdd', '#2b9a53'];
 
-  function linha(posicao: number, setor: number, desligados: number): void {
-    const y = 122 + posicao * 72;
-    const feito = posicao < desligados;
-    const vez = posicao === desligados;
-    if (vez) {
-      g.fillStyle = '#0f4a25';
-      g.fillRect(18, y - 32, LT - 36, 64);
-    }
-    g.fillStyle = feito ? fraco : vez ? claro : verde;
+  function linha(setor: number, hora: string | null, feito: boolean): void {
+    const y = 134 + setor * 60;
+    g.fillStyle = feito ? fraco : hora ? claro : verde;
     g.textAlign = 'left';
-    g.font = 'bold 28px "Courier New", monospace';
-    g.fillText(`${posicao + 1}º`, 28, y);
-    g.font = 'bold 46px "Courier New", monospace';
-    g.fillText(`${setor + 1} ${SETORES[setor]}`, 84, y, 270);
+    g.font = 'bold 44px "Courier New", monospace';
+    g.fillText(`${setor + 1} ${SETORES[setor]}`, 28, y, 280);
     // O estado vai escrito: nada depende só da cor.
     g.textAlign = 'right';
-    g.font = 'bold 22px "Courier New", monospace';
-    g.fillText(feito ? 'DESLIGADO' : vez ? '< AGORA' : 'LIGADO', LT - 28, y);
-    if (feito) g.fillRect(84, y - 2, 262, 4);
+    g.font = `bold ${feito ? 24 : 40}px "Courier New", monospace`;
+    g.fillText(feito ? 'DESLIGADO' : (hora ?? '--h--'), LT - 28, y);
+    if (feito) g.fillRect(28, y - 2, 262, 4);
   }
 
   return {
     mapa,
-    desenhar(ordem: readonly number[], desligados: number, resolvido: boolean): void {
+    /** `horas`: a de cada disjuntor, ou null se o relógio ainda não foi visto. */
+    desenhar(horas: readonly (string | null)[], apagados: readonly boolean[], resolvido: boolean): void {
       g.fillStyle = '#03130a';
       g.fillRect(0, 0, LT, AT);
       g.textBaseline = 'middle';
       g.textAlign = 'left';
       g.fillStyle = verde;
       g.font = 'bold 27px "Courier New", monospace';
-      g.fillText('DISJUNTORES: DESLIGUE', 24, 32);
-      g.fillText('NESTA ORDEM', 24, 62);
-      g.fillRect(24, 80, LT - 48, 2);
-      ordem.forEach((setor, posicao) => linha(posicao, setor, desligados));
+      g.fillText('RELÓGIOS PARADOS. DESLIGUE', 24, 32);
+      g.fillText('DO MAIS CEDO AO MAIS TARDE', 24, 62);
+      g.fillRect(24, 84, LT - 48, 2);
+      horas.forEach((hora, setor) => linha(setor, hora, apagados[setor] === true));
       g.fillStyle = verde;
       g.textAlign = 'left';
       g.font = 'bold 26px "Courier New", monospace';
-      g.fillText(resolvido ? 'SEM CARGA. SAÍDA ABERTA.' : `DESLIGADOS: ${desligados} DE 3`, 24, 318);
+      g.fillText(resolvido ? 'SEM CARGA. SAÍDA ABERTA.' : `DESLIGADOS: ${apagados.filter(Boolean).length} DE 3`, 24, 318);
       g.fillText('>', 28, 352);
       g.fillStyle = 'rgba(0,0,0,0.3)';
       for (let y = 0; y < AT; y += 4) g.fillRect(0, y, LT, 1.5);
@@ -312,4 +305,37 @@ export const atlasDosFundos = () =>
       g.stroke();
     }
     g.restore();
+  });
+
+/** Três mostradores lado a lado, cada um parado na sua hora. */
+export const atlasDeRelogios = (horas: readonly (readonly [number, number])[]) =>
+  textura(768, 256, (g) => {
+    horas.forEach(([h, m], i) => {
+      const cx = 128 + i * 256;
+      g.fillStyle = '#efe6c8';
+      g.fillRect(i * 256, 0, 256, 256);
+      g.fillStyle = '#1b1712';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = 'bold 34px Arial';
+      for (let n = 1; n <= 12; n++) {
+        const a = (n / 6) * Math.PI;
+        g.fillText(String(n), cx + Math.sin(a) * 94, 128 - Math.cos(a) * 94);
+      }
+      const ponteiro = (a: number, comprimento: number, grossura: number, cor: string): void => {
+        g.strokeStyle = cor;
+        g.lineWidth = grossura;
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(cx, 128);
+        g.lineTo(cx + Math.sin(a) * comprimento, 128 - Math.cos(a) * comprimento);
+        g.stroke();
+      };
+      ponteiro(((h + m / 60) / 6) * Math.PI, 50, 13, '#1b1712');
+      ponteiro((m / 30) * Math.PI, 76, 8, '#1b1712');
+      g.fillStyle = '#a3271f';
+      g.beginPath();
+      g.arc(cx, 128, 9, 0, Math.PI * 2);
+      g.fill();
+    });
   });

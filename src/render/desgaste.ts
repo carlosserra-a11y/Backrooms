@@ -239,7 +239,7 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
           float quina = 1.0 - 0.34 * exp(-max(lzY, 0.0) * 6.0) - 0.22 * exp(-max(2.8 - lzY, 0.0) * 7.0);
           total *= mix(1.0, quina, parede * step(0.0, lzY) * step(lzY, 2.8));
           total *= 1.0 - max(0.5 - lzMapa.a, 0.0) * 1.5 * lzPiso;
-          irradiance = mix(irradiance, (vec3(1.0, 0.985, 0.9) * total + vec3(0.006, 0.0062, 0.0068)) * PI, lzArea);
+          irradiance = mix(irradiance, (vec3(1.0, 0.975, 0.85) * total + vec3(0.05, 0.047, 0.038)) * PI, lzArea);
           iblIrradiance *= 1.0 - lzArea;
           radiance *= mix(1.0, min(lzForca, 1.4), lzArea);
         }`,

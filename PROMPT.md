@@ -101,7 +101,7 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 ### Andar 1: Dream Core (`dreamcore`)
 - **Visual:** colinas verdes listradas, casinhas pastel repetidas, caminho rosa sinuoso, nuvens rosa enormes, o Olho no céu, casa rosa de porta vermelha, escada que sobe até um alçapão no céu, cerca branca, placa de PARE sozinha.
 - **Música:** caixinha de música lenta com fita desafinando, 70 BPM.
-- **Entidade: O Vizinho.** Alto, com uma janelinha acesa no lugar do rosto. Anda devagar e só quer entrar.
+- **Entidade: O Vizinho.** Alto, com uma casa torta no lugar da cabeça. Rondando, a porta fica encostada e às vezes alguém espia; caçando, ela se abre e sai um rosto de olhos sem pálpebra e sorriso largo demais. Ao ver você ele para, grita e só então corre.
 - **Como vencer (atrair e trancar):** achar a única casa com a porta aberta, acender as 3 luzes dela, deixá-lo entrar, sair pela janela e fechar a porta.
 - **Aprende-se:** interagir, fugir, ler pistas. A **câmera instantânea** está sobre uma cadeira na entrada, no único caminho, e é impossível seguir sem pegá-la.
 - **Casas:** dá para entrar em todas. São nove, além da casa do ritual, cada uma com um tema por dentro (sala, quarto, cozinha, brinquedos, música, estudo), móveis, janelas de vidro, telhado, varanda e jardineiras. As portas abrem e fecham.
@@ -114,16 +114,18 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **Planta:** 24 × 24 quadrados de 2 m (48 × 48 m), em `src/floors/backroom/layout.ts`; a imagem e as regras leem a mesma planta. Chega-se pelo sul. O monitor fica na salinha do centro, com entrada pelo leste. A saída fica no meio da parede norte. O buraco tem guarda-corpo: não se cai nele.
 - **Três setores de luz:** noroeste (disjuntor 1), sul (disjuntor 2) e nordeste (disjuntor 3).
 - **Música:** zumbido elétrico que vira melodia, 60 BPM.
-- **Entidade: O Zumbido.** Uma silhueta que só existe onde a luz falha. Surge longe depois de 90 s, ou antes, se você mexer em um disjuntor.
+- **Entidade: O Zumbido.** Magro, curvado e alto demais, com cabos nas costas, sem olhos (só pele esticada) e uma luz no fundo da goela. Ganha corpo onde a luz falha; quando caça, leva a falha com ele: as lâmpadas próximas baixam, sem piscar, e ele não some no meio do caminho. Ao notar você ele para, guincha por cerca de 1 s e corre. Surge longe depois de 90 s, ou antes, se você mexer em um disjuntor.
   - **Presença:** cresce perto de uma lâmpada ruim (até 5 m) enquanto ela falha e cai no resto do tempo, mais rápido sob luz firme. Sem presença ele só vagueia, devagar, sem ver nem ouvir.
   - **Com metade da presença ou mais** ele vê, persegue e pode capturar, mas só depois de 1,2 s existindo: ninguém é pego por algo que acabou de surgir.
   - As falhas são apagões lentos, sempre bem abaixo de 3 por segundo (`luz.ts`).
-- **Como vencer (sequência):** ler no monitor a ordem dos 3 disjuntores e desligá-los nela. A ordem é sorteada ao começar o andar, nunca é 1-2-3 (o primeiro palpite de quem não leu) e fica no save. Cada acerto apaga um setor.
+- **Como vencer (sequência):** ao lado de cada um dos 3 disjuntores há um **relógio parado** (2h10, 5h40 e 9h25). O monitor explica: desligue do mais cedo ao mais tarde. Olhar um relógio de perto já anota a hora no Diário, no monitor, no objetivo e no próprio disjuntor. A ordem é sorteada ao começar o andar, nunca é 1-2-3 e fica no save. Cada acerto apaga um setor.
+- **Objetivo na tela:** no canto superior esquerdo, o que fazer agora, com seta e distância até cada lugar. Mostra onde ficam as coisas, nunca qual disjuntor vem primeiro.
+- **Luz da câmera:** acende sozinha ao entrar num setor apagado e apaga ao voltar para a luz; também acende ao mirar a câmera. F liga e desliga. Com ela desligada no escuro, a tela lembra a tecla.
   - **Setor apagado é seguro:** ele não entra e não captura lá dentro, e o medo cai.
   - **Ordem errada:** tudo religa, a sequência volta ao começo e ele vai até aquele disjuntor. O andar nunca fica impossível de terminar.
-  - Depois do segundo, a lanterna passa a ser necessária. O terceiro apaga tudo, ele se desfaz e a fechadura elétrica da saída solta.
-  - Quem já sabe a ordem pode desligar sem ler o monitor.
-- **Recados:** oito escritos nas paredes, no caminho, de alguém que passou por ali. Apontam o monitor, a porta amarela, os disjuntores e o perigo das lâmpadas que falham. Os lidos vão para o Diário, junto com a ordem do monitor.
+  - O terceiro apaga tudo, ele se desfaz, a fechadura elétrica da saída solta e a placa SAÍDA brilha no escuro.
+  - Quem já sabe a ordem pode desligar sem ler o monitor nem os relógios.
+- **Recados:** doze escritos nas paredes, no caminho, de alguém que passou por ali. Apontam o monitor, a porta amarela, os relógios, a passagem para cada disjuntor, o telefone e o perigo das lâmpadas que falham. Os lidos vão para o Diário, junto com as horas dos relógios.
 - **Sala dos Fundos:** porta amarela no canto sudoeste, com as 3 pistas e a TV que salva.
 - **Telefone vermelho:** no canto sudoeste do andar. A dica muda conforme o que falta. Na terceira captura ele toca, passa a dizer o próximo disjuntor e O Zumbido fica 15% mais lento.
 - **Lembrança:** a etiqueta de preço de uma loja de móveis, no canto sudeste.
@@ -208,7 +210,7 @@ Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenh
 | Correr | Shift | L3 |
 | Agachar | C | B |
 | Interagir | E | A |
-| Lanterna | F | Y |
+| Luz da câmera | F (ou mirar) | Y |
 | Câmera instantânea | Botão direito (mirar) + esquerdo | LT + RT |
 | Trocar 1ª/3ª pessoa | V | R3 |
 | Diário | Tab | Select |
@@ -254,6 +256,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 
 ## 11. Menus, conforto e segurança
 
+- **Bote na captura:** o chefe encosta o rosto na câmera por cerca de 1 s antes de tudo escurecer. Some com a opção de sustos desligada; não treme com "reduzir flashes".
 - **Entrada:** o jogo abre **direto no menu**, sem tela da porta antes. Ao fundo, a vila de noite: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
 - **Personagem:** tela para escolher a cor do traje, com o boneco à vista.
 - **Galeria:** mostra o seu personagem e as 11 entidades em 3D, se mexendo.

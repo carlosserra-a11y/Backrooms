@@ -1,3 +1,4 @@
+import type { Camera } from 'three';
 import type { Tema } from '../audio/musica';
 import type { Caixa } from '../core/colisao';
 import type { Vec2 } from '../core/math';
@@ -14,7 +15,7 @@ export type NomeSom =
   | 'janela'
   | 'vitoria'
   | 'obturador' | 'batidas' | 'batidasLonge' | 'vulto' | 'rangido'
-  | 'zumbido' | 'disjuntor' | 'erro' | 'apagao';
+  | 'zumbido' | 'disjuntor' | 'erro' | 'apagao' | 'grito' | 'guincho';
 
 /** O que a simulação conta para a interface, o áudio e o save. */
 export type Evento =
@@ -58,6 +59,12 @@ export interface FaseSim {
   fresta?: Fresta | null;
 }
 
+/** O que fazer agora, sempre à vista. Cada linha pode apontar para um lugar. */
+export interface Objetivo {
+  titulo: string;
+  linhas: readonly { texto: string; alvo?: Vec2 }[];
+}
+
 export interface FotoTirada {
   /** Frase mostrada quando a foto revela algo. */
   aviso: string | null;
@@ -87,6 +94,9 @@ export interface AndarSim extends FaseSim {
   readonly tetoBaixo: boolean;
   /** Altura máxima da câmera num ponto, para andares com forro de alturas diferentes. */
   tetoEm?(p: Vec2): number;
+  /** O jogador está num lugar sem luz nenhuma: a da câmera acende sozinha. */
+  readonly noBreu?: boolean;
+  objetivo?(): Objetivo;
   /** Na Sala dos Fundos: a entidade não entra. */
   readonly aSalvo: boolean;
   salvar(): unknown;
@@ -100,4 +110,6 @@ export const ehAndar = (sim: FaseSim): sim is AndarSim => 'salvar' in sim;
 export interface CenaDeFase extends Cena {
   /** Mostra ou esconde o corpo do jogador. */
   terceira(ver: boolean): void;
+  /** O bote da captura: o chefe encosta o rosto na câmera. `t` vai de 0 a 1. */
+  bote?(camera: Camera, tempo: number, t: number, tremer: boolean): void;
 }

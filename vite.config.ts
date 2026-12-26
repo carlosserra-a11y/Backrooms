@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from 'vite';
+import type { Plugin } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 // No Windows o watcher pode falhar com EBUSY ao salvar; só registra um aviso.
 const toleraEbusy: Plugin = {
@@ -14,4 +15,6 @@ export default defineConfig(({ command }) => ({
   plugins: [toleraEbusy],
   server: { port: 5199, strictPort: true },
   build: { chunkSizeWarningLimit: 900 },
+  // Simulações longas: num PC lento passam dos 5 s padrão sem haver defeito.
+  test: { testTimeout: 30_000 },
 }));

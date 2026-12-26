@@ -135,6 +135,7 @@ export function* montarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje:
     scene,
     reflexo: mundo.reflexo(andar.noite),
     terceira: (ver) => (protagonista.grupo.visible = ver),
+    bote: vizinho.bote,
     atualizar(dt, tempo) {
       mostrarLugar();
       mundo.atualizar(dt, tempo, camera, andar);

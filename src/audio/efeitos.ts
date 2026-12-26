@@ -141,6 +141,33 @@ export class Efeitos {
           ],
           [{ filtro: 500, ate: 3200, dur: 0.45, vol: 0.45 }],
         ),
+      // O Vizinho escancara a porta: ar grosso saindo de um corpo oco, com duas vozes desafinadas.
+      grito: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 196, ate: 82, dur: 1.5, vol: 0.34, forma: 'sawtooth' },
+            { freq: 207, ate: 77, dur: 1.5, vol: 0.3, forma: 'sawtooth' },
+            { freq: 740, ate: 390, dur: 1, vol: 0.1, forma: 'square', atraso: 0.08 },
+            { freq: 46, ate: 31, dur: 1.7, vol: 0.7 },
+          ],
+          [{ filtro: 900, ate: 340, dur: 1.4, vol: 0.55 }, { filtro: 2600, ate: 1300, dur: 0.8, vol: 0.2, atraso: 0.1 }],
+        ),
+      // O Zumbido: a corrente sobe até virar voz.
+      guincho: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 120, ate: 940, dur: 0.75, vol: 0.2, forma: 'sawtooth' },
+            { freq: 127, ate: 1010, dur: 0.75, vol: 0.18, forma: 'sawtooth' },
+            { freq: 980, ate: 410, dur: 0.9, vol: 0.17, forma: 'sawtooth', atraso: 0.7 },
+            { freq: 1046, ate: 372, dur: 0.9, vol: 0.15, forma: 'square', atraso: 0.7 },
+            { freq: 60, ate: 34, dur: 1.6, vol: 0.65 },
+          ],
+          [{ filtro: 3400, ate: 1100, dur: 1.3, vol: 0.4, atraso: 0.25 }],
+        ),
       obturador: () => this.tocarEm('efeitos', pos, [], [{ filtro: 3000, dur: 0.06, vol: 0.6 }, { filtro: 1800, dur: 0.09, vol: 0.5, atraso: 0.1 }]),
     };
     receitas[nome]();
@@ -202,7 +229,18 @@ export class Efeitos {
     this.tocarEm('voz', undefined, [], [{ filtro: 700, ate: 1100, dur: 0.5, vol: 0.05 + 0.1 * medo }]);
   }
 
+  /** O bote: pancada grave, vozes que caem e o ar todo de uma vez. */
   captura(): void {
-    this.tocarEm('efeitos', undefined, [{ freq: 80, ate: 640, dur: 1.2, vol: 0.5, forma: 'triangle' }], [{ filtro: 200, ate: 3000, dur: 1.2, vol: 0.4 }]);
+    this.tocarEm(
+      'efeitos',
+      undefined,
+      [
+        { freq: 88, ate: 30, dur: 1.1, vol: 0.85 },
+        { freq: 880, ate: 210, dur: 1, vol: 0.26, forma: 'sawtooth' },
+        { freq: 932, ate: 198, dur: 1, vol: 0.24, forma: 'sawtooth' },
+        { freq: 1318, ate: 330, dur: 0.8, vol: 0.12, forma: 'square' },
+      ],
+      [{ filtro: 1800, ate: 400, dur: 1, vol: 0.6 }],
+    );
   }
 }

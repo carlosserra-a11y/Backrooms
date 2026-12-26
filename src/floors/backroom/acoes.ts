@@ -23,7 +23,7 @@ const comMais = (lista: readonly number[], i: number): number[] => [...new Set([
 
 function lerMonitor(a: Andar2): Evento[] {
   a.estado.viuMonitor = true;
-  return [{ tipo: 'som', nome: 'interruptor', pos: PONTOS.monitor }, mensagem(TEXTOS_2.monitor(a.estado.ordem)), { tipo: 'salvar' }];
+  return [{ tipo: 'som', nome: 'interruptor', pos: PONTOS.monitor }, mensagem(TEXTOS_2.monitor), { tipo: 'salvar' }];
 }
 
 function lerRecado(a: Andar2, i: number): Evento[] {
@@ -70,7 +70,7 @@ function noAndar(a: Andar2): Interativo[] {
     ...RECADOS.map(({ pos }, i) => item('recado', r.recado, pos, 1.6, () => lerRecado(a, i))),
   ];
   PONTOS.disjuntores.forEach((ponto, i) => {
-    if (!a.apagados[i]) itens.push(item('disjuntor', r.disjuntor(i), ponto, 1.5, () => a.desligar(i)));
+    if (!a.apagados[i]) itens.push(item('disjuntor', r.disjuntor(i, a.estado), ponto, 1.5, () => a.desligar(i)));
   });
   if (!a.lembranca) itens.push(item('lembranca', r.lembranca, PONTOS.lembranca, 1.6, () => pegarLembranca(a)));
   return itens;

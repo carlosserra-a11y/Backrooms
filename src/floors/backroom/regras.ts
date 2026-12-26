@@ -5,13 +5,13 @@ import { acharCaminho, comprimentoCaminho, criarGrade, type Grade } from '../../
 import { capturou, criarEntidade, passoEntidade, type ContextoEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
 import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
-import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, PaginaDoDiario } from '../tipos';
+import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Objetivo, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar2, type Interativo } from './acoes';
-import { lerEstado2, sortearOrdem, type EstadoAndar2 } from './estado';
+import { horaDoDisjuntor, horaEscrita, lerEstado2, sortearOrdem, type EstadoAndar2 } from './estado';
 import { BURACO, CAIXAS_FIXAS, letraDoPonto, LIMITES, PONTOS, quadrados, setorDe } from './layout';
 import { ritmoDaPresenca } from './luz';
 import { RECADOS } from './recados';
-import { objetivo, PISTAS_2, TEXTOS_2 } from './textos';
+import { objetivoNaTela, primeiraFala, PISTAS_2, TEXTOS_2 } from './textos';
 
 const PILARES: readonly Esconderijo[] = quadrados('P').map(({ centro }) => ({ tipo: 'quina', pos: centro, raio: 0.4 }));
 const GRADE = criarGrade(LIMITES, CAIXAS_FIXAS);
@@ -27,6 +27,11 @@ export const PRESENCA_PLENA = 0.5;
 /** Segundos existindo antes de poder capturar: ninguém é pego por algo que acabou de surgir. */
 const TEMPO_DE_REACAO = 1.2;
 const LENTO = 0.6;
+/** Ao notar você ele para, encara e grita antes de correr: é o aviso para fugir. */
+const ENCARA_POR = 1.1;
+const PAUSA_DO_GRITO = 14;
+/** De quão longe se lê a hora de um relógio parado. */
+const VE_O_RELOGIO = 4;
 const DURACAO_DA_ATRACAO = 30;
 const ALCANCE_DO_OLHO = 3;
 const PITCH_DO_OLHO = 0.45;
@@ -54,6 +59,8 @@ export class Andar2 implements AndarSim {
   private existindo = 0;
   private legendaEm = 0;
   private atracao: { ponto: Vec2; resta: number } | null = null;
+  private encarando = 0;
+  private proximoGrito = 0;
   private distancia = Infinity;
   private medirEm = 0;
   private energia: { chave: number; apagados: readonly boolean[]; caixas: readonly Caixa[]; grade: Grade } | null = null;
@@ -79,6 +86,8 @@ export class Andar2 implements AndarSim {
   get aSalvo(): boolean { return this.zona === 'fundos'; }
   /** Setores já sem luz: a cena e a lanterna leem daqui. */
   get apagados(): readonly boolean[] { return this.rede().apagados; }
+  get noBreu(): boolean { return this.zona === 'fora' && this.noEscuro(this.jogador.pos); }
+  objetivo(): Objetivo { return objetivoNaTela(this.estado, this.zona, this.apagados); }
   /** Por onde o jogador anda. */
   get grade(): Grade { return GRADE; }
   private get acordarEm(): Vec2 { return this.estado.achouFundos ? PONTOS.chegadaFundos : PONTOS.nascimento; }
@@ -107,16 +116,33 @@ export class Andar2 implements AndarSim {
 
   atualizar(dt: number, intencao: Intencao): Evento[] {
     const eventos: Evento[] = [];
-    if (!this.avisou) eventos.push({ tipo: 'mensagem', texto: objetivo(this.estado) });
+    if (!this.avisou) eventos.push({ tipo: 'mensagem', texto: primeiraFala(this.estado) });
     this.avisou = true;
     this.relogio += dt;
     this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo);
     this.graca = Math.max(0, this.graca - dt);
+    this.olharRelogios(eventos);
     this.contarSurgimento(dt, eventos);
     this.atualizarPresenca(dt, eventos);
     this.moverEntidade(dt, eventos);
     this.atualizarMedo(dt);
     return eventos;
+  }
+
+  /** Chegar perto e olhar já basta para anotar a hora no Diário. */
+  private olharRelogios(eventos: Evento[]): void {
+    if (this.aSalvo || this.resolvido || this.estado.relogios.length === 3) return;
+    const { pos, yaw } = this.jogador;
+    PONTOS.relogios.forEach((r, i) => {
+      if (this.estado.relogios.includes(i) || dist(pos, r) > VE_O_RELOGIO) return;
+      if (Math.abs(diferencaAngular(yaw, yawPara(pos, r))) > 0.8) return;
+      // Mira um palmo antes da parede: a face dela não pode contar como obstáculo.
+      const diante = v(r.x, r.z - Math.sign(r.z) * 0.15);
+      if (!temLinhaDeVisao(pos, diante, CAIXAS_FIXAS)) return;
+      this.estado.relogios = [...this.estado.relogios, i].sort((a, b) => a - b);
+      const hora = horaEscrita(horaDoDisjuntor(this.estado.ordem, i));
+      eventos.push({ tipo: 'som', nome: 'pegar' }, { tipo: 'mensagem', texto: TEXTOS_2.viuRelogio(i, hora, this.estado.relogios.length) }, { tipo: 'salvar' });
+    });
   }
 
   private contarSurgimento(dt: number, eventos: Evento[]): void {
@@ -136,6 +162,7 @@ export class Andar2 implements AndarSim {
     this.entidade = { ...criarEntidade(this.pontoLonge()), modo: 'rondando' };
     this.presenca = 0;
     this.existindo = 0;
+    this.encarando = 0;
     this.atracao = null;
     this.distancia = Infinity;
     this.medirEm = 0;
@@ -151,7 +178,9 @@ export class Andar2 implements AndarSim {
   private atualizarPresenca(dt: number, eventos: Evento[]): void {
     const { modo, pos } = this.entidade;
     const ativa = modo !== 'ausente' && modo !== 'vencida';
-    const ritmo = ativa && !this.noEscuro(pos) ? ritmoDaPresenca(pos, this.relogio, this.apagados) : -1.5;
+    // Caçando, ele leva a falha junto e não some no meio do caminho.
+    const caca = modo === 'perseguindo' ? 2 : ritmoDaPresenca(pos, this.relogio, this.apagados);
+    const ritmo = ativa && !this.noEscuro(pos) ? caca : -1.5;
     this.presenca = limitar(this.presenca + ritmo * dt, 0, 1);
     this.legendaEm -= dt;
     const antes = this.existindo;
@@ -175,7 +204,7 @@ export class Andar2 implements AndarSim {
       // Quem não existe não vê nem ouve: só vagueia.
       protegido: this.protegido || !existe,
       isca: ponto ? { ponto, area: caixa(ponto.x - 1, ponto.z - 1, ponto.x + 1, ponto.z + 1) } : null,
-      fatorVelocidade: (existe || ponto ? 1 : LENTO) * cansada,
+      fatorVelocidade: this.encarando > 0 ? 0.02 : (existe || ponto ? 1 : LENTO) * cansada,
     };
   }
 
@@ -184,9 +213,19 @@ export class Andar2 implements AndarSim {
     if (modo === 'ausente' || modo === 'vencida') return;
     if (this.atracao && (this.atracao.resta -= dt) <= 0) this.atracao = null;
     const contexto = this.contexto();
+    this.encarando = Math.max(0, this.encarando - dt);
+    this.proximoGrito -= dt;
     this.entidade = passoEntidade(this.entidade, contexto, dt);
-    const podePegar = !this.protegido && this.existindo > TEMPO_DE_REACAO;
+    if (modo !== 'perseguindo' && this.entidade.modo === 'perseguindo' && this.proximoGrito <= 0) this.gritar(eventos);
+    const podePegar = !this.protegido && this.existindo > TEMPO_DE_REACAO && this.encarando <= 0;
     if (podePegar && capturou(this.entidade, this.jogador.pos, contexto.caixas)) this.capturar(eventos);
+  }
+
+  private gritar(eventos: Evento[]): void {
+    const { pos } = this.entidade;
+    this.encarando = ENCARA_POR;
+    this.proximoGrito = PAUSA_DO_GRITO;
+    eventos.push({ tipo: 'som', nome: 'guincho', pos }, { tipo: 'legenda', texto: TEXTOS_2.legendaGrito, pos });
   }
 
   private capturar(eventos: Evento[]): void {
@@ -333,13 +372,17 @@ export class Andar2 implements AndarSim {
   }
 
   diario(): PaginaDoDiario {
-    const { pistas, recados, viuMonitor, ordem } = this.estado;
+    const { pistas, recados, viuMonitor, relogios, ordem } = this.estado;
     const lidos = recados.map((i) => RECADOS[i]!.texto);
     return {
       pistas: PISTAS_2.map((texto, i) => (pistas.includes(i) ? texto : null)),
       achados: {
-        titulo: 'Recados encontrados',
-        frases: viuMonitor ? [TEXTOS_2.monitor(ordem), ...lidos] : lidos,
+        titulo: 'Anotações e recados',
+        frases: [
+          ...(viuMonitor ? [TEXTOS_2.monitor] : []),
+          ...relogios.map((i) => TEXTOS_2.relogioNoDiario(i, horaEscrita(horaDoDisjuntor(ordem, i)))),
+          ...lidos,
+        ],
         vazio: 'Nenhum ainda. Olhe as paredes.',
       },
       lembranca: this.lembranca ? 'a etiqueta de preço' : null,

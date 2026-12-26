@@ -63,6 +63,8 @@ export const PONTOS = {
   nascimento: lugar('S'),
   monitor: junto('M', -0.6, 0),
   disjuntores: [junto('1', 0, -0.9), junto('2', 0, 0.9), junto('3', 0, -0.9)],
+  /** Relógio de parede ao lado de cada disjuntor, na face da parede. */
+  relogios: [junto('1', 2, -1), junto('2', 2, 1), junto('3', -2, -1)],
   telefone: junto('T', 0, -0.6),
   portaAmarela: junto('F', 0, 1),
   lembranca: junto('L', 0.4, -0.4),

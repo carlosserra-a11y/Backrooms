@@ -20,7 +20,7 @@ describe('resumo de um arquivo no menu', () => {
 
   test('partida no meio do andar 2 mostra disjuntores e recados', () => {
     const save = { ...savePadrao(), tempo: 120, andar: { id: 'backroom', estado: { ordem: [2, 0, 1], desligados: 1, recados: [0, 3, 3] } } };
-    expect(resumoDoArquivo(save)).toMatchObject({ emAndamento: 'backroom', titulo: 'Andar 2 · Backroom', detalhe: 'disjuntores 1/3 · recados 2/8 · 2 min' });
+    expect(resumoDoArquivo(save)).toMatchObject({ emAndamento: 'backroom', titulo: 'Andar 2 · Backroom', detalhe: 'disjuntores 1/3 · recados 2/12 · 2 min' });
   });
 
   test('andar desconhecido no save não quebra o menu', () => {

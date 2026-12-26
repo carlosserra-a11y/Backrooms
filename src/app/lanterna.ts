@@ -1,21 +1,40 @@
 import * as THREE from 'three';
 
-const FORCA = 40;
-export const luzDaLanterna = () => new THREE.SpotLight('#fff4dc', 0, 22, 0.45, 0.5, 1.4);
+const FORCA = 9;
+/** Queda suave de propósito: a parede a um palmo não estoura e o fim do corredor ainda aparece. */
+export const luzDaLanterna = () => new THREE.SpotLight('#fff1d2', 0, 30, 0.98, 1, 0.7);
 
 /**
- * Lanterna presa à câmera (tecla F). Apagada, continua na cena com força zero: tirar ou pôr
- * uma luz muda a conta delas e obrigaria a compilar todos os shaders outra vez.
+ * A luz da câmera. Acende na tecla F, enquanto se mira e sozinha quando se entra num lugar
+ * sem luz nenhuma. Apagada, continua na cena com força zero: tirar ou pôr uma luz muda a
+ * conta delas e obrigaria a compilar todos os shaders outra vez.
  */
 export function criarLanterna(camera: THREE.Camera) {
   const luz = luzDaLanterna();
-  luz.position.set(0.2, -0.2, 0);
+  luz.position.set(0.12, -0.12, 0);
   luz.target.position.set(0, 0, -5);
   camera.add(luz, luz.target);
-  const ligada = (): boolean => luz.intensity > 0;
+  let ligada = false;
+  /** Foi o escuro que acendeu: ao voltar para a luz, ela apaga sozinha. */
+  let sozinha = false;
+  let estavaNoBreu = false;
   return {
-    alternar: () => (luz.intensity = ligada() ? 0 : FORCA),
-    ligada,
-    desligar: () => (luz.intensity = 0),
+    alternar(): void {
+      ligada = !ligada;
+      sozinha = false;
+    },
+    ligada: () => ligada,
+    desligar(): void {
+      ligada = sozinha = estavaNoBreu = false;
+      luz.intensity = 0;
+    },
+    atualizar(dt: number, noBreu: boolean, mirando: boolean): void {
+      if (noBreu && !estavaNoBreu && !ligada) ligada = sozinha = true;
+      if (!noBreu && estavaNoBreu && sozinha) ligada = sozinha = false;
+      estavaNoBreu = noBreu;
+      const alvo = ligada || mirando ? FORCA : 0;
+      luz.intensity += (alvo - luz.intensity) * Math.min(1, dt * 14);
+      if (luz.intensity < 0.01) luz.intensity = 0;
+    },
   };
 }

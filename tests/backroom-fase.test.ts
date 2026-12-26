@@ -51,8 +51,10 @@ function esperar(andar: Andar2, segundos: number, aCada?: () => void): Evento[] 
 /** Passou a carência e O Zumbido está colado no jogador, na presença pedida. */
 function encostar(andar: Andar2, pos: Vec2, presenca: number, segundos: number): Evento[] {
   andar.estado.entidadeAtiva = true;
-  andar.entidade = { ...criarEntidade(pos), modo: 'rondando' };
-  esperar(andar, PARTIDA.graca + 1);
+  // Durante a carência ele fica longe: senão já chega caçando quem nasce parado.
+  const longe = () => void (andar.entidade = { ...criarEntidade(centroDe(11, 4)), modo: 'rondando' });
+  longe();
+  esperar(andar, PARTIDA.graca + 1, longe);
   const eventos: Evento[] = [];
   for (let i = 0; i < segundos / DT; i++) {
     if (andar.estado.capturas) break;
@@ -111,12 +113,22 @@ describe('andar 2 do começo ao fim', () => {
 });
 
 describe('disjuntores', () => {
-  test('o monitor mostra números e nomes na ordem certa', () => {
+  test('os relógios dão a ordem: o mais cedo é o primeiro', () => {
     const andar = new Andar2(criarRng(1));
     andar.estado.ordem = [2, 0, 1];
     const [texto] = textos(usar(andar, PONTOS.monitor));
-    expect(texto).toContain('3 NORDESTE, depois 1 NOROESTE, depois 2 SUL');
+    expect(texto).toContain('mais cedo ao mais tarde');
+    expect(andar.objetivo().linhas.map((l) => l.texto).join()).toContain('relógio não visto');
+    PONTOS.relogios.forEach((r) => {
+      irAte(andar, v(r.x, r.z - Math.sign(r.z) * 1.5), 0.6);
+      andar.mirar(yawPara(andar.jogador.pos, r), 0);
+      andar.atualizar(DT, parado);
+    });
+    expect(andar.estado.relogios).toEqual([0, 1, 2]);
+    expect(andar.objetivo().linhas.map((l) => l.texto)).toEqual(['1 NOROESTE: parou às 5h40', '2 SUL: parou às 9h25', '3 NORDESTE: parou às 2h10']);
     expect(andar.diario().achados.frases[0]).toBe(texto);
+    teleportar(andar, PONTOS.disjuntores[2]!);
+    expect(andar.acaoDisponivel()?.rotulo).toContain('2h10');
   });
 
   test('cada acerto apaga só o seu setor; o último dá o apagão', () => {
@@ -125,8 +137,9 @@ describe('disjuntores', () => {
     expect(sons(desligar(andar, 2))).toEqual(['disjuntor']);
     expect(andar.apagados).toEqual([false, false, true]);
     expect(andar.acaoDisponivel()).toBeNull();
-    expect(textos(desligar(andar, 0))[0]).toContain('lanterna');
+    expect(textos(desligar(andar, 0))[0]).toContain('luz da câmera');
     expect(andar.apagados).toEqual([true, false, true]);
+    expect(andar.noBreu).toBe(true);
     const fim = desligar(andar, 1);
     expect(sons(fim)).toEqual(['disjuntor', 'apagao']);
     expect(tipos(fim)).toContain('resolvido');
@@ -180,6 +193,26 @@ describe('O Zumbido', () => {
     const andar = new Andar2(criarRng(1));
     expect(tipos(encostar(andar, ABERTO, 1, 1))).not.toContain('capturado');
     expect(tipos(encostar(new Andar2(criarRng(1)), ABERTO, 1, 3))).toContain('capturado');
+  });
+
+  test('ao notar o jogador ele para e guincha antes de correr, sem repetir o susto', () => {
+    const andar = new Andar2(criarRng(1));
+    andar.estado.entidadeAtiva = true;
+    esperar(andar, PARTIDA.graca + 1);
+    teleportar(andar, ABERTO);
+    const longe = v(ABERTO.x, ABERTO.z - 5);
+    andar.entidade = { ...criarEntidade(longe), modo: 'rondando', yaw: 0 };
+    andar.presenca = 1;
+    const eventos: Evento[] = [];
+    for (let i = 0; i < 60 && !sons(eventos).includes('guincho'); i++) {
+      andar.presenca = 1;
+      eventos.push(...andar.atualizar(DT, parado));
+    }
+    expect(sons(eventos)).toContain('guincho');
+    const onde = andar.entidade.pos;
+    const depois = esperar(andar, 1);
+    expect(dist(andar.entidade.pos, onde)).toBeLessThan(0.3);
+    expect(sons(depois)).not.toContain('guincho');
   });
 
   test('nunca captura com presença baixa', () => {
@@ -322,7 +355,7 @@ describe('pistas, fotos e save', () => {
     andar.entidade = { ...criarEntidade(v(ABERTO.x, ABERTO.z - 1.5)), modo: 'rondando' };
     expect(andar.fotografar().aviso).toBeNull();
     andar.presenca = 1;
-    expect(andar.fotografar().aviso).toContain('silhueta');
+    expect(andar.fotografar().aviso).toContain('pele esticada');
   });
 
   test('salvar e continuar mantém tudo, até a vitória', () => {

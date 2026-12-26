@@ -35,6 +35,9 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **Setor apagado é seguro.** O Zumbido vive da luz que falha; sem luz, ele não existe. Isso inverte o medo do escuro e ensina a regra do andar.
 - **O próximo andar é preparado antes da porta.** Montar tudo na hora de atravessar congelava a imagem em computador fraco.
 - **Lanterna sempre na cena, com força zero quando apagada.** Ligar e desligar a luz de verdade obrigava a compilar todos os shaders duas vezes, com trancos de até 0,6 s.
+- **A luz da câmera acende sozinha no escuro.** No teste, o setor apagado deixava a tela preta e a tecla F não era descoberta. O escuro também ganhou um mínimo de luz.
+- **Relógios parados no lugar da lista pronta.** O monitor dava a resposta e o resto era caminhada. Agora ele dá a regra e o jogador acha as três horas; o objetivo na tela impede que trave.
+- **O Zumbido não some mais durante a caçada.** Existir só debaixo de cada lâmpada ruim parecia defeito. Ele escurece as lâmpadas em volta, em degraus, sem piscar.
 - **"Reiniciar andar" pergunta antes.** Um clique errado apagava o progresso do andar.
 
 ## Pontos de atenção

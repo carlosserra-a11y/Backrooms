@@ -38,6 +38,7 @@ export function* montarCenaBackroom(andar: Andar2, traje: CorDoTraje): EmFatias<
     scene,
     reflexo,
     terceira: (ver) => (protagonista.grupo.visible = ver),
+    bote: objetos.bote,
     atualizar(dt, tempo) {
       const { x } = andar.jogador.pos;
       arquitetura.atualizar(dt, tempo, andar);

@@ -3,7 +3,7 @@ import { Motor } from '../audio/motor';
 import { Musica } from '../audio/musica';
 import { JOGADOR } from '../core/config';
 import { criarEntrada, type Comando } from '../core/entrada';
-import { diferencaAngular, limitar, yawPara, type Vec2 } from '../core/math';
+import { diferencaAngular, dist, limitar, yawPara, type Vec2 } from '../core/math';
 import { criarRng } from '../core/rng';
 import { criarDeposito, savePadrao, type Arquivo, type Armazenamento, type Opcoes, type Save } from '../core/save';
 import { PONTOS } from '../floors/dreamcore/layout';
@@ -13,6 +13,7 @@ import { ehAndar, type AndarSim, type Evento } from '../floors/tipos';
 import { criarVultos, passoVultos } from '../fear/vultos';
 import { CameraJogo } from '../render/camera';
 import { Renderizador } from '../render/renderizador';
+import type { Jogador } from '../player/jogador';
 import { criarFigura } from '../render/vulto';
 import { TEXTOS } from '../textos';
 import { criarHud } from '../ui/hud';
@@ -93,6 +94,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   let tinhaTrava = false;
   let paradoEm = 0;
   let proximaFoto = 0;
+  /** O bote do chefe depois da captura: a simulação espera e a câmera fica onde ela aconteceu. */
+  let bote: { t: number; jogador: Jogador } | null = null;
   const entrada = criarEntrada(
     canvas,
     () => estado === 'jogando' || estado === 'carregando',
@@ -294,6 +297,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     render.usarCena(nivel.cena.scene, nivel.cena.reflexo);
     hud.limpar();
     lanterna.desligar();
+    bote = null;
     branco = 1;
     escuro = 0;
   }
@@ -422,8 +426,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     entidadeSurgiu: () => efeitos.tocar(andarAtual()?.assinatura.som ?? 'batidasLonge'),
     capturado: () => {
       efeitos.captura();
-      escuro = 1.4;
       hud.mensagem('Você acorda. Nada foi perdido.');
+      if (opcoes.sustos && nivel.cena.bote && antesDoPasso) bote = { t: 0, jogador: antesDoPasso };
+      if (bote) hud.visivel(false);
+      else escuro = 1.4;
     },
     resolvido: () => musica.usarTema(temaDaCalma()),
     andarConcluido: () => concluirAndar(),
@@ -434,9 +440,17 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     for (const e of eventos) (reacoes[e.tipo] as (evento: Evento) => void)(e);
   };
 
+  /** Objetivo na tela, com o rumo de cada lugar em relação a para onde se olha. */
+  function guiar(andar: AndarSim | null): void {
+    const objetivo = andar?.objetivo?.() ?? null;
+    const { pos, yaw } = nivel.sim.jogador;
+    hud.objetivo(objetivo, (objetivo?.linhas ?? []).map(({ alvo }) => alvo ? { giro: -diferencaAngular(yawPara(pos, alvo), yaw), metros: dist(pos, alvo) } : null));
+    hud.semLuz(Boolean(andar?.noBreu) && !lanterna.ligada());
+  }
+
   function fotografar(): void {
     const andar = andarAtual();
-    if (!andar?.temCamera || tempo < proximaFoto) return;
+    if (!andar?.temCamera || tempo < proximaFoto || bote) return;
     proximaFoto = tempo + 0.6; // Segura o clarão abaixo de 3 piscadas por segundo.
     const { aviso } = andar.fotografar();
     camera.primeiraPessoa(render.camera, andar.jogador);
@@ -494,12 +508,29 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     nivel.sim.mirar(j.yaw - olhar.x * sens + giro, j.pitch - olhar.y * sens * (opcoes.inverterY ? -1 : 1));
   }
 
+  const DURACAO_DO_BOTE = 1.15;
+  /** Onde o jogador estava, virado para o chefe, no passo em que foi pego. */
+  let antesDoPasso: Jogador | null = null;
+
+  function passarBote(dt: number): void {
+    if (!bote) return;
+    bote.t += dt / DURACAO_DO_BOTE;
+    entrada.consumirOlhar();
+    if (bote.t < 1) return;
+    bote = null;
+    escuro = 1.4;
+    hud.visivel(true);
+  }
+
   function simular(dt: number): void {
+    if (bote) return passarBote(dt);
     virar(dt);
     acumulado = Math.min(acumulado + dt, 0.25);
     const atual = nivel;
-    while (acumulado >= PASSO && estado === 'jogando' && nivel === atual) {
+    while (acumulado >= PASSO && estado === 'jogando' && nivel === atual && !bote) {
       acumulado -= PASSO;
+      const andar = andarAtual();
+      if (andar) antesDoPasso = { ...andar.jogador, yaw: yawPara(andar.jogador.pos, andar.entidade.pos), pitch: 0 };
       tratar(nivel.sim.atualizar(PASSO, entrada.intencao()));
       if (nivel === atual) assombrar(PASSO);
     }
@@ -555,7 +586,17 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       });
       nivel.cena.terceira(camera.emTerceira);
     }
-    nivel.cena.atualizar(dt, tempo);
+    if (bote) {
+      // A cena ainda é a do lugar da captura; a simulação já acordou o jogador noutro ponto.
+      const acordado = sim.jogador;
+      sim.jogador = bote.jogador;
+      camera.primeiraPessoa(render.camera, bote.jogador);
+      nivel.cena.terceira(false);
+      nivel.cena.atualizar(dt, tempo);
+      nivel.cena.bote?.(render.camera, tempo, bote.t, opcoes.tremor && !opcoes.reduzirFlashes);
+      sim.jogador = acordado;
+    } else nivel.cena.atualizar(dt, tempo);
+    lanterna.atualizar(dt, Boolean(bote) || Boolean(andar?.noBreu), entrada.mirando && Boolean(andar?.temCamera));
     figura.atualizar(vultos.vulto, tempo, render.camera);
     escuro = Math.max(0, escuro - dt);
     branco = Math.max(0, branco - dt * 1.6);
@@ -588,6 +629,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     musica.atualizar(nivel.sim.medo, opcoes.psicodelia);
     const andar = andarAtual();
     const acao = nivel.sim.acaoDisponivel()?.rotulo ?? null;
+    guiar(andar);
     hud.atualizar(dt, {
       acao,
       folego: nivel.sim.jogador.folego / JOGADOR.folego,

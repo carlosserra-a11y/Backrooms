@@ -74,6 +74,7 @@ export const TEXTOS = {
   placa: 'PARE. Embaixo, riscado: "de olhar para cima".',
   escada: 'A escada sobe até uma tampa no céu. Está trancada por fora.',
   lembranca: 'Lembrança: uma caixinha de música. Você conhece essa melodia.',
+  legendaGrito: 'uma porta range e alguém grita',
   legendaBatidas: 'três batidas',
   fotoDoOlho: 'Ele apareceu na foto. Ele está olhando para você.',
   fotoDaEscrita: 'Na foto há algo escrito na parede.',

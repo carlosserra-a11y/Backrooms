@@ -10,7 +10,7 @@ import {
   ALTURA_DO_FORRO, ALTURA_REBAIXADA, BURACO, CAIXAS_FIXAS, LADO_DO_PILAR, LAMPADAS, letraEm, LIMITES, MAPA, PONTOS, QUADRADO, quadrados, setorDe,
   type Lampada,
 } from './layout';
-import { brilhoDaLampada } from './luz';
+import { abafarPerto, brilhoDaLampada } from './luz';
 import { CAIXAS_DOS_MOVEIS } from './mobilia';
 import type { Andar2 } from './regras';
 
@@ -626,9 +626,18 @@ export function* criarArquitetura() {
   const brilhos = new Float32Array(LUMINARIAS.length);
   const cor = new THREE.Color();
 
+  /** Cada lâmpada escorrega até o brilho novo: baixa e volta uma vez, nunca pisca. */
+  const abafado = new Float32Array(LUMINARIAS.length).fill(1);
+  function abafar(i: number, { entidade, presenca, zona }: Andar2): number {
+    const alvo = zona === 'fora' ? abafarPerto(LUMINARIAS[i]!, entidade.pos, presenca) : 1;
+    const falta = alvo - abafado[i]!;
+    abafado[i] = Math.abs(falta) < 0.051 ? alvo : abafado[i]! + Math.sign(falta) * 0.05;
+    return abafado[i]!;
+  }
+
   function acender(andar: Andar2): void {
     const { relogio, apagados } = andar;
-    for (let i = 0; i < brilhos.length; i++) brilhos[i] = brilhoDaLampada(LUMINARIAS[i]!, i, relogio, apagados);
+    for (let i = 0; i < brilhos.length; i++) brilhos[i] = brilhoDaLampada(LUMINARIAS[i]!, i, relogio, apagados) * abafar(i, andar);
     if (!mapa.compor(brilhos)) return;
     for (let i = 0; i < brilhos.length; i++) {
       const b = brilhos[i]!;
