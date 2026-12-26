@@ -1,7 +1,7 @@
 import { camadasMusica } from '../fear/medo';
 import type { Motor } from './motor';
 
-export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'terror' | 'silencio';
+export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'liminal' | 'terror' | 'silencio';
 
 /** Melodia original do menu: caixinha quebrada em ré menor, com o trítono rondando. */
 const TERROR = [0, null, 6, 5, null, 1, 0, null, 8, null, 7, 6, null, null, 1, null, 12, null, 11, 6, null, 5, 3, null, 1, null, 0, null, -6, null, null, null];
@@ -27,6 +27,15 @@ const PASSO_DA_PISCINA = 60 / 66 / 2;
 const SOL_HZ = 98;
 const ONDAS = [[0, 7, 14, 21], [-4, 8, 15, 19], [-7, 5, 12, 21], [-2, 5, 10, 17]] as const;
 const GOTAS = [31, null, null, 38, null, null, null, 33, null, 26, null, null, 36, null, null, null, 29, null, null, 40, null, 38, null, null, null, null, 32, null, null, 25, null, null];
+/** 72 BPM em colcheias. Bossa de elevador que alguém deixou tocando em rotação baixa: acordes de sétima e uma melodia que esquece o fim (semitons a partir de dó). */
+const PASSO_DO_ELEVADOR = 60 / 72 / 2;
+const DO_HZ = 130.81;
+const ACORDES = [[0, 16, 19, 23], [-3, 12, 16, 19], [2, 17, 21, 24], [-5, 14, 17, 23]] as const;
+const LEVADA = [0, 3, 6, 10, 13];
+const ASSOBIO = [
+  28, null, null, 26, 23, null, null, null, 24, null, 23, null, 19, null, null, null,
+  26, null, null, 24, 21, null, null, null, 23, null, null, null, null, null, 22, null,
+];
 /** Em quantos passos o zumbido vira melodia (cerca de 40 s). */
 const PASSOS_ATE_CANTAR = 80;
 
@@ -43,7 +52,7 @@ export class Musica {
 
   usarTema(tema: Tema): void {
     if (tema === this.tema) return;
-    if (this.tema === 'backroom' || this.tema === 'poolroom') this.emudecer();
+    if (this.tema === 'backroom' || this.tema === 'poolroom' || this.tema === 'liminal') this.emudecer();
     this.parar();
     const ctx = this.motor.ctx;
     const saida = this.motor.saida('musica');
@@ -57,6 +66,7 @@ export class Musica {
     if (tema === 'terror') this.abrirTerror(volume);
     else if (tema === 'backroom') this.abrirBackroom();
     else if (tema === 'poolroom') this.abrirPiscina();
+    else if (tema === 'liminal') this.abrirElevador();
     else if (tema === 'zumbido') this.zumbido([60, 120, 182], this.ganhos.base!, 0.05);
     else this.zumbido([55, 58.3, 82.4], this.ganhos.distorcao!, 0.09, 'sawtooth');
   }
@@ -264,6 +274,43 @@ export class Musica {
     if (this.passo % 4 === 3) this.tom(pulso!, 73, quando, 0.18, 0.16);
   }
 
+  /** Alto-falante de teto num salão vazio: sem graves, sem agudos e com um eco que não acaba. */
+  private abrirElevador(): void {
+    const ctx = this.motor.ctx!;
+    const { volume, base, distorcao } = this.ganhos;
+    volume!.gain.setValueAtTime(0.0001, ctx.currentTime);
+    const atraso = ctx.createDelay(2);
+    atraso.delayTime.value = PASSO_DO_ELEVADOR * 3;
+    const volta = ctx.createGain();
+    volta.gain.value = 0.66;
+    const falante = ctx.createBiquadFilter();
+    falante.type = 'bandpass';
+    falante.frequency.value = 760;
+    falante.Q.value = 0.45;
+    atraso.connect(falante).connect(volta).connect(atraso);
+    falante.connect(base!);
+    this.nos.push(atraso, volta, falante);
+    this.eco = atraso;
+    this.zumbido([60, 120.3], base!, 0.012);
+    this.zumbido([65.4, 69.3, 98.4, 92.5], distorcao!, 0.12, 'sawtooth');
+  }
+
+  private passoDoElevador(quando: number): void {
+    const { base, pulso } = this.ganhos;
+    const i = this.passo % 16;
+    const acorde = ACORDES[Math.floor(this.passo / 16) % ACORDES.length]!;
+    // A fita está gasta: a afinação escorrega devagar para baixo e volta.
+    const bambo = -22 + Math.sin(this.passo * 0.13) * 20;
+    const hz = (grau: number): number => DO_HZ * 2 ** (grau / 12);
+    if (LEVADA.includes(i)) for (const grau of acorde.slice(1)) for (const [destino, vol] of [[base!, 0.026], [this.eco!, 0.05]] as const) this.tom(destino, hz(grau), quando, 0.7, vol, bambo);
+    if (i === 0 || i === 6 || i === 8 || i === 14) this.tom(base!, hz(acorde[0] + (i === 6 || i === 14 ? 7 : 0)) / 2, quando, 0.5, 0.13, bambo);
+    const nota = ASSOBIO[this.passo % ASSOBIO.length];
+    // De três voltas, uma a melodia não vem.
+    if (nota !== null && nota !== undefined && Math.floor(this.passo / 32) % 3 !== 2) for (const [destino, vol] of [[base!, 0.05], [this.eco!, 0.1]] as const) this.tom(destino, hz(nota), quando, 0.9, vol, bambo);
+    if (i % 4 === 0) this.tom(pulso!, 55, quando, 0.36, 0.5);
+    if (i % 4 === 1) this.tom(pulso!, 52, quando, 0.24, 0.3);
+  }
+
   /** Nota que cresce devagar, com timbre de reator: parece sair da própria lâmpada. */
   private corrente(destino: AudioNode, freq: number, quando: number, vol: number, desafino: number): void {
     const ctx = this.motor.ctx!;
@@ -308,7 +355,7 @@ export class Musica {
       this.agendar(t, PASSO_DO_TERROR, (quando) => this.passoDoTerror(quando));
       return;
     }
-    if (this.tema !== 'dreamcore' && this.tema !== 'backroom' && this.tema !== 'poolroom') return;
+    if (this.tema !== 'dreamcore' && this.tema !== 'backroom' && this.tema !== 'poolroom' && this.tema !== 'liminal') return;
     const c = camadasMusica(medo);
     this.ganhos.volume!.gain.setTargetAtTime(c.volume, t, 0.1);
     this.ganhos.base!.gain.setTargetAtTime(c.base, t, 0.1);
@@ -316,6 +363,7 @@ export class Musica {
     this.ganhos.distorcao!.gain.setTargetAtTime(c.distorcao * (0.4 + 0.6 * psicodelia), t, 0.1);
     if (this.tema === 'backroom') this.agendar(t, PASSO_DO_BACKROOM, (quando) => this.passoDoBackroom(quando));
     else if (this.tema === 'poolroom') this.agendar(t, PASSO_DA_PISCINA, (quando) => this.passoDaPiscina(quando));
+    else if (this.tema === 'liminal') this.agendar(t, PASSO_DO_ELEVADOR, (quando) => this.passoDoElevador(quando));
     else this.agendar(t, BATIDA / 2, (quando) => this.tocarPasso(quando));
   }
 

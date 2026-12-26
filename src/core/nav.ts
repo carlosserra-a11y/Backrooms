@@ -49,6 +49,8 @@ const centro = (g: Grade, i: number): Vec2 =>
 const coluna = (g: Grade, p: Vec2): number => Math.floor((p.x - g.limites.minX) / g.celula);
 const linha = (g: Grade, p: Vec2): number => Math.floor((p.z - g.limites.minZ) / g.celula);
 
+export const estaLivre = (g: Grade, p: Vec2): boolean => livre(g, coluna(g, p), linha(g, p));
+
 /** A célula livre mais perto, de preferência sem parede no meio: atrás de um móvel, a outra pode ficar fora da casa. */
 function livreMaisProxima(g: Grade, p: Vec2): number {
   const cx = coluna(g, p);

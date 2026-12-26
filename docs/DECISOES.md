@@ -51,6 +51,15 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **No celular, correr é passar da borda do joystick.** Encostar nela já era correr, e na piscina correr chama o chefe.
 - **Meia-luz na caçada, nunca preto.** O susto precisa do escuro, mas o jogador precisa ver por onde fugir.
 
+## Andar 4
+- **Vale o que está na tela.** "Olhar" usa a câmera de verdade, com paredes e pilares tapando, e um ombro à mostra já conta. Vê-lo começar a andar estragaria a regra.
+- **A pose só muda sem ninguém vendo.** Quanto mais perto ele estava quando você olhou, mais os braços já vinham.
+- **O lado é medido no mundo.** Se dependesse de para onde ele está virado, ele giraria e as três fotos nunca sairiam.
+- **Mapa do shopping no lugar dos espelhos.** Espelho de verdade desenha a cena duas vezes e pesa em computador fraco. O mapa cumpre a mesma função, não perdê-lo de vista, e também mostra o caminho.
+- **Encarar tem custo.** Sem isso, bastava ficar parado olhando para ele e o andar não dava medo. O aviso vem antes da queda.
+- **Piso que reflete por cálculo.** Cada ponto do chão segue o raio até o teto pintado, os pilares, a loja ou O Passageiro.
+- **Ele não sobe a escada do muro.** Todo andar precisa de um lugar para respirar.
+
 ## Pontos de atenção
 - **Publicação:** no plano gratuito, o GitHub Pages exige repositório público. Se ele for privado, publicamos pela Vercel.
 - **Nome:** o dono escolheu "Backroom". O termo é usado por muitos jogos e por um filme da A24, então fica difícil de achar na busca e pode gerar confusão com o filme. Vale rever antes de publicar em loja.

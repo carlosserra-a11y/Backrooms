@@ -97,7 +97,7 @@ Tudo nesta parte é **inferência** nossa.
 
 ## Andar 4: Liminal Space
 - Shopping, parquinho interno e estação sem ninguém; a ausência de pessoas é a regra ([YouTube Culture & Trends](https://blog.youtube/culture-and-trends/liminal-space/), [Dazed](https://www.dazeddigital.com/science-tech/article/52477/1/inside-the-uncanny-world-of-liminal-spaces-tiktok-reddit-nostalgia)).
-- **No jogo:** piso polido com reflexo e uma única loja acesa no fundo.
+- **No jogo:** piso polido com reflexo e uma única loja acesa no fundo; fontes de luz sem ninguém para usá-las e portas que não servem a parede nenhuma.
 
 ## Andar 5: Kid Core
 - Cores primárias saturadas, brinquedos dos anos 80 e 90, listras e bichinhos ([Fanlore](https://fanlore.org/wiki/Kidcore), [Adobe](https://www.adobe.com/uk/express/learn/blog/what-is-kidcore)).

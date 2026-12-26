@@ -40,7 +40,7 @@ function mascaraDoTerreno(): THREE.DataTexture {
 }
 
 /** Um punhado de lâminas curvas: escuras na raiz, claras na ponta. */
-function tufo(): THREE.BufferGeometry {
+export function tufo(): THREE.BufferGeometry {
   const rng = criarRng(63);
   const [posicoes, cores, indices]: [number[], number[], number[]] = [[], [], []];
   for (let n = 0; n < 7; n++) {

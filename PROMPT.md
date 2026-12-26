@@ -150,10 +150,14 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **O Olho:** fica na água do tanque. Só a câmera o enxerga.
 
 ### Andar 4: Liminal Space (`liminal`)
-- **Visual:** shopping fechado com teto pintado de céu, cidade em miniatura dentro de um prédio vista por uma janela, vagão de trem parado acima das nuvens, parquinho interno apagado, cama no meio do campo, porta preta sozinha no gramado, escada para uma porta no alto de um muro.
+- **Visual:** shopping fechado com teto pintado de céu e piso encerado que reflete, escada rolante que sobe até a tinta, uma única loja acesa, cidade em miniatura dentro de um prédio vista por uma janela, vagão de trem parado acima das nuvens, parquinho interno quase apagado, cama no meio do campo, porta preta sozinha no gramado, escada para uma porta no alto de um muro.
 - **Música:** música de elevador desacelerada com muito eco, 72 BPM.
-- **Entidade: O Passageiro.** Só se move quando ninguém está olhando.
-- **Como vencer (olhar e fotografar):** fotografá-lo de 3 lados diferentes (ao menos 60° entre as fotos). Para dar a volta você passa por pilares e paredes que o escondem, e é aí que ele se move. Espelhos e vitrines ajudam a não perdê-lo de vista.
+- **Entidade: O Passageiro.** Sobretudo, chapéu e mala de rodinhas; o rosto é liso e se abre em pé, do queixo à testa. Só se move quando ninguém está olhando: vale o que aparece na tela, na 1ª e na 3ª pessoa. Olhado, não mexe um dedo e não faz som. Andando, ouve-se a mala. Chega 90 s depois de você.
+- **Como vencer (olhar e fotografar):** fotografá-lo de 3 lados diferentes (ao menos 60° entre as fotos). Para dar a volta você passa por pilares e paredes que o escondem, e é aí que ele se move. Sem limite de fotos. O lado é medido no mundo, não em relação a ele. Na terceira foto o terno cai vazio e a porta preta do gramado abre.
+- **Queda de luz:** depois de cada foto boa as luzes caem por menos de 2 s e ele muda de lugar, nunca à vista nem a menos de 13 m. Encará-lo por 11 s sem parar cansa as lâmpadas: elas avisam por 1,6 s, caem por 1 s e ele anda. Fica uma penumbra, nunca tela preta.
+- **Planta:** 34 × 28 quadrados de 2 m. Chega-se pelo sul; átrio no meio, gramado ao norte, estação a leste, parquinho a oeste e a loja acesa ao lado da entrada, com o telefone vermelho. A porta amarela fica no alto da escada do muro, aonde ele não sobe.
+- **Ajudas:** a linha do objetivo diz se o lado é novo ou para que lado dar a volta; dois mapas do shopping mostram onde você e ele estão; dezesseis recados nas paredes.
+- **O Olho:** pintado numa nuvem do teto do átrio. Só a câmera o enxerga.
 
 ### Andar 5: Kid Core (`kidcore`)
 - **Visual:** piscina de bolinhas, piso xadrez colorido, arcos em tons pastel, balões em um escritório abandonado, escorregadores, desenhos de giz, bichinhos pintados na parede, cores primárias fortes.
@@ -343,8 +347,8 @@ Regras:
 | 0 | Projeto, renderização, movimento, colisão, câmeras 1ª/3ª, opções básicas | Ando em uma sala de teste a 60 fps e troco de câmera |
 | 1 | Menu, Sala Zero, porta, corredor de transição, salvamento | Começo o jogo e atravesso a porta sem tela de carregamento |
 | 2 | **Andar 1 completo**: entidade, medo, música, Sala dos Fundos, pistas, diário, câmera instantânea | Jogo do começo ao fim sem erro e **sinto apreensão** |
-| 3 | Andares 2 e 3. **Em andamento:** andares 2 e 3 prontos, aguardando o teste do dono no andar 3 | Os dois terminam, com salvamento |
-| 4 | Andares 4, 5 e 6 | Idem |
+| 3 | Andares 2 e 3 | Os dois terminam, com salvamento |
+| 4 | Andares 4, 5 e 6. **Em andamento:** andar 4 pronto, aguardando o teste do dono | Idem |
 | 5 | Andares 7, 8 e 9 | Idem |
 | 6 | Andares 10 e 11, finais | Jogo inteiro do começo ao fim |
 | 7 | Controle, acessibilidade, presets, desempenho, polimento | Passa toda a docs/VISTORIA.md |

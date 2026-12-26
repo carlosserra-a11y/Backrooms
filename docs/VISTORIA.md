@@ -44,7 +44,7 @@ Problemas que este tipo de jogo costuma ter, já com a prevenção. Marcado = co
 - [x] Ser capturado dentro da casa do andar 1 ou no tanque do andar 3 não deixa porta ou água no estado errado.
 - [x] Opção "Reiniciar andar" sempre disponível.
 - [ ] Todo enigma de cor também tem símbolo; todo sinal de som também tem sinal visual.
-- [ ] Câmera instantânea sem limite de fotos (senão o andar 4 pode travar).
+- [x] Câmera instantânea sem limite de fotos (senão o andar 4 pode travar).
 
 ## Salvamento
 - [ ] Salvar só em pontos seguros (entrada, pista, ritual, saída).

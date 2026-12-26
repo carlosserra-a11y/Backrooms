@@ -260,6 +260,17 @@ export class Efeitos {
           ],
           [{ filtro: 260, ate: 1500, dur: 0.7, vol: 0.5 }, { filtro: 1500, ate: 420, dur: 1.1, vol: 0.5, atraso: 0.5 }],
         ),
+      // Rodinhas de mala passando nas juntas do piso, com uma que range.
+      mala: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            ...[0, 0.17, 0.34, 0.52, 0.7].map((atraso, i) => ({ freq: 176 - (i % 2) * 22, ate: 92, dur: 0.06, vol: 0.32, atraso })),
+            { freq: 1240, ate: 1410, dur: 0.16, vol: 0.035, forma: 'triangle' as const, atraso: 0.3 },
+          ],
+          [{ filtro: 420, ate: 360, dur: 0.85, vol: 0.3 }, ...[0, 0.17, 0.34, 0.52, 0.7].map((atraso) => ({ filtro: 1900, dur: 0.03, vol: 0.28, atraso }))],
+        ),
       tobogan: () => void this.pronta('descida', pos, 0.6),
       bolinhas: () => void this.pronta('bolinhas', pos, 1.1),
       mergulho: () =>
@@ -359,7 +370,7 @@ export class Efeitos {
   }
 
   /** O bote: o grito na cara de quem foi pego, com uma pancada grave por baixo. `voz`: qual garganta. */
-  captura(voz: 0 | 1 | 2 | null = 0): void {
+  captura(voz: 0 | 1 | 2 | 3 | null = 0): void {
     if (voz !== null && this.pronta(`grito${voz}`, undefined, 1.15)) {
       this.pronta(`grito${voz}`, undefined, 0.5, 0.52);
       return this.tocarEm('efeitos', undefined, [{ freq: 88, ate: 30, dur: 1.1, vol: 0.9 }], [{ filtro: 300, dur: 0.3, vol: 0.7 }]);

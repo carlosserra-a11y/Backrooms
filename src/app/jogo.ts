@@ -417,7 +417,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     return rel > 0 ? 'à esquerda' : 'à direita';
   }
 
-  const VOZ_DO_CHEFE: Record<string, 0 | 1 | 2> = { dreamcore: 0, backroom: 1, poolroom: 2 };
+  const VOZ_DO_CHEFE: Record<string, 0 | 1 | 2 | 3> = { dreamcore: 0, backroom: 1, poolroom: 2, liminal: 3 };
   /** Só celular treme; quem reduziu os efeitos fica sem. */
   function vibrar(ritmo: number[]): void {
     if (toqueLigado && opcoes.tremor) navigator.vibrate?.(ritmo);
@@ -593,6 +593,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
         tetoEm: andar?.tetoEm ? (p) => andar.tetoEm!(p) : undefined,
       });
       nivel.cena.terceira(camera.emTerceira);
+      const { fov, aspect, position } = render.camera;
+      sim.enxergarDe?.(position, Math.atan(Math.tan((fov * Math.PI) / 360) * aspect));
     }
     if (bote) {
       // A cena ainda é a do lugar da captura; a simulação já acordou o jogador noutro ponto.

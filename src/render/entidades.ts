@@ -3,6 +3,7 @@ import { criarRng } from '../core/rng';
 import { capsula, cone, enrugar, esfera, grupoEm, luminoso, osso, torneado } from './anatomia';
 import { banhista } from './afogado';
 import { vizinho, zumbido } from './chefes';
+import { passageiro } from './viajante';
 import { braco, dentes, espasmo, farrapos, garra } from './partes';
 import { bloco, fosco, malha, sombraDeContato } from './malhas';
 
@@ -22,33 +23,6 @@ export interface Modelo {
   rosto?: THREE.Object3D;
   /** Mostra o pior de uma vez, sem esperar a animação. */
   escancarar?(): void;
-}
-
-/** 4. O Passageiro: terno impecável, rosto liso esticado e uma boca na vertical. */
-function passageiro(): Modelo {
-  const terno = fosco('#242a38', { roughness: 0.7 });
-  const pele = fosco('#e6d3c8', { roughness: 0.45 });
-  const breu = fosco('#050304');
-  const tronco = torneado([[0.16, 1.15], [0.19, 1.4], [0.3, 1.95], [0.22, 2.08], [0.06, 2.12]], terno);
-  tronco.scale.z = 0.6;
-  const rosto = esfera(0.2, pele, 0, 0, 0);
-  rosto.scale.set(0.85, 1.75, 0.85);
-  const boca = esfera(0.07, breu, 0, -0.08, -0.15);
-  boca.scale.set(0.45, 2.6, 0.5);
-  const cabeca = grupoEm(0, 2.48, 0, rosto, boca, grupoEm(0, 0.04, -0.175, dentes(0.05, 3, true, fosco('#efe8da'), 4)));
-  const pernas = [-0.12, 0.12].map((x) => grupoEm(x, 1.18, 0, osso(1.12, 0.085, 0.05, terno), bloco(0.12, 0.07, 0.3, breu, 0, -1.15, -0.07)));
-  const mala = grupoEm(0, -0.72, 0, bloco(0.14, 0.36, 0.52, fosco('#5a3a24'), 0, -0.2, 0));
-  const bracos = [-1, 1].map((lado) => braco(lado, 0.31, 1.98, 0.72, terno, lado > 0 ? mala : garra(pele, breu, 1)));
-  const grupo = grupoEm(0, 0, 0, tronco, cabeca, ...pernas, ...bracos.map((b) => b.ombro), bloco(0.09, 0.55, 0.03, fosco('#8c1f2a'), 0, 1.68, -0.17));
-  return {
-    grupo,
-    animar(tempo, agitacao) {
-      cabeca.rotation.z = 0.35 + espasmo(tempo, 4) * 0.6;
-      boca.scale.y = 2.6 + agitacao * 1.6 + Math.sin(tempo * 0.7) * 0.2;
-      bracos[0]!.ombro.rotation.x = agitacao * 1.4;
-      bracos[0]!.antebraco.rotation.x = agitacao * 0.4;
-    },
-  };
 }
 
 /** 5. O Animador: mascote de balões murchos, olhos furados e sorriso riscado. */

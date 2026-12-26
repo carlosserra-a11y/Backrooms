@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dist, type Vec2 } from '../../core/math';
 import { azulejo, METROS_DO_AZULEJO } from '../../render/azulejo';
 import { iluminarPorMapa, type AjusteDaLuz } from '../../render/desgaste';
+import { criarFolha, type Folha } from '../../render/folha';
 import { criarMapaDeLuz } from '../../render/fluorescente';
 import { fosco, projetarUv } from '../../render/malhas';
 import { comReflexoDaAgua, criarAgua, NIVEL, TETO, type Fonte } from './agua';
@@ -30,50 +31,6 @@ const AGUA = new THREE.Color('#9fd3cb');
 const FAIXA = new THREE.Color('#2f7f93');
 const ESCURO = new THREE.Color('#5f9a9c');
 const GESSO = new THREE.Color('#dfe6df');
-
-type P3 = readonly [number, number, number];
-
-function criarFolha() {
-  const [pos, nor, uvs, cor]: number[][] = [[], [], [], []] as unknown as number[][];
-  /** Retângulo que sai de `a` pelos lados `u` e `w`; a frente é u × w. */
-  function quadra(a: P3, u: P3, w: P3, c: THREE.Color): void {
-    const n = new THREE.Vector3(...u).cross(new THREE.Vector3(...w)).normalize();
-    for (const [s, t] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]] as const) {
-      const p = [0, 1, 2].map((k) => a[k]! + u[k]! * s + w[k]! * t) as [number, number, number];
-      pos!.push(...p);
-      nor!.push(n.x, n.y, n.z);
-      cor!.push(c.r, c.g, c.b);
-      const m = METROS_DO_AZULEJO;
-      if (Math.abs(n.y) > 0.5) uvs!.push(p[0] / m, p[2] / m);
-      else uvs!.push((Math.abs(n.x) > Math.abs(n.z) ? p[2] : p[0]) / m, p[1] / m);
-    }
-  }
-  /** Face em pé virada para (nx, nz), de `de` a `ate` ao longo da parede. */
-  function parede(nx: number, nz: number, plano: number, de: number, ate: number, y0: number, y1: number, c: THREE.Color): void {
-    const l = ate - de;
-    if (l <= 0 || y1 <= y0) return;
-    quadra(nz ? [nz > 0 ? de : ate, y0, plano] : [plano, y0, nx > 0 ? ate : de], [nz * l, 0, -nx * l], [0, y1 - y0, 0], c);
-  }
-  const chao = (x0: number, z0: number, x1: number, z1: number, y: number, c: THREE.Color): void => quadra([x0, y, z0], [0, 0, z1 - z0], [x1 - x0, 0, 0], c);
-  const teto = (x0: number, z0: number, x1: number, z1: number, y: number, c: THREE.Color): void => quadra([x0, y, z0], [x1 - x0, 0, 0], [0, 0, z1 - z0], c);
-  function bloco(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: THREE.Color, topo = c): void {
-    parede(1, 0, x1, z0, z1, y0, y1, c);
-    parede(-1, 0, x0, z0, z1, y0, y1, c);
-    parede(0, 1, z1, x0, x1, y0, y1, c);
-    parede(0, -1, z0, x0, x1, y0, y1, c);
-    chao(x0, z0, x1, z1, y1, topo);
-  }
-  function geometria(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos!, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(nor!, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs!, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(cor!, 3));
-    return g;
-  }
-  return { quadra, parede, chao, teto, bloco, geometria };
-}
-type Folha = ReturnType<typeof criarFolha>;
 
 /** Vão em arco: coluna e linha onde começa, largura em quadrados e se a passagem é ao longo de x. */
 interface Vao { c: number; l: number; largo: 1 | 2; emX: boolean }
@@ -294,7 +251,7 @@ const abafar = (l: Vec2, ele: Vec2 | null, caca: boolean): number =>
 
 export function* criarArquitetura() {
   const grupo = new THREE.Group();
-  const [f, gesso] = [criarFolha(), criarFolha()];
+  const [f, gesso] = [criarFolha(METROS_DO_AZULEJO), criarFolha(METROS_DO_AZULEJO)];
   salas(f, gesso);
   yield;
   tanque(f);

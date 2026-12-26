@@ -16,7 +16,7 @@ export type NomeSom =
   | 'vitoria'
   | 'obturador' | 'batidas' | 'batidasLonge' | 'vulto' | 'rangido'
   | 'zumbido' | 'disjuntor' | 'erro' | 'apagao' | 'grito' | 'guincho'
-  | 'borbulha' | 'urro' | 'mergulho' | 'dreno' | 'tobogan' | 'bolinhas';
+  | 'borbulha' | 'urro' | 'mergulho' | 'dreno' | 'tobogan' | 'bolinhas' | 'mala';
 
 /** O que a simulação conta para a interface, o áudio e o save. */
 export type Evento =
@@ -62,6 +62,8 @@ export interface FaseSim {
   chaoEm?(p: Vec2): number;
   /** Com os pés na água: o passo chapinha. */
   readonly naAgua?: boolean;
+  /** De onde a câmera vê e metade do campo de visão horizontal: para quem reage a ser olhado. */
+  enxergarDe?(pos: Vec2, meio: number): void;
   /** Lugares onde cai água sem parar. */
   readonly cascatas?: readonly Vec2[];
 }
@@ -93,6 +95,8 @@ export interface AndarSim extends FaseSim {
   /** O som que denuncia a entidade, de tempos em tempos. */
   readonly assinatura: { som: NomeSom; legenda: string; pausa: number };
   readonly entidade: Entidade;
+  /** A entidade está imóvel: a assinatura não toca. */
+  readonly calada?: boolean;
   readonly temCamera: boolean;
   readonly resolvido: boolean;
   readonly lembranca: boolean;

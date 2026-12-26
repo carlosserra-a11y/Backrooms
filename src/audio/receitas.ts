@@ -5,6 +5,7 @@ export const RECEITAS = {
   grito0: () => grito(11, 1),
   grito1: () => grito(23, 0.86),
   grito2: () => grito(37, 1.28),
+  grito3: () => grito(53, 0.72),
   andar0: () => passoNaAgua(1, 'andar'),
   correr0: () => passoNaAgua(2, 'correr'),
   agachar0: () => passoNaAgua(3, 'agachar'),

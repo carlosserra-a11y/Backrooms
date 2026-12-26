@@ -45,7 +45,7 @@ export function criarSensacoes(efeitos: Efeitos) {
     presenca -= dt;
     if (!ehAndar(sim) || presenca > 0 || sim.resolvido || sim.entidade.modo === 'ausente') return eventos;
     presenca = sim.entidade.modo === 'perseguindo' ? 1.8 : sim.assinatura.pausa;
-    if (sim.aSalvo) return eventos;
+    if (sim.aSalvo || sim.calada) return eventos;
     efeitos.tocar(sim.assinatura.som, sim.entidade.pos);
     if (avisoBatidas <= 0) {
       eventos.push({ tipo: 'legenda', texto: sim.assinatura.legenda, pos: sim.entidade.pos });
