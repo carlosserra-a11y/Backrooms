@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { dist, type Vec2 } from '../../core/math';
 import { azulejo, METROS_DO_AZULEJO } from '../../render/azulejo';
-import { iluminarPorMapa } from '../../render/desgaste';
+import { desgastar, iluminarPorMapa } from '../../render/desgaste';
 import { criarMapaDeLuz } from '../../render/fluorescente';
 import { criarFolha } from '../../render/folha';
 import { fosco } from '../../render/malhas';
+import { reboco as massa } from '../../render/reboco';
+import { ruido } from '../../render/ruido';
 import { acabado } from '../../render/superficies';
-import { ESCADA, letraEm, LIMITES, MAPA, PE_DIREITO, QUADRADO, quadrados, RAIO_DO_PILAR, VAGAO, zonaDe, type Zona } from './layout';
+import { CAIXAS_FIXAS, ESCADA, letraEm, LIMITES, MAPA, PE_DIREITO, QUADRADO, quadrados, RAIO_DO_PILAR, VAGAO, zonaDe, type Zona } from './layout';
 import { AJUSTE_4, carpeteDoParquinho, ceuPintado, horizonte, METROS_DO_CARPETE, METROS_DO_CEU, METROS_DO_PISO, nuvensDeBaixo, pisoEncerado, type EspelhoDoPiso } from './materiais';
 import type { Andar4 } from './regras';
 
@@ -20,11 +22,11 @@ const PAREDE: Record<Zona, { rodape: THREE.Color; baixo: THREE.Color; alto: THRE
   atrio: { rodape: cor('#4b3a2c'), baixo: cor('#a98f72'), alto: cor('#d9c9ab'), faixa: cor('#7a5f49'), ate: 1.05 },
   corredor: { rodape: cor('#4b3a2c'), baixo: cor('#a98f72'), alto: cor('#d4c5a8'), faixa: cor('#2f8580'), ate: 1.05 },
   loja: { rodape: cor('#50545a'), baixo: cor('#dcd8cc'), alto: cor('#e9e5d8'), faixa: cor('#c23b3b'), ate: 2.5 },
-  parquinho: { rodape: cor('#2b1f4a'), baixo: cor('#4a57b0'), alto: cor('#8d78c9'), faixa: cor('#e2b43a'), ate: 1.2 },
+  parquinho: { rodape: cor('#2b1f4a'), baixo: cor('#5f69a3'), alto: cor('#a596bf'), faixa: cor('#e2b43a'), ate: 1.2 },
   estacao: { rodape: cor('#26313a'), baixo: cor('#5f8a86'), alto: cor('#c9d3cc'), faixa: cor('#274b57'), ate: 1.3 },
   gramado: { rodape: BRANCO, baixo: BRANCO, alto: BRANCO, faixa: BRANCO, ate: 1 },
 };
-const GESSO = cor('#cfc8b8');
+const GESSO = cor('#d3d6e0');
 /** Losangos claros e escuros do átrio, com uma cercadura verde em volta. */
 const PLACAS = { clara: cor('#e9dcc4'), escura: cor('#c7ae8c'), verde: cor('#5f8f86') } as const;
 
@@ -41,7 +43,7 @@ const LAMPADAS: readonly Lampada[] = [
   ...grade([21], [-24, -16, -8, 0, 8], 'painel', 0.85, PE_DIREITO.estacao),
   { x: 21, z: 12.6, tipo: 'painel', forca: 0.4, y: PE_DIREITO.estacao },
   ...grade([26], [-17, -9, -1], 'vagao', 0.8, VAGAO.teto),
-  ...grade([-29.5, -21], [-4, 7.6], 'fraca', 0.62, PE_DIREITO.parquinho),
+  ...grade([-29.5, -21], [-4, 7.6], 'fraca', 1, PE_DIREITO.parquinho),
 ];
 const COM_VIDRO = LAMPADAS.flatMap((l, i) => (l.tipo === 'ceu' ? [] : [i]));
 const GLOBOS = COM_VIDRO.filter((i) => LAMPADAS[i]!.tipo === 'globo');
@@ -55,13 +57,29 @@ function abertoParaLuz(x: number, z: number): boolean {
   return Math.hypot(x - (X0 + (c + 0.5) * QUADRADO), z - (Z0 + (l + 0.5) * QUADRADO)) > RAIO_DO_PILAR - 0.02;
 }
 
+/** Sombra de contato (abaixo de 0,5) junto do que encosta no chão e encardido (acima) onde se pisa. */
+function usoDoChao(): (x: number, z: number) => number {
+  const encosta = CAIXAS_FIXAS.filter((c) => c.maxX < 100 && c.altura >= 0.4 && c.altura !== 1);
+  const n = 128;
+  const sujo = ruido(n, 14, 14, 441);
+  return (x, z) => {
+    let perto = 1.2;
+    for (const c of encosta) {
+      const [dx, dz] = [Math.max(c.minX - x, 0, x - c.maxX), Math.max(c.minZ - z, 0, z - c.maxZ)];
+      if (dx < perto && dz < perto) perto = Math.min(perto, Math.hypot(dx, dz));
+    }
+    const mancha = sujo[(Math.floor((z - Z0) * 1.8) % n) * n + (Math.floor((x - X0) * 1.8) % n)]!;
+    return 0.5 - 0.42 * Math.exp(-perto * 3.4) + 0.34 * Math.max(0, mancha - 0.45) * Math.min(1, perto);
+  };
+}
+
 const VAZIO = 'ntL';
 const FECHADO = '#v';
 
 function erguer() {
-  const [reboco, azul, painel, piso, carpete, grama, ceu, borda] = [
+  const [reboco, azul, painel, piso, carpete, grama, ceu, borda, forro] = [
     criarFolha(1.5), criarFolha(METROS_DO_AZULEJO), criarFolha(28, 7), criarFolha(METROS_DO_PISO),
-    criarFolha(METROS_DO_CARPETE), criarFolha(2.6), criarFolha(METROS_DO_CEU), criarFolha(METROS_DO_AZULEJO),
+    criarFolha(METROS_DO_CARPETE), criarFolha(2.6), criarFolha(METROS_DO_CEU), criarFolha(METROS_DO_AZULEJO), criarFolha(1.2),
   ];
   for (let l = 0; l < LINHAS; l++) {
     for (let c = 0; c < COLUNAS; c++) {
@@ -87,7 +105,7 @@ function erguer() {
         }
       }
       if (alto === 7) ceu.teto(x0, z0, x1, z1, 7, BRANCO);
-      else reboco.teto(x0, z0, x1, z1, alto, zona === 'parquinho' ? cor('#2a2350') : GESSO);
+      else forro.teto(x0, z0, x1, z1, alto, zona === 'parquinho' ? cor('#77709a') : GESSO);
 
       const parede = zona === 'estacao' ? azul : zona === 'gramado' ? painel : reboco;
       const p = PAREDE[zona];
@@ -141,7 +159,7 @@ function erguer() {
     reboco.bloco(x0 + i * fundo, 0, z0, x0 + (i + 1) * fundo, ((i + 0.75) * topo) / degraus, z1, cal, i % 2 ? cal : cor('#cfc8b6'));
   }
   reboco.bloco(x1, 0, z0, x2, topo, z1, cal);
-  return { reboco, azul, painel, piso, carpete, grama, ceu, borda };
+  return { forro, reboco, azul, painel, piso, carpete, grama, ceu, borda };
 }
 
 function pilares(material: THREE.Material): THREE.InstancedMesh[] {
@@ -196,27 +214,28 @@ export function* criarArquitetura() {
   const grupo = new THREE.Group();
   const folhas = erguer();
   yield;
-  const mapa = yield* criarMapaDeLuz({ min: X0, lado: COLUNAS * QUADRADO, porMetro: 3, aberto: abertoParaLuz, claraboia: [0, 0, 0, 0] }, LAMPADAS, () => 0.5);
+  const mapa = yield* criarMapaDeLuz({ min: X0, lado: COLUNAS * QUADRADO, porMetro: 3, aberto: abertoParaLuz, claraboia: [0, 0, 0, 0], usoFechado: 0.1 }, LAMPADAS, usoDoChao());
   yield;
   const { luz } = mapa;
   const mapaDoCeu = ceuPintado();
   yield;
   const espelho: EspelhoDoPiso = { brilho: { value: 1 }, ele: { value: new THREE.Vector3() } };
   const pintura = new THREE.MeshBasicMaterial({ map: mapaDoCeu });
-  const cal = iluminarPorMapa(fosco('#ffffff', { vertexColors: true, roughness: 0.86 }), luz, AJUSTE_4);
+  const cal = iluminarPorMapa(desgastar(massa({ vertexColors: true }), { sujeira: 0.55 }), luz, AJUSTE_4);
+  const placas = iluminarPorMapa(desgastar(acabado('forro', { vertexColors: true }), { goteira: 0.3 }), luz, AJUSTE_4);
   // Presa a um material, a textura do mapa é liberada junto com a cena.
   Object.assign(cal, { mapaDaLuz: luz.mapaDaLuz.value });
-  const lustro = iluminarPorMapa(fosco('#ffffff', { vertexColors: true, roughness: 0.32 }), luz, AJUSTE_4);
+  const lustro = iluminarPorMapa(desgastar(fosco('#ffffff', { vertexColors: true, roughness: 0.42 }), { sujeira: 0.4 }), luz, { ...AJUSTE_4, frente: 0.75 });
   const encerado = pisoEncerado(luz, mapaDoCeu, espelho);
   yield;
   const horizontes = horizonte();
   const paredeDoCampo = iluminarPorMapa(new THREE.MeshStandardMaterial({ map: horizontes, roughness: 0.95 }), luz, AJUSTE_4);
   const tapete = iluminarPorMapa(new THREE.MeshStandardMaterial({ map: carpeteDoParquinho(), roughness: 1 }), luz, AJUSTE_4);
-  const relva = iluminarPorMapa(acabado('grama', { color: '#a9c982' }), luz, AJUSTE_4);
+  const relva = iluminarPorMapa(desgastar(acabado('grama', { color: '#b39d84' }), { gramado: 'mundo' }), luz, AJUSTE_4);
   const ladrilho = iluminarPorMapa(azulejo({ envMapIntensity: 0.4 }), luz, AJUSTE_4);
   yield;
   const pecas: [ReturnType<typeof criarFolha>, THREE.Material][] = [
-    [folhas.reboco, cal], [folhas.azul, ladrilho], [folhas.borda, ladrilho], [folhas.painel, paredeDoCampo],
+    [folhas.reboco, cal], [folhas.forro, placas], [folhas.azul, ladrilho], [folhas.borda, ladrilho], [folhas.painel, paredeDoCampo],
     [folhas.piso, encerado], [folhas.carpete, tapete], [folhas.grama, relva], [folhas.ceu, pintura],
   ];
   grupo.add(...pecas.map(([f, m]) => new THREE.Mesh(f.geometria(), m)), ...pilares(lustro));

@@ -4,6 +4,8 @@ import { criarRng } from '../core/rng';
 import type { CorDoTraje } from '../core/traje';
 import { montarCenaBackroom } from '../floors/backroom/cena';
 import { Andar2 } from '../floors/backroom/regras';
+import { montarCenaKidcore } from '../floors/kidcore/cena';
+import { Andar5 } from '../floors/kidcore/regras';
 import { montarCenaLiminal } from '../floors/liminal/cena';
 import { Andar4 } from '../floors/liminal/regras';
 import { montarCenaPoolroom } from '../floors/poolroom/cena';
@@ -48,6 +50,10 @@ const FABRICAS: Record<string, Fabrica> = {
   *liminal(_camera, traje, salvo) {
     const sim = new Andar4(criarRng(Date.now()), salvo);
     return { sim, cena: yield* montarCenaLiminal(sim, traje) };
+  },
+  *kidcore(_camera, traje, salvo) {
+    const sim = new Andar5(criarRng(Date.now()), salvo);
+    return { sim, cena: yield* montarCenaKidcore(sim, traje) };
   },
 };
 
@@ -100,7 +106,7 @@ export const chaveDe = (d: Destino, traje: CorDoTraje): string =>
 /** Superfícies calculadas em fatias antes de montar a cena. O que faltar aqui é calculado na montagem, de uma vez. */
 const DA_SALA: readonly Nome[] = ['papel', 'carpete', 'forro', 'madeira'];
 const DA_VILA: readonly Nome[] = [...DA_SALA, 'grama', 'terra', 'tabuas', 'florido', 'estofado', 'ripado', 'telha', 'casca'];
-const SUPERFICIES: Record<string, readonly Nome[]> = { menu: DA_VILA, salazero: DA_SALA, dreamcore: DA_VILA, backroom: [...DA_SALA, 'estofado'], poolroom: [...DA_SALA, 'estofado'], liminal: [...DA_SALA, 'estofado', 'grama'] };
+const SUPERFICIES: Record<string, readonly Nome[]> = { menu: DA_VILA, salazero: DA_SALA, dreamcore: DA_VILA, backroom: [...DA_SALA, 'estofado'], poolroom: [...DA_SALA, 'estofado'], liminal: [...DA_SALA, 'estofado', 'grama'], kidcore: [...DA_SALA, 'estofado'] };
 
 function* criarNivel(d: Destino, camera: THREE.Camera, traje: CorDoTraje): EmFatias<Nivel> {
   if (d.tipo === 'menu') return yield* criarMenu(camera, traje);

@@ -29,7 +29,7 @@ function mapaDe(dados: Uint8Array, lado: number, emCores: boolean): THREE.DataTe
 /** Luz de cada parte: creme no átrio, meio-dia no gramado, fria na estação, violeta no parquinho. */
 export const AJUSTE_4: AjusteDaLuz = {
   teto: 7.2,
-  tom: 'mix(mix(mix(vec3(1.0, 0.93, 0.8), vec3(1.0, 0.98, 0.86), step(vLuzPonto.z, -10.0) * step(abs(vLuzPonto.x), 14.5)), vec3(0.76, 0.9, 1.0), smoothstep(16.5, 18.5, vLuzPonto.x)), vec3(0.78, 0.6, 1.0), smoothstep(-16.5, -18.5, vLuzPonto.x) * step(-8.1, vLuzPonto.z) * step(vLuzPonto.z, 14.1))',
+  tom: 'mix(mix(mix(vec3(1.0, 0.93, 0.8), vec3(1.0, 0.98, 0.86), step(vLuzPonto.z, -10.0) * step(abs(vLuzPonto.x), 14.5)), vec3(0.76, 0.9, 1.0), smoothstep(16.5, 18.5, vLuzPonto.x)), vec3(0.9, 0.78, 1.0), smoothstep(-16.5, -18.5, vLuzPonto.x) * step(-8.1, vLuzPonto.z) * step(vLuzPonto.z, 14.1))',
   minimo: 'vec3(0.045, 0.047, 0.056)',
 };
 
@@ -48,10 +48,16 @@ export function ceuPintado(): THREE.DataTexture {
     const cheia = suave(0.5, 0.66, n);
     // A barriga da nuvem é mais escura que a beira: foi pintada por quem já viu uma.
     const barriga = suave(0.62, 0.85, n) * 0.2;
-    const emenda = Math.min(x % 64, 64 - (x % 64), y % 64, 64 - (y % 64)) < 1 ? 0.8 : 1;
-    const tinta = emenda * (0.94 + gasto[i]! * 0.1);
+    const beira = Math.min(x % 64, 64 - (x % 64), y % 64, 64 - (y % 64));
+    // Cada placa desbotou de um jeito, e a água entrou por algumas emendas.
+    const placa = acaso(Math.floor(x / 64), Math.floor(y / 64));
+    const emenda = beira < 1 ? 0.62 : 0.97 + placa * 0.05;
+    const agua = gasto[i]! + (placa > 0.8 ? 0.07 : -0.12) - beira * 0.005;
+    const mancha = suave(0.56, 0.6, agua);
+    const anel = mancha * (1 - suave(0.6, 0.66, agua));
+    const tinta = emenda * (0.9 + fina[i]! * 0.12) * (1 - mancha * 0.07 - anel * 0.16);
     const cor = (azul: number, branco: number): number => Math.min(255, (azul + (branco * (1 - barriga) - azul) * cheia) * tinta);
-    cores.set([cor(92, 250), cor(150, 246), cor(214, 240), 255], i * 4);
+    cores.set([cor(118, 226) * (1 + mancha * 0.06 + anel * 0.12), cor(154, 222), cor(188, 212) * (1 - mancha * 0.1 - anel * 0.22), 255], i * 4);
   }
   return mapaDe(cores, t, true);
 }
@@ -60,8 +66,8 @@ export function ceuPintado(): THREE.DataTexture {
 export const horizonte = (): THREE.CanvasTexture => {
   const t = textura(1024, 256, (g, w, h) => {
     const ceu = g.createLinearGradient(0, 0, 0, h * 0.8);
-    ceu.addColorStop(0, '#5c96d6');
-    ceu.addColorStop(1, '#dceaf0');
+    ceu.addColorStop(0, '#7e9fbd');
+    ceu.addColorStop(1, '#cfd6d2');
     g.fillStyle = ceu;
     g.fillRect(0, 0, w, h);
     for (let i = 0; i < 26; i++) {
@@ -77,7 +83,7 @@ export const horizonte = (): THREE.CanvasTexture => {
         }
       }
     }
-    ['#9fb9a4', '#7fa36c', '#5f8c44'].forEach((cor, c) => {
+    ['#9aa89a', '#7f9170', '#64774c'].forEach((cor, c) => {
       g.fillStyle = cor;
       g.beginPath();
       g.moveTo(0, h);
@@ -89,8 +95,24 @@ export const horizonte = (): THREE.CanvasTexture => {
       g.fill();
     });
     // Emendas verticais do papel de parede.
-    g.fillStyle = 'rgba(40,50,60,0.12)';
-    for (let x = 0; x < w; x += 128) g.fillRect(x, 0, 1.5, h);
+    for (let x = 0; x < w; x += 64) {
+      g.fillStyle = 'rgba(30,34,36,0.3)';
+      g.fillRect(x, 0, 1.2, h);
+      g.fillStyle = 'rgba(255,250,235,0.16)';
+      g.fillRect(x + 1.2, 0, 1, h);
+      // A cola amarelou e a água desceu pela emenda.
+      const desce = h * (0.15 + acaso(x, 31) * 0.55);
+      const agua = g.createLinearGradient(0, 0, 0, desce);
+      agua.addColorStop(0, 'rgba(96,78,44,0.34)');
+      agua.addColorStop(1, 'rgba(96,78,44,0)');
+      g.fillStyle = agua;
+      if (acaso(x, 32) > 0.4) g.fillRect(x - 5 - acaso(x, 33) * 9, 0, 9 + acaso(x, 34) * 14, desce);
+    }
+    const pe = g.createLinearGradient(0, h * 0.9, 0, h);
+    pe.addColorStop(0, 'rgba(48,44,28,0)');
+    pe.addColorStop(1, 'rgba(48,44,28,0.5)');
+    g.fillStyle = pe;
+    g.fillRect(0, h * 0.9, w, h * 0.1);
   });
   t.wrapS = THREE.RepeatWrapping;
   return t;
@@ -213,7 +235,7 @@ export function pisoEncerado(luz: LuzDoAndar, ceu: THREE.Texture, espelho: Espel
 export const METROS_DO_CARPETE = 3;
 export const carpeteDoParquinho = (): THREE.CanvasTexture => {
   const t = textura(512, 512, (g, w, h) => {
-    g.fillStyle = '#1b1838';
+    g.fillStyle = '#2a2745';
     g.fillRect(0, 0, w, h);
     const cores = ['#d8447c', '#38b6a8', '#e2b43a', '#6b5bd6', '#e4713a'];
     for (let i = 0; i < 46; i++) {

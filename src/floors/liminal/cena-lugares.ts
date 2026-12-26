@@ -179,7 +179,7 @@ export function gramado(obra: Obra): THREE.Object3D[] {
 
   const rng = criarRng(412);
   const chao = quadrados('g').map((q) => q.centro);
-  const relva = new THREE.InstancedMesh(tufo(), fosco('#8fbf5c', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }), MUDAS);
+  const relva = new THREE.InstancedMesh(tufo(), fosco('#8f8262', { vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 }), MUDAS);
   const [lugar, giro, vira, tamanho, onde] = [new THREE.Matrix4(), new THREE.Quaternion(), new THREE.Euler(), new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 0; i < MUDAS; i++) {
     const q = chao[i % chao.length]!;

@@ -5,6 +5,7 @@ import { criarObra } from '../../render/obra';
 import { criarFundos, mesinha, portaNaObra, unir } from '../backroom/cena-fundos';
 import { telefone } from '../backroom/cena-objetos';
 import { atlasDeRecados, recortar } from '../backroom/texturas';
+import { detalhes } from './cena-detalhes';
 import { cidade, estacao, gramado, parquinho, vagao } from './cena-lugares';
 import { BALCAO, ESCADA, GONDOLAS, LIMITES, PONTOS, QUADRADO, quadrados } from './layout';
 import { RECADOS_4 } from './recados';
@@ -101,7 +102,7 @@ function atrio(obra: Obra): void {
       const costas = folha.clone();
       costas.index!.array.reverse();
       costas.computeVertexNormals();
-      for (const g of [folha, costas]) c.peca(g, i % 3 ? '#3f7a3c' : '#5a9148', 0, 1.6, 0, 'liso', [0.25 + rng() * 0.02, a, 0]);
+      for (const g of [folha, costas]) c.peca(g, i % 3 ? '#44603a' : '#66744a', 0, 1.6, 0, 'liso', [0.25 + rng() * 0.02, a, 0]);
     }
   }
   for (const { centro: { x, z } } of quadrados('b')) {
@@ -117,7 +118,7 @@ function atrio(obra: Obra): void {
 
 function lojaAcesa(obra: Obra): void {
   const rng = criarRng(415);
-  const cores = ['#d94a3d', '#e5b93c', '#3b8fc4', '#4aa35a', '#e98fb0', '#f0ead8'];
+  const cores = ['#a8443a', '#c09a3e', '#41718f', '#56804f', '#b98495', '#d9d2bf'];
   for (const g of GONDOLAS) {
     const c = obra.em((g.minX + g.maxX) / 2, (g.minZ + g.maxZ) / 2);
     c.caixa(0.08, 1.35, 2.4, '#d9d6cb', 0, 0.675, 0);
@@ -127,7 +128,16 @@ function lojaAcesa(obra: Obra): void {
         // Um buraco na prateleira: alguém comprou.
         if (rng() < 0.12) continue;
         const h = 0.17 + rng() * 0.11;
-        c.caixa(0.24, h, 0.17, cores[Math.floor(rng() * cores.length)]!, s * 0.33, y + 0.02 + h / 2, -1.06 + i * 0.21);
+        const [tom, pz] = [cores[Math.floor(i / 2 + y * 7 + (s > 0 ? 2 : 0)) % cores.length]!, -1.06 + i * 0.21];
+        // Lata, garrafa ou caixa, com o rótulo virado para fora.
+        const tipo = Math.floor(i / 3 + y * 5) % 3;
+        if (tipo === 0) c.caixa(0.22, h, 0.16, tom, s * 0.33, y + 0.02 + h / 2, pz);
+        else if (tipo === 1) c.cil(0.06, 0.06, h * 0.8, tom, s * 0.38, y + 0.02 + h * 0.4, pz);
+        else {
+          c.cil(0.05, 0.055, h * 0.72, tom, s * 0.38, y + 0.02 + h * 0.36, pz);
+          c.cil(0.018, 0.045, h * 0.3, '#d9d2bf', s * 0.38, y + 0.02 + h * 0.87, pz);
+        }
+        if (tipo === 0) c.caixa(0.004, h * 0.4, 0.11, '#ece5d2', s * 0.442, y + 0.02 + h * 0.55, pz);
       }
     }
   }
@@ -255,6 +265,8 @@ export function* criarObjetos() {
   estacao(obra);
   yield;
   shopping.add(parquinho(obra), ...gramado(obra));
+  yield;
+  detalhes(obra);
   yield;
   shopping.add(...cidade());
   portaNaObra(obra.em(PONTOS.portaAmarela.x, PONTOS.portaAmarela.z), '#d9b42c', '#5b4124', ESCADA.topo);

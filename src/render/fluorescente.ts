@@ -218,6 +218,8 @@ export interface PlantaDaLuz {
   porMetro: number;
   aberto(x: number, z: number): boolean;
   claraboia: readonly [number, number, number, number];
+  /** Sombra de contato debaixo do que é fechado: a beira das paredes e dos pilares escurece junto. */
+  usoFechado?: number;
 }
 
 export interface FonteDeLuz {
@@ -241,7 +243,7 @@ export function* criarMapaDeLuz(planta: PlantaDaLuz, fontes: readonly FonteDeLuz
     for (let i = 0; i < n; i++) {
       const livreAqui = planta.aberto(meio(i), meio(j));
       aberto[j * n + i] = livreAqui ? 1 : 0;
-      const uso = livreAqui ? usoDoChao(meio(i), meio(j)) : 0.5;
+      const uso = livreAqui ? usoDoChao(meio(i), meio(j)) : (planta.usoFechado ?? 0.5);
       dados[(j * n + i) * 4 + 3] = Math.round(Math.min(1, Math.max(0, uso)) * 255);
     }
   }

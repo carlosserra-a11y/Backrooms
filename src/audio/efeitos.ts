@@ -271,6 +271,44 @@ export class Efeitos {
           ],
           [{ filtro: 420, ate: 360, dur: 0.85, vol: 0.3 }, ...[0, 0.17, 0.34, 0.52, 0.7].map((atraso) => ({ filtro: 1900, dur: 0.03, vol: 0.28, atraso }))],
         ),
+      // Borracha contra borracha: três guinchos curtos, cada um torcendo para um lado.
+      balao: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [0, 0.24, 0.41].flatMap((atraso, i) => [
+            { freq: 520 + i * 90, ate: 760 - i * 130, dur: 0.15, vol: 0.09, forma: 'sawtooth' as const, atraso },
+            { freq: 538 + i * 94, ate: 735 - i * 118, dur: 0.15, vol: 0.07, forma: 'square' as const, atraso },
+          ]),
+          [{ filtro: 1500, ate: 900, dur: 0.55, vol: 0.09 }],
+        ),
+      // Boneco que ri com a pilha acabando: cada "ha" sai mais grave e mais atrasado.
+      risada: () =>
+        this.tocarEm(
+          'voz',
+          pos,
+          [0, 0.17, 0.36, 0.58, 0.84, 1.16, 1.56].flatMap((atraso, i) => [
+            { freq: 430 - i * 46, ate: 330 - i * 40, dur: 0.13 + i * 0.03, vol: 0.2, forma: 'square' as const, atraso },
+            { freq: 652 - i * 71, ate: 480 - i * 58, dur: 0.11 + i * 0.03, vol: 0.1, forma: 'sawtooth' as const, atraso },
+          ]),
+          [{ filtro: 900, ate: 300, dur: 1.9, vol: 0.06 }],
+        ),
+      // Estalo seco e, atrás dele, o ar que some.
+      estouro: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [{ freq: 210, ate: 48, dur: 0.16, vol: 0.9 }, { freq: 940, ate: 260, dur: 0.05, vol: 0.4, forma: 'square' }],
+          [{ filtro: 4200, ate: 1500, dur: 0.07, vol: 1 }, { filtro: 1800, ate: 380, dur: 0.6, vol: 0.2, atraso: 0.05 }],
+        ),
+      // Ar passando por um bico apertado, subindo.
+      encher: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [{ freq: 330, ate: 940, dur: 1.1, vol: 0.09, forma: 'sawtooth' }, { freq: 341, ate: 1010, dur: 1.1, vol: 0.07, forma: 'square' }],
+          [{ filtro: 1200, ate: 3400, dur: 1.2, vol: 0.26 }],
+        ),
       tobogan: () => void this.pronta('descida', pos, 0.6),
       bolinhas: () => void this.pronta('bolinhas', pos, 1.1),
       mergulho: () =>
@@ -370,7 +408,7 @@ export class Efeitos {
   }
 
   /** O bote: o grito na cara de quem foi pego, com uma pancada grave por baixo. `voz`: qual garganta. */
-  captura(voz: 0 | 1 | 2 | 3 | null = 0): void {
+  captura(voz: 0 | 1 | 2 | 3 | 4 | null = 0): void {
     if (voz !== null && this.pronta(`grito${voz}`, undefined, 1.15)) {
       this.pronta(`grito${voz}`, undefined, 0.5, 0.52);
       return this.tocarEm('efeitos', undefined, [{ freq: 88, ate: 30, dur: 1.1, vol: 0.9 }], [{ filtro: 300, dur: 0.3, vol: 0.7 }]);

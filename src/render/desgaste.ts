@@ -173,6 +173,8 @@ export interface AjusteDaLuz {
   minimo?: string;
   /** O chão desce abaixo de zero e continua recebendo a luz das lâmpadas. */
   fundo?: boolean;
+  /** A que distância da superfície ler o mapa. Pilares redondos precisam de mais. */
+  frente?: number;
 }
 
 /**
@@ -180,7 +182,7 @@ export interface AjusteDaLuz {
  * lugar de dezenas de lâmpadas. Fora da área do mapa, o material continua como era.
  */
 export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: M, luz: LuzDoAndar, ajuste: AjusteDaLuz = {}): M {
-  const { teto = 2.8, tom = 'vec3(1.0, 0.975, 0.85)', minimo = 'vec3(0.05, 0.047, 0.038)', fundo = false } = ajuste;
+  const { teto = 2.8, tom = 'vec3(1.0, 0.975, 0.85)', minimo = 'vec3(0.05, 0.047, 0.038)', fundo = false, frente = 0.25 } = ajuste;
   if (material.userData[JA_ILUMINADO]) return material;
   material.userData[JA_ILUMINADO] = true;
   const antes = material.onBeforeCompile;
@@ -224,7 +226,7 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
           if (!gl_FrontFacing) lzFace = -lzFace;
         #endif
         // Lê um pouco à frente da parede: dentro dela o mapa é escuro.
-        vec2 lzUv = (vLuzPonto.xz + lzFace.xz * 0.25 - areaDaLuz.xy) * areaDaLuz.zw;
+        vec2 lzUv = (vLuzPonto.xz + lzFace.xz * ${num(frente)} - areaDaLuz.xy) * areaDaLuz.zw;
         float lzArea = step(0.0, lzUv.x) * step(lzUv.x, 1.0) * step(0.0, lzUv.y) * step(lzUv.y, 1.0);
         vec4 lzMapa = texture2D(mapaDaLuz, lzUv);
         float lzForca = lzMapa.r * lzMapa.r * 2.5;

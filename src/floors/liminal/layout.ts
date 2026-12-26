@@ -129,6 +129,8 @@ export const BRINQUEDOS = {
 /** Gôndolas da loja acesa. */
 export const GONDOLAS: readonly Caixa[] = [caixa(8.4, 19.4, 9.4, 21.8, 1.35), caixa(12.4, 19.4, 13.4, 21.8, 1.35)];
 export const BALCAO = caixa(14.6, 22.6, 16, 24, 1);
+/** Lixeiras de lata, sempre encostadas em alguma coisa. */
+export const LIXEIRAS: readonly Caixa[] = ([[-15.6, 2.8], [15.6, 6.6], [-7.6, 17.6], [18.4, -7.4], [18.4, 6]] as const).map(([x, z]) => caixa(x - 0.24, z - 0.24, x + 0.24, z + 0.24, 0.78));
 const MESA_DO_TELEFONE = caixa(17.2, 20.5, 18, 21.5, 0.75);
 
 const moveis: Caixa[] = [
@@ -143,7 +145,7 @@ const moveis: Caixa[] = [
   emVolta(PONTOS.saida, 0.62, 2.2, 0.1),
   ...LATERAIS,
   ...BANCOS_DO_VAGAO.map((z) => caixa(27.25, z - 1, 28, z + 1, 0.5)),
-  ...Object.values(BRINQUEDOS), ...GONDOLAS, BALCAO, MESA_DO_TELEFONE,
+  ...Object.values(BRINQUEDOS), ...GONDOLAS, BALCAO, MESA_DO_TELEFONE, ...LIXEIRAS,
 ];
 const fundos: Caixa[] = [
   caixa(194.7, -4.3, 205.3, -4), caixa(194.7, 4, 205.3, 4.3), caixa(194.7, -4, 195, 4), caixa(205, -4, 205.3, 4),

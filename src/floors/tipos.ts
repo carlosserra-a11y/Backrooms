@@ -16,7 +16,8 @@ export type NomeSom =
   | 'vitoria'
   | 'obturador' | 'batidas' | 'batidasLonge' | 'vulto' | 'rangido'
   | 'zumbido' | 'disjuntor' | 'erro' | 'apagao' | 'grito' | 'guincho'
-  | 'borbulha' | 'urro' | 'mergulho' | 'dreno' | 'tobogan' | 'bolinhas' | 'mala';
+  | 'borbulha' | 'urro' | 'mergulho' | 'dreno' | 'tobogan' | 'bolinhas' | 'mala'
+  | 'balao' | 'risada' | 'estouro' | 'encher';
 
 /** O que a simulação conta para a interface, o áudio e o save. */
 export type Evento =

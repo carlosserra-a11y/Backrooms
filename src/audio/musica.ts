@@ -1,7 +1,7 @@
 import { camadasMusica } from '../fear/medo';
 import type { Motor } from './motor';
 
-export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'liminal' | 'terror' | 'silencio';
+export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'liminal' | 'kidcore' | 'terror' | 'silencio';
 
 /** Melodia original do menu: caixinha quebrada em ré menor, com o trítono rondando. */
 const TERROR = [0, null, 6, 5, null, 1, 0, null, 8, null, 7, 6, null, null, 1, null, 12, null, 11, 6, null, 5, 3, null, 1, null, 0, null, -6, null, null, null];
@@ -31,6 +31,17 @@ const GOTAS = [31, null, null, 38, null, null, null, 33, null, 26, null, null, 3
 const PASSO_DO_ELEVADOR = 60 / 72 / 2;
 const DO_HZ = 130.81;
 const ACORDES = [[0, 16, 19, 23], [-3, 12, 16, 19], [2, 17, 21, 24], [-5, 14, 17, 23]] as const;
+/** 100 BPM em semicolcheias. Tecladinho de festa: melodia original, alegre demais (semitons a partir de dó). */
+const PASSO_DO_BRINQUEDO = 60 / 100 / 4;
+const CANTIGA = [
+  24, null, 28, null, 31, null, 28, null, 33, null, 31, 28, 26, null, null, null,
+  26, null, 29, null, 33, null, 29, null, 31, null, 29, 26, 24, null, null, null,
+  24, 24, 28, null, 31, 31, 36, null, 35, null, 33, 31, 33, null, null, null,
+  31, null, 29, 28, 26, null, 23, null, 24, null, null, 31, 24, null, null, null,
+];
+const BAIXOS = [0, 5, 0, 7] as const;
+/** Passos de uma carga de pilha: no fim dela a música desafina e se arrasta. */
+const CARGA = 256;
 const LEVADA = [0, 3, 6, 10, 13];
 const ASSOBIO = [
   28, null, null, 26, 23, null, null, null, 24, null, 23, null, 19, null, null, null,
@@ -52,7 +63,7 @@ export class Musica {
 
   usarTema(tema: Tema): void {
     if (tema === this.tema) return;
-    if (this.tema === 'backroom' || this.tema === 'poolroom' || this.tema === 'liminal') this.emudecer();
+    if (this.tema === 'backroom' || this.tema === 'poolroom' || this.tema === 'liminal' || this.tema === 'kidcore') this.emudecer();
     this.parar();
     const ctx = this.motor.ctx;
     const saida = this.motor.saida('musica');
@@ -67,6 +78,7 @@ export class Musica {
     else if (tema === 'backroom') this.abrirBackroom();
     else if (tema === 'poolroom') this.abrirPiscina();
     else if (tema === 'liminal') this.abrirElevador();
+    else if (tema === 'kidcore') this.abrirBrinquedo();
     else if (tema === 'zumbido') this.zumbido([60, 120, 182], this.ganhos.base!, 0.05);
     else this.zumbido([55, 58.3, 82.4], this.ganhos.distorcao!, 0.09, 'sawtooth');
   }
@@ -295,6 +307,51 @@ export class Musica {
     this.zumbido([65.4, 69.3, 98.4, 92.5], distorcao!, 0.12, 'sawtooth');
   }
 
+  /** De 0 (pilha cheia) a 1 (acabando). Alguém sempre dá um tapa no brinquedo e ela volta. */
+  private semPilha(): number {
+    const gasto = (this.passo % CARGA) / CARGA;
+    return Math.max(0, (gasto - 0.45) / 0.55) ** 1.6;
+  }
+
+  /** Alto-falante de plástico, do tamanho de uma moeda, num salão grande. */
+  private abrirBrinquedo(): void {
+    const ctx = this.motor.ctx!;
+    const { volume, base, distorcao } = this.ganhos;
+    volume!.gain.setValueAtTime(0.0001, ctx.currentTime);
+    const atraso = ctx.createDelay(2);
+    atraso.delayTime.value = PASSO_DO_BRINQUEDO * 3;
+    const volta = ctx.createGain();
+    volta.gain.value = 0.42;
+    const falante = ctx.createBiquadFilter();
+    falante.type = 'bandpass';
+    falante.frequency.value = 1500;
+    falante.Q.value = 0.7;
+    atraso.connect(falante).connect(volta).connect(atraso);
+    falante.connect(base!);
+    this.nos.push(atraso, volta, falante);
+    this.eco = atraso;
+    this.zumbido([60, 119.6], base!, 0.012);
+    this.zumbido([65.4, 69.3, 77.8, 92.5], distorcao!, 0.12, 'sawtooth');
+  }
+
+  private passoDoBrinquedo(quando: number): void {
+    const { base, pulso } = this.ganhos;
+    const gasto = this.semPilha();
+    // A pilha cai: a afinação escorre quase uma quinta e treme.
+    const bambo = -640 * gasto + Math.sin(this.passo * 0.9) * 40 * gasto;
+    const hz = (grau: number): number => DO_HZ * 2 ** (grau / 12);
+    const i = this.passo % CANTIGA.length;
+    const nota = CANTIGA[i];
+    // Sem força, algumas notas nem saem.
+    const falha = gasto > 0.5 && (this.passo * 7) % 5 === 0;
+    if (nota !== null && nota !== undefined && !falha) for (const [destino, vol] of [[base!, 0.055], [this.eco!, 0.08]] as const) this.tom(destino, hz(nota), quando, 0.26 + gasto * 0.5, vol, bambo);
+    const baixo = BAIXOS[Math.floor(i / 16)]!;
+    if (i % 4 === 0) this.tom(base!, hz(baixo + (i % 8 ? 7 : 0)), quando, 0.2, 0.05, bambo);
+    if (i % 4 === 2) for (const grau of [16, 19]) this.tom(this.eco!, hz(baixo + grau), quando, 0.12, 0.03, bambo);
+    if (this.passo % 4 === 0) this.tom(pulso!, 58, quando, 0.28, 0.5);
+    if (this.passo % 4 === 1) this.tom(pulso!, 54, quando, 0.2, 0.28);
+  }
+
   private passoDoElevador(quando: number): void {
     const { base, pulso } = this.ganhos;
     const i = this.passo % 16;
@@ -355,7 +412,7 @@ export class Musica {
       this.agendar(t, PASSO_DO_TERROR, (quando) => this.passoDoTerror(quando));
       return;
     }
-    if (this.tema !== 'dreamcore' && this.tema !== 'backroom' && this.tema !== 'poolroom' && this.tema !== 'liminal') return;
+    if (this.tema !== 'dreamcore' && this.tema !== 'backroom' && this.tema !== 'poolroom' && this.tema !== 'liminal' && this.tema !== 'kidcore') return;
     const c = camadasMusica(medo);
     this.ganhos.volume!.gain.setTargetAtTime(c.volume, t, 0.1);
     this.ganhos.base!.gain.setTargetAtTime(c.base, t, 0.1);
@@ -364,6 +421,7 @@ export class Musica {
     if (this.tema === 'backroom') this.agendar(t, PASSO_DO_BACKROOM, (quando) => this.passoDoBackroom(quando));
     else if (this.tema === 'poolroom') this.agendar(t, PASSO_DA_PISCINA, (quando) => this.passoDaPiscina(quando));
     else if (this.tema === 'liminal') this.agendar(t, PASSO_DO_ELEVADOR, (quando) => this.passoDoElevador(quando));
+    else if (this.tema === 'kidcore') this.agendar(t, PASSO_DO_BRINQUEDO * (1 + this.semPilha() * 0.75), (quando) => this.passoDoBrinquedo(quando));
     else this.agendar(t, BATIDA / 2, (quando) => this.tocarPasso(quando));
   }
 

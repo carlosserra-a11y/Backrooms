@@ -65,3 +65,9 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **Nome:** o dono escolheu "Backroom". O termo é usado por muitos jogos e por um filme da A24, então fica difícil de achar na busca e pode gerar confusão com o filme. Vale rever antes de publicar em loja.
 - **Weed Core:** tema ligado a maconha pode subir a classificação indicativa e restringir lojas e anúncios. O andar foi desenhado como viagem visual, sem mostrar consumo.
 - **Personagens:** é a parte mais difícil de deixar bonita só com código. Por isso as entidades são silhuetas fortes.
+
+## Andar 5
+- **A ordem é obrigatória, mas errar não trava:** o balão errado volta em 5 s. O objetivo na tela já mostra a cor da vez depois do desenho, para o andar sempre poder ser terminado.
+- **O barulho chama:** estourar leva o chefe até o lugar do estouro, mesmo com você escondido. É o que obriga a sair de perto.
+- **Bolinhas de verdade só perto:** 1.936 bolinhas acompanham o jogador; longe, o chão é uma textura com as mesmas cores.
+- **O chefe tem duas formas no rosto:** balão liso e rosto humano empurrando por dentro. A passagem de uma à outra é o susto; não há sangue.

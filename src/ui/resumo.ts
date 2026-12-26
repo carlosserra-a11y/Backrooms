@@ -2,6 +2,7 @@ import type { Save } from '../core/save';
 import { lerEstado2, TOTAL_DE_RECADOS } from '../floors/backroom/estado';
 import { CASAS } from '../floors/dreamcore/casas';
 import { lerEstado } from '../floors/dreamcore/estado';
+import { lerEstado5, TOTAL_DE_BALOES } from '../floors/kidcore/estado';
 import { lerEstado4, TOTAL_DE_FOTOS } from '../floors/liminal/estado';
 import { lerEstado3 } from '../floors/poolroom/estado';
 import { andarPendente, andarPorId, numeroDoAndar } from '../floors/registro';
@@ -42,6 +43,10 @@ const PROGRESSO: Record<string, (estado: unknown) => string> = {
   liminal(bruto) {
     const e = lerEstado4(bruto);
     return `fotos ${e.lados.length}/${TOTAL_DE_FOTOS} · pistas ${e.pistas.length}/3`;
+  },
+  kidcore(bruto) {
+    const e = lerEstado5(bruto);
+    return `balões ${e.estourados}/${TOTAL_DE_BALOES} · pistas ${e.pistas.length}/3`;
   },
 };
 

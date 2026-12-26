@@ -417,7 +417,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     return rel > 0 ? 'à esquerda' : 'à direita';
   }
 
-  const VOZ_DO_CHEFE: Record<string, 0 | 1 | 2 | 3> = { dreamcore: 0, backroom: 1, poolroom: 2, liminal: 3 };
+  const VOZ_DO_CHEFE: Record<string, 0 | 1 | 2 | 3 | 4> = { dreamcore: 0, backroom: 1, poolroom: 2, liminal: 3, kidcore: 4 };
   /** Só celular treme; quem reduziu os efeitos fica sem. */
   function vibrar(ritmo: number[]): void {
     if (toqueLigado && opcoes.tremor) navigator.vibrate?.(ritmo);

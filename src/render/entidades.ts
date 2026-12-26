@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { criarRng } from '../core/rng';
 import { capsula, cone, enrugar, esfera, grupoEm, luminoso, osso, torneado } from './anatomia';
 import { banhista } from './afogado';
+import { animador } from './animador';
 import { vizinho, zumbido } from './chefes';
 import { passageiro } from './viajante';
 import { braco, dentes, espasmo, farrapos, garra } from './partes';
@@ -23,41 +24,6 @@ export interface Modelo {
   rosto?: THREE.Object3D;
   /** Mostra o pior de uma vez, sem esperar a animação. */
   escancarar?(): void;
-}
-
-/** 5. O Animador: mascote de balões murchos, olhos furados e sorriso riscado. */
-function animador(): Modelo {
-  const cores = ['#b5243a', '#c78a12', '#2b56a8', '#2d8b57', '#7b3a9e'].map((c) => fosco(c, { roughness: 0.18, metalness: 0.15 }));
-  const breu = fosco('#030203');
-  const rng = criarRng(55);
-  const baloes = Array.from({ length: 34 }, (_, i) => {
-    const y = 0.25 + (i / 34) * 1.65;
-    const b = esfera(0.14 + rng() * 0.13, cores[i % 5]!, (rng() - 0.5) * 0.42, y, (rng() - 0.5) * 0.3);
-    b.scale.set(1, 0.8 + rng() * 0.6, 1);
-    return b;
-  });
-  const cabeca = grupoEm(
-    0,
-    2.22,
-    0,
-    esfera(0.42, fosco('#d9c9bd', { roughness: 0.2 })),
-    ...[-0.15, 0.15].map((x) => esfera(0.085, breu, x, 0.08, -0.36)),
-    ...[-0.15, 0.15].map((x) => esfera(0.016, luminoso('#ff3b3b', 3), x, 0.08, -0.455)),
-  );
-  const sorriso = malha(new THREE.TorusGeometry(0.25, 0.03, 8, 30, Math.PI), breu, 0, -0.06, -0.37);
-  sorriso.rotation.z = Math.PI;
-  cabeca.add(sorriso, grupoEm(0, -0.2, -0.39, dentes(0.36, 11, true, fosco('#f3ead2'), 6)));
-  const bracos = [-1, 1].map((lado) => braco(lado, 0.34, 1.75, lado > 0 ? 0.55 : 0.85, cores[(lado + 3) % 5]!, garra(breu, breu, 1.2)));
-  const fio = capsula(0.008, 0.9, breu, 0.5, 2.75, 0);
-  const grupo = grupoEm(0, 0, 0, ...baloes, cabeca, ...bracos.map((b) => b.ombro), fio, esfera(0.17, cores[0]!, 0.5, 3.3, 0));
-  return {
-    grupo,
-    animar(tempo, agitacao) {
-      baloes.forEach((b, i) => (b.position.z = Math.sin(tempo * 1.4 + i) * 0.03));
-      cabeca.rotation.z = Math.sin(tempo * 1.1) * 0.2 + espasmo(tempo, 5) * 0.7;
-      bracos.forEach(({ ombro }, i) => (ombro.rotation.x = agitacao * 1.5 + Math.sin(tempo * 2 + i * 3) * 0.2));
-    },
-  };
 }
 
 /** 6. Quem Chama Para o Jantar: avental, coque e um rosto que é só a boca chamando. */
@@ -290,7 +256,7 @@ const FICHAS_BASE: readonly Ficha[] = [
   { andar: 'Backroom', nome: 'O Zumbido', texto: 'Não tem olhos. Ouve a lâmpada falhar.', altura: 2.5, criar: zumbido },
   { andar: 'Pool Room', nome: 'O Banhista', texto: 'Não enxerga. Ouve a água se mexer.', altura: 2.4, criar: banhista },
   { andar: 'Liminal Space', nome: 'O Passageiro', texto: 'Só anda quando ninguém olha.', altura: 2.8, criar: passageiro },
-  { andar: 'Kid Core', nome: 'O Animador', texto: 'A festa acabou. Ele não sabe.', altura: 3.4, criar: animador },
+  { andar: 'Kid Core', nome: 'O Animador', texto: 'A festa acabou. Ele não sabe.', altura: 2.6, criar: animador },
   { andar: 'Nostalgia Core', nome: 'Quem Chama Para o Jantar', texto: 'Usa a voz de quem você ama.', altura: 2.4, criar: quemChama },
   { andar: 'Surreal Core', nome: 'O Olho que Caminha', texto: 'Parar de olhar não adianta.', altura: 3.1, criar: olhoQueCaminha },
   { andar: 'Soft Dream Core', nome: 'O Sono', texto: 'Se você fechar os olhos, ele abre os dele.', altura: 2.6, criar: sono },

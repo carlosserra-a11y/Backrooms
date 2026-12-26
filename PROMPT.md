@@ -160,10 +160,15 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **O Olho:** pintado numa nuvem do teto do átrio. Só a câmera o enxerga.
 
 ### Andar 5: Kid Core (`kidcore`)
-- **Visual:** piscina de bolinhas, piso xadrez colorido, arcos em tons pastel, balões em um escritório abandonado, escorregadores, desenhos de giz, bichinhos pintados na parede, cores primárias fortes.
+- **Visual:** salão de festa abandonado com mesa posta e bolo, piscina de bolinhas, piso xadrez de vinil gasto, arcos em tons pastel, balões num escritório vazio, brinquedão com escorregador, sala de giz, bichinhos pintados e descascando na parede, um setor com a luz queimada.
 - **Música:** brinquedo musical rápido que vai perdendo a pilha, 100 BPM.
-- **Entidade: O Animador.** Um mascote de festa feito de balões, sorriso desenhado.
-- **Como vencer (cores em ordem):** ele vai soltando pedaços de si em balões presos pelo cenário. Estoure-os na ordem do desenho de uma criança, sem precisar encostar nele. Errou a ordem, o balão volta. **Cada cor tem também um símbolo** (estrela, coração, lua), para daltônicos.
+- **Entidade: O Animador.** Mascote de festa de quase 2,7 m, todo de balões torcidos, com o sorriso riscado a caneta. Fica parado na cabeceira da mesa desde antes de você; 90 s depois da chegada (ou no primeiro estouro) levanta. Com raiva, o látex estica e aparece o rosto de quem empurra por dentro.
+- **Como vencer (cores em ordem):** cinco pedaços dele estão em balões presos pelo cenário. Estoure-os na ordem do desenho da criança, na sala de giz, sem encostar nele. A cada balão certo a parte daquela cor murcha e ele se contorce por 4 s; depois vem ver o barulho. Errou a ordem, o balão se enche de novo em 5 s e o barulho o chama. No quinto, ele esvazia até sobrar a pele e a porta de giz do salão abre. A ordem e os lugares são sorteados a cada partida. **Cada cor tem também um símbolo** (vermelho estrela, amarelo sol, azul lua, verde flor, roxo coração), para daltônicos.
+- **Esconder-se:** agachado dentro das bolinhas ele não acha você (a não ser a menos de 2 m); no alto do brinquedão ele não sobe. As bolinhas atrasam os dois.
+- **Planta:** 30 × 26 quadrados de 2 m. Chega-se pelo sul; salão no meio, piscina ao norte, escritório a noroeste (com a porta amarela), sala de giz a leste, setor apagado a nordeste e corredor a oeste, com o telefone vermelho.
+- **Ajudas:** a linha do objetivo diz a cor, o símbolo e o lugar do balão da vez, com seta e distância; dezesseis recados nas paredes; o telefone dá a próxima dica.
+- **Lembrança:** um chapéu de festa com o seu nome, no alto do brinquedão.
+- **O Olho:** no lugar do olho da girafa pintada na parede da piscina. Só a câmera o enxerga.
 
 ### Andar 6: Nostalgia Core (`nostalgia`)
 - **Visual:** casa de família em fim de tarde, rua de subúrbio, cadeira de plástico no quintal, TV de tubo, papel de parede florido, brinquedos esquecidos, avião cruzando o céu.
@@ -348,7 +353,7 @@ Regras:
 | 1 | Menu, Sala Zero, porta, corredor de transição, salvamento | Começo o jogo e atravesso a porta sem tela de carregamento |
 | 2 | **Andar 1 completo**: entidade, medo, música, Sala dos Fundos, pistas, diário, câmera instantânea | Jogo do começo ao fim sem erro e **sinto apreensão** |
 | 3 | Andares 2 e 3 | Os dois terminam, com salvamento |
-| 4 | Andares 4, 5 e 6. **Em andamento:** andar 4 pronto, aguardando o teste do dono | Idem |
+| 4 | Andares 4, 5 e 6. **Em andamento:** andares 4 e 5 prontos; o 5 aguarda o teste do dono | Idem |
 | 5 | Andares 7, 8 e 9 | Idem |
 | 6 | Andares 10 e 11, finais | Jogo inteiro do começo ao fim |
 | 7 | Controle, acessibilidade, presets, desempenho, polimento | Passa toda a docs/VISTORIA.md |
