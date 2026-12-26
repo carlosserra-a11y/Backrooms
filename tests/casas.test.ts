@@ -1,12 +1,23 @@
-import { describe, expect, test } from 'vitest';
+import * as THREE from 'three';
+import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { dist, v, yawPara, type Vec2 } from '../src/core/math';
 import { acharCaminho } from '../src/core/nav';
 import { criarRng } from '../src/core/rng';
 import { criarEntidade } from '../src/entity/entidade';
-import { CASAS, dentroDe, pontosDaCasa } from '../src/floors/dreamcore/casas';
+import { CASAS, dentroDe, MEIA_LARGURA, MEIO_FUNDO, pontosDaCasa } from '../src/floors/dreamcore/casas';
+import { criarCasas } from '../src/floors/dreamcore/cena-casas';
 import { PONTOS } from '../src/floors/dreamcore/layout';
 import { Andar1 } from '../src/floors/dreamcore/regras';
 import type { Evento } from '../src/floors/tipos';
+
+// A cena é conferida sem navegador: as texturas viram imagens vazias.
+vi.mock('../src/render/superficies', () => ({
+  acabado: (_nome: string, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial(extra),
+}));
+vi.mock('../src/render/texturas', () => {
+  const vazia = () => new THREE.Texture();
+  return { textura: vazia, grao: vazia, desenho: vazia, escrita: vazia, sombraMacia: vazia, papel: vazia, estatica: vazia };
+});
 
 const DT = 1 / 30;
 const parado = { frente: 0, lado: 0, correr: false, agachar: false };
@@ -136,5 +147,68 @@ describe('esconderijo', () => {
       presa = CASAS.some((c) => dentroDe(c, andar.entidade.pos));
     }
     expect(presa).toBe(false);
+  });
+});
+
+describe('cena das casas', () => {
+  let casas: ReturnType<typeof criarCasas>;
+  const camera = new THREE.PerspectiveCamera();
+  beforeAll(() => void (casas = criarCasas()));
+
+  const olharDe = (andar: Andar1, pos: Vec2): void => {
+    teleportar(andar, pos);
+    camera.position.set(pos.x, 1.6, pos.z);
+    casas.atualizar(DT, 1, andar, camera);
+  };
+  const malhasVisiveis = (): THREE.Mesh[] => {
+    const lista: THREE.Mesh[] = [];
+    casas.grupo.traverseVisible((o) => void (o instanceof THREE.Mesh && lista.push(o)));
+    return lista;
+  };
+  /** Malhas que desenham só um trecho: o recheio de uma casa. */
+  const fatias = () => malhasVisiveis().filter((m) => m.geometry.drawRange.count !== Infinity);
+
+  test('o recheio só é desenhado perto, e cada fatia fica na sua casa', () => {
+    const andar = novo();
+    olharDe(andar, v(200, 0));
+    expect(fatias()).toHaveLength(0);
+    for (const { centro } of CASAS) {
+      olharDe(andar, centro);
+      const daqui = fatias().filter((m) => m.geometry.boundingSphere!.center.x === centro.x && m.geometry.boundingSphere!.center.z === centro.z);
+      expect(daqui.length).toBeGreaterThan(3);
+      for (const m of daqui) {
+        const p = m.geometry.getAttribute('position');
+        const { start, count } = m.geometry.drawRange;
+        for (let i = start; i < start + count; i += 7) {
+          expect(Math.abs(p.getX(i) - centro.x)).toBeLessThan(MEIA_LARGURA);
+          expect(Math.abs(p.getZ(i) - centro.z)).toBeLessThan(MEIO_FUNDO);
+        }
+      }
+    }
+  });
+
+  test('a quantidade de luzes nunca muda, para nada recompilar no meio do jogo', () => {
+    const andar = novo();
+    const contar = () => {
+      let n = 0;
+      casas.luzes.traverseVisible((o) => void (o instanceof THREE.PointLight && n++));
+      return n;
+    };
+    olharDe(andar, v(0, 0));
+    const fora = contar();
+    olharDe(andar, CASAS[3]!.centro);
+    expect(contar()).toBe(fora);
+    expect(casas.luzes.children.some((l) => (l as THREE.PointLight).intensity > 0 && l.position.x === CASAS[3]!.centro.x)).toBe(true);
+  });
+
+  test('atrás da porta que o vulto abre fica escuro', () => {
+    const andar = novo();
+    const caixasDeBreu = () => malhasVisiveis().filter((m) => (m.material as THREE.Material).side === THREE.BackSide);
+    olharDe(andar, pontosDaCasa(CASAS[0]!).frente);
+    expect(caixasDeBreu()).toHaveLength(0);
+    andar.fresta = { indice: 0, abertura: 0.3 };
+    olharDe(andar, pontosDaCasa(CASAS[0]!).frente);
+    expect(caixasDeBreu()).toHaveLength(1);
+    expect(caixasDeBreu()[0]!.position.x).toBe(CASAS[0]!.centro.x);
   });
 });

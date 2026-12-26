@@ -8,7 +8,7 @@ import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador }
 import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar2, type Interativo } from './acoes';
 import { lerEstado2, sortearOrdem, type EstadoAndar2 } from './estado';
-import { BURACO, CAIXAS_FIXAS, LIMITES, PONTOS, quadrados, setorDe } from './layout';
+import { BURACO, CAIXAS_FIXAS, letraDoPonto, LIMITES, PONTOS, quadrados, setorDe } from './layout';
 import { ritmoDaPresenca } from './luz';
 import { RECADOS } from './recados';
 import { objetivo, PISTAS_2, TEXTOS_2 } from './textos';
@@ -28,7 +28,7 @@ export const PRESENCA_PLENA = 0.5;
 const TEMPO_DE_REACAO = 1.2;
 const LENTO = 0.6;
 const DURACAO_DA_ATRACAO = 30;
-const ALCANCE_DO_OLHO = 6;
+const ALCANCE_DO_OLHO = 3;
 const PITCH_DO_OLHO = 0.45;
 const CENTRO_DO_BURACO = v((BURACO.minX + BURACO.maxX) / 2, (BURACO.minZ + BURACO.maxZ) / 2);
 
@@ -74,6 +74,8 @@ export class Andar2 implements AndarSim {
   get lembranca(): boolean { return this.estado.lembranca; }
   get olho(): boolean { return this.estado.olho; }
   get tetoBaixo(): boolean { return true; }
+  /** Sob o forro rebaixado as vigas ficam a 2 m. */
+  tetoEm(p: Vec2): number { return letraDoPonto(p) === 'b' ? 1.95 : 2.7; }
   get aSalvo(): boolean { return this.zona === 'fundos'; }
   /** Setores já sem luz: a cena e a lanterna leem daqui. */
   get apagados(): readonly boolean[] { return this.rede().apagados; }

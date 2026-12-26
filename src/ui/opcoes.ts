@@ -45,7 +45,7 @@ const ABAS: readonly { nome: string; itens: readonly Item[] }[] = [
   {
     nome: 'Conforto',
     itens: [
-      chave('sustos', 'Vultos (sustos rápidos)'),
+      chave('sustos', 'Vultos (aparições)'),
       faixa('psicodelia', 'Efeitos psicodélicos'),
       chave('reduzirFlashes', 'Reduzir flashes'),
       chave('tremor', 'Tremor com o medo'),
@@ -95,5 +95,7 @@ export function painelDeOpcoes(inicial: Opcoes, mudar: (o: Opcoes) => void): HTM
     if (document.fullscreenElement) void document.exitFullscreen();
     else void document.documentElement.requestFullscreen().catch(() => (telaCheia.textContent = 'O navegador não deixou'));
   });
+  // O iPhone não tem tela cheia para páginas: sem botão que não faz nada.
+  telaCheia.hidden = !document.documentElement.requestFullscreen;
   return el('div', 'painel', [el('div', 'abas', botoes), corpo, telaCheia]);
 }

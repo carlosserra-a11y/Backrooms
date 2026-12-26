@@ -278,8 +278,8 @@ function forro(f: Folhas): void {
   f.teto('entreforro', H.maxX, H.minZ, b, H.maxZ, topo);
   for (let x = X0 + 1; x < -X0; x += 2) {
     if (x > H.minX - 0.2 && x < H.maxX + 0.2) {
-      f.bloco('entreforro', x - 0.07, 3.3, Z0, x + 0.07, topo, H.minZ, 0.8);
-      f.bloco('entreforro', x - 0.07, 3.3, H.maxZ, x + 0.07, topo, -Z0, 0.8);
+      f.bloco('entreforro', x - 0.07, 3.3, Z0, x + 0.07, topo, H.minZ - 0.05, 0.8);
+      f.bloco('entreforro', x - 0.07, 3.3, H.maxZ + 0.05, x + 0.07, topo, -Z0, 0.8);
     } else f.bloco('entreforro', x - 0.07, 3.3, Z0, x + 0.07, topo, -Z0, 0.8);
   }
   f.bloco('laje', X0, 2.98, -15.6, -X0, 3.24, -15.1, 0.9);
@@ -288,11 +288,32 @@ function forro(f: Folhas): void {
 
 /** Vigas de gesso a 2 m do chão em toda a zona rebaixada. */
 function vigas(f: Folhas): void {
-  const [y0, y1, m] = [2.02, ALTURA_REBAIXADA, 0.14];
+  const [m, tom] = [0.14, 0.94];
+  const topo = ALTURA_REBAIXADA;
+  /** A ponta da viga só aparece onde ela não morre numa parede. */
+  const ponta = (c: number, l: number): boolean => !fechado(c, l) && letra(c, l) !== 'b';
   for (const { coluna: c, linha: l } of quadrados('b')) {
     const [x, z] = [X0 + c * QUADRADO, Z0 + l * QUADRADO];
-    if (letra(c + 1, l) === 'b') f.bloco('papel', x + QUADRADO - m, y0, z, x + QUADRADO + m, y1, z + QUADRADO, 0.94);
-    if (letra(c, l + 1) === 'b') f.bloco('papel', x, y0 - 0.02, z + QUADRADO - m, x + QUADRADO, y1, z + QUADRADO + m, 0.94);
+    if (letra(c + 1, l) === 'b') {
+      const [meio, y] = [x + QUADRADO, 2.02];
+      f.teto('papel', meio - m, z, meio + m, z + QUADRADO, y, tom);
+      for (const s of [-1, 1]) {
+        f.parede('papel', s, 0, meio + s * m, z, z + QUADRADO, y, topo, tom);
+        const borda = s < 0 ? z : z + QUADRADO;
+        if (ponta(c, l + s)) f.parede('papel', 0, s, borda, meio - m, meio, y, topo, tom);
+        if (ponta(c + 1, l + s)) f.parede('papel', 0, s, borda, meio, meio + m, y, topo, tom);
+      }
+    }
+    if (letra(c, l + 1) === 'b') {
+      const [meio, y] = [z + QUADRADO, 2];
+      f.teto('papel', x, meio - m, x + QUADRADO, meio + m, y, tom);
+      for (const s of [-1, 1]) {
+        f.parede('papel', 0, s, meio + s * m, x, x + QUADRADO, y, topo, tom);
+        const borda = s < 0 ? x : x + QUADRADO;
+        if (ponta(c + s, l)) f.parede('papel', s, 0, borda, meio - m, meio, y, topo, tom);
+        if (ponta(c + s, l + 1)) f.parede('papel', s, 0, borda, meio, meio + m, y, topo, tom);
+      }
+    }
   }
 }
 
@@ -452,12 +473,14 @@ function criarUsoDoChao() {
   return (x: number, z: number): number => {
     let sombra = 0;
     for (const c of CAIXAS_DOS_MOVEIS) {
+      if (x < c.minX - 0.45 || x > c.maxX + 0.45 || z < c.minZ - 0.45 || z > c.maxZ + 0.45) continue;
       const d = Math.hypot(Math.max(c.minX - x, 0, x - c.maxX), Math.max(c.minZ - z, 0, z - c.maxZ));
       sombra = Math.max(sombra, 1 - d / 0.45);
     }
     if (sombra > 0) return 0.5 - sombra * 0.45;
     let perto = 9;
     for (const [ax, az, bx, bz] of trechos) {
+      if (x < Math.min(ax, bx) - 0.8 || x > Math.max(ax, bx) + 0.8 || z < Math.min(az, bz) - 0.8 || z > Math.max(az, bz) + 0.8) continue;
       const [dx, dz] = [bx - ax, bz - az];
       const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
       perto = Math.min(perto, Math.hypot(ax + dx * t - x, az + dz * t - z));
@@ -553,11 +576,11 @@ function materiais(): Record<Acabamento, THREE.MeshStandardMaterial> {
   const v = { vertexColors: true };
   return {
     papel: desgastar(papelDeChevron(v), { sujeira: 0.85, bolhas: 0.5 }),
-    carpete: desgastar(acabado('carpete', { ...v, color: '#f3ecd2' }), { umido: 0.95 }),
+    carpete: desgastar(acabado('carpete', { ...v, color: '#ebe6d8' }), { umido: 0.95 }),
     carpeteEscuro: desgastar(acabado('carpete', { ...v, color: '#b9bd9c' }), { umido: 0.8 }),
     forro: desgastar(acabado('forro', v), { goteira: 1 }),
     rodape: desgastar(acabado('madeira', { ...v, color: '#a08a55' }), { sujeira: 0.4 }),
-    laje: new THREE.MeshStandardMaterial({ ...v, color: '#a39d8b', roughness: 0.95 }),
+    laje: new THREE.MeshStandardMaterial({ ...v, color: '#857f70', roughness: 0.95 }),
     entreforro: new THREE.MeshStandardMaterial({ ...v, color: '#6b6047', roughness: 1 }),
   };
 }
@@ -584,6 +607,8 @@ export function criarArquitetura() {
   );
   const prontos = materiais();
   for (const m of Object.values(prontos)) iluminarPorMapa(m, mapa.luz);
+  // Presa a um material, a textura do mapa é liberada junto com a cena.
+  Object.assign(prontos.laje, { mapaDaLuz: mapa.luz.mapaDaLuz.value });
   const pedacos = f.construir(prontos);
 
   const { aros, vidros } = luminarias();
@@ -602,14 +627,15 @@ export function criarArquitetura() {
   const cor = new THREE.Color();
 
   function acender(andar: Andar2): void {
-    LUMINARIAS.forEach((l, i) => (brilhos[i] = brilhoDaLampada(l, i, andar.relogio, andar.apagados)));
+    const { relogio, apagados } = andar;
+    for (let i = 0; i < brilhos.length; i++) brilhos[i] = brilhoDaLampada(LUMINARIAS[i]!, i, relogio, apagados);
     if (!mapa.compor(brilhos)) return;
     for (let i = 0; i < brilhos.length; i++) {
       const b = brilhos[i]!;
       vidros.setColorAt(i, cor.setRGB(0.03 + 1.62 * b, 0.028 + 1.56 * b, 0.022 + 1.36 * b));
     }
     vidros.instanceColor!.needsUpdate = true;
-    const sul = andar.apagados[1] ? 0.06 : 1;
+    const sul = apagados[1] ? 0.06 : 1;
     mapa.luz.luzDeBaixo.value = 0.75 * sul;
     // O céu é de fora: escurece com o setor, mas nunca some.
     mapa.luz.luzDeCima.value = 0.16 + 0.6 * sul;
@@ -622,9 +648,10 @@ export function criarArquitetura() {
       let melhor = -1;
       let menor = 49;
       for (let i = 0; i < LUMINARIAS.length; i++) {
-        if (perto.some((o) => o !== p && o.dona === i)) continue;
         const d = (LUMINARIAS[i]!.x - x) ** 2 + (LUMINARIAS[i]!.z - z) ** 2;
-        if (d < menor) [menor, melhor] = [d, i];
+        if (d >= menor || (p === perto[0] ? perto[1] : perto[0])!.dona === i) continue;
+        menor = d;
+        melhor = i;
       }
       const ficou = p.dona === melhor;
       const alvo = ficou && melhor >= 0 ? 2.2 * brilhos[melhor]! : 0;
@@ -636,8 +663,8 @@ export function criarArquitetura() {
   }
 
   /** O Olho fica onde a abertura deixa ver, seja qual for a borda em que se está. */
+  const [cx, cz] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
   function mirarOlho(x: number, z: number): void {
-    const [cx, cz] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
     const beira = Math.hypot(Math.max(minX - x, 0, x - maxX), Math.max(minZ - z, 0, z - maxZ));
     const ate = Math.hypot(cx - x, cz - z) || 1;
     const subida = Math.min(1.1, (0.9 * (ALTURA_DO_FORRO - 1.65)) / Math.max(beira, 0.4));

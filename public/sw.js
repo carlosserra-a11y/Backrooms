@@ -1,20 +1,30 @@
 /* Cache para jogar sem internet depois da primeira visita.
- * Páginas: rede primeiro (assim a versão nova chega); arquivos com hash: cache primeiro. */
-// Mudou ícone, manifest ou este arquivo? Suba o número: a ativação apaga todo cache com outro nome.
-const VERSAO = 'backroom-v2';
+ * Arquivos com hash (assets/): cache primeiro, nunca mudam. O resto: rede primeiro, para a versão nova chegar. */
+// Mudou este arquivo? Suba o número.
+const VERSAO = 'backroom-v3';
+const DO_JOGO = /^(backroom|porta-zero)-/;
+const RAIZ = new URL('./', self.location.href);
 
-/** Guarda a página e o que ela pede. `reload` ignora o cache do navegador, que poderia devolver a versão velha. */
-async function guardarTudo() {
-  const cache = await caches.open(VERSAO);
-  const buscar = (url) => new Request(url, { cache: 'reload' });
-  await cache.addAll(['./', 'manifest.webmanifest'].map(buscar));
-  const html = await (await cache.match('./')).text();
-  const arquivos = [...html.matchAll(/(?:src|href)="([^"]+\.(?:js|css|png))"/g)].map((m) => m[1]);
-  await cache.addAll([...new Set(arquivos)].map(buscar));
+const abrir = () => caches.open(VERSAO);
+
+/** Guarda a página e os arquivos que ela usa; os de versões antigas saem. */
+async function guardarPagina(resposta) {
+  const cache = await abrir();
+  const html = await resposta.clone().text();
+  const usados = [...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map((m) => new URL(m[1], RAIZ).href);
+  const guardados = (await cache.keys()).map((p) => p.url).filter((u) => u.startsWith(`${RAIZ.href}assets/`));
+  await cache.addAll(usados.filter((u) => u.startsWith(RAIZ.href) && !guardados.includes(u)));
+  await cache.put(RAIZ.href, resposta);
+  await Promise.all(guardados.filter((u) => !usados.includes(u)).map((u) => cache.delete(u)));
 }
 
 self.addEventListener('install', (evento) => {
-  evento.waitUntil(guardarTudo());
+  evento.waitUntil(
+    fetch(RAIZ.href, { cache: 'reload' }).then((resposta) => {
+      if (!resposta.ok) throw new Error(`Página respondeu ${resposta.status}`);
+      return guardarPagina(resposta);
+    }),
+  );
   self.skipWaiting();
 });
 
@@ -22,39 +32,49 @@ self.addEventListener('activate', (evento) => {
   evento.waitUntil(
     caches
       .keys()
-      .then((nomes) => Promise.all(nomes.filter((n) => n !== VERSAO).map((n) => caches.delete(n))))
+      // O endereço github.io é dividido com outros projetos: só apaga os caches deste jogo.
+      .then((nomes) => Promise.all(nomes.filter((n) => DO_JOGO.test(n) && n !== VERSAO).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()),
   );
 });
 
+/** Falta de espaço no cache não pode atrapalhar o jogo. */
+const semTravar = (promessa) => promessa.catch(() => undefined);
+
+async function redePrimeiro(evento, chave, guardar) {
+  try {
+    const resposta = await fetch(evento.request);
+    // Página de erro (404, 500) nunca vira a versão offline.
+    if (resposta.ok) evento.waitUntil(semTravar(guardar(resposta.clone())));
+    return resposta;
+  } catch (erro) {
+    const guardada = await (await abrir()).match(chave);
+    if (guardada) return guardada;
+    throw erro;
+  }
+}
+
+async function cachePrimeiro(evento) {
+  const cache = await abrir();
+  const guardada = await cache.match(evento.request);
+  if (guardada) return guardada;
+  const resposta = await fetch(evento.request);
+  if (resposta.ok) evento.waitUntil(semTravar(cache.put(evento.request, resposta.clone())));
+  return resposta;
+}
+
 self.addEventListener('fetch', (evento) => {
   const pedido = evento.request;
-  if (pedido.method !== 'GET' || new URL(pedido.url).origin !== self.location.origin) return;
+  const url = new URL(pedido.url);
+  if (pedido.method !== 'GET' || !url.href.startsWith(RAIZ.href)) return;
 
   if (pedido.mode === 'navigate') {
-    evento.respondWith(
-      fetch(pedido)
-        .then((resposta) => {
-          const copia = resposta.clone();
-          void caches.open(VERSAO).then((cache) => cache.put('./', copia));
-          return resposta;
-        })
-        .catch(() => caches.match('./')),
-    );
+    // Só a página do jogo vira a cópia offline, não um ícone aberto em outra aba.
+    if (url.pathname === RAIZ.pathname || url.pathname === `${RAIZ.pathname}index.html`) {
+      evento.respondWith(redePrimeiro(evento, RAIZ.href, guardarPagina));
+    }
     return;
   }
-
-  evento.respondWith(
-    caches.match(pedido).then(
-      (guardado) =>
-        guardado ??
-        fetch(pedido).then((resposta) => {
-          if (resposta.ok) {
-            const copia = resposta.clone();
-            void caches.open(VERSAO).then((cache) => cache.put(pedido, copia));
-          }
-          return resposta;
-        }),
-    ),
-  );
+  if (url.pathname.startsWith(`${RAIZ.pathname}assets/`)) return evento.respondWith(cachePrimeiro(evento));
+  evento.respondWith(redePrimeiro(evento, pedido, async (resposta) => (await abrir()).put(pedido, resposta)));
 });

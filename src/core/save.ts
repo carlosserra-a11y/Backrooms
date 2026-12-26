@@ -69,6 +69,7 @@ export const opcoesPadrao = (): Opcoes => ({
   tamanhoToque: 1,
 });
 
+// O nome antigo do jogo (portazero) fica nas chaves de propósito: trocar faria quem já joga perder os saves.
 const CHAVE = 'portazero.save';
 const CHAVE_ARQUIVO = 'portazero.arquivo';
 /** O arquivo 1 usa a chave antiga, para quem já jogava não perder nada. */
@@ -96,7 +97,7 @@ function objeto(bruto: string | null): Bruto | null {
   }
 }
 
-/** Nome de andar: curto, simples e que não exista em todo objeto ("constructor" travava o menu). */
+/** Nome de andar: curto, simples e que não exista em todo objeto, como "constructor". */
 const ehNome = (n: unknown): n is string => typeof n === 'string' && /^[a-z0-9_-]{1,40}$/i.test(n) && !(n in {});
 
 const nomes = (n: unknown): string[] => (Array.isArray(n) ? [...new Set(n.filter(ehNome))].slice(0, LIMITE_LISTA) : []);

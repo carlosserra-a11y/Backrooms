@@ -7,11 +7,11 @@ import { diferencaAngular, limitar, yawPara, type Vec2 } from '../core/math';
 import { criarRng } from '../core/rng';
 import { criarDeposito, savePadrao, type Arquivo, type Armazenamento, type Opcoes, type Save } from '../core/save';
 import { PONTOS } from '../floors/dreamcore/layout';
+import type { Andar1 } from '../floors/dreamcore/regras';
 import { andarPendente, andarPorId, numeroDoAndar, proximoAndar } from '../floors/registro';
 import { ehAndar, type AndarSim, type Evento } from '../floors/tipos';
 import { criarVultos, passoVultos } from '../fear/vultos';
 import { CameraJogo } from '../render/camera';
-import { descartarCena } from '../render/malhas';
 import { Renderizador } from '../render/renderizador';
 import { criarFigura } from '../render/vulto';
 import { TEXTOS } from '../textos';
@@ -22,12 +22,20 @@ import { resumoDoArquivo } from '../ui/resumo';
 import { criarTelas } from '../ui/telas';
 import { criarGaleria, type Galeria } from './galeria';
 import { criarLanterna } from './lanterna';
-import { criarAndar, criarMenu, criarSalaZero, type Nivel } from './nivel';
+import { criarAntessala, criarVazio, type Destino, type Nivel } from './nivel';
 import { criarSensacoes } from './sensacoes';
 
-type Estado = 'menu' | 'jogando' | 'pausado' | 'diario' | 'fim';
-type MenuDeFundo = ReturnType<typeof criarMenu>;
+type Estado = 'menu' | 'carregando' | 'jogando' | 'pausado' | 'diario' | 'fim';
+type MenuDeFundo = Nivel & { sim: Andar1 };
 const PASSO = 1 / 60;
+/** Milissegundos por quadro para preparar o próximo nível: pouco jogando, mais quando nada se mexe. */
+const FOLGA = { jogando: 4, menu: 8, parado: 14, carregando: 26 } as const;
+
+/** Guardar a vila do menu custa uma cena inteira de memória: aparelho modesto monta de novo. */
+function sobraMemoria(aparelho: boolean): boolean {
+  const gigas = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
+  return !aparelho && gigas >= 4;
+}
 
 function armazenamentoDoNavegador(): Armazenamento | null {
   try {
@@ -57,14 +65,26 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   let vultos = criarVultos(8);
 
   let estado: Estado = 'menu';
-  let nivel: Nivel = criarMenu(render.camera, opcoes.traje);
+  let nivel: Nivel = criarVazio();
+  const antessala = criarAntessala(render, [figura.malha], sobraMemoria(aparelho));
+  /** O que fazer quando o nível esperado ficar pronto; null = ninguém está esperando. */
+  let chegada: (() => void) | null = null;
+  /** Escuro suave da espera, de 0 a 1. */
+  let veu = 1;
+  let apagado = false;
+  /** Mudar o tamanho apaga o canvas, e em pausa ninguém o redesenha. */
+  let refazerFundo = false;
   /** O andar em jogo, ou null na Sala Zero, no menu e na galeria. */
   const andarAtual = (): AndarSim | null => (nivel.id === 'andar' && ehAndar(nivel.sim) ? nivel.sim : null);
   let terceira = opcoes.vista === 'terceira';
   let galeria: Galeria | null = null;
+  /** Ficha aberta no Bestiário; -1 = nenhuma. */
+  let fichaVista = -1;
   /** Segundos jogados desde a última gravação. */
   let jogado = 0;
+  /** Endereços de blob: quem sai da lista precisa ser revogado. */
   let fotos: string[] = [];
+  let gravacaoPendente = false;
   let acumulado = 0;
   let tempo = 0;
   let escuro = 0;
@@ -74,7 +94,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   let proximaFoto = 0;
   const entrada = criarEntrada(
     canvas,
-    () => estado === 'jogando',
+    () => estado === 'jogando' || estado === 'carregando',
     () => estado === 'diario',
   );
 
@@ -90,11 +110,12 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
 
   /** Celular: tela cheia e deitado, se o navegador deixar (iPhone não deixa; o jogo funciona igual). */
   function imersivo(): void {
-    if (!toqueLigado) return;
-    const orientacao = screen.orientation as ScreenOrientation & { lock?: (o: string) => Promise<void> };
-    void document.documentElement
+    const pagina = document.documentElement as { requestFullscreen?: () => Promise<void> };
+    if (!toqueLigado || !pagina.requestFullscreen) return;
+    const orientacao = screen.orientation as (ScreenOrientation & { lock?: (o: string) => Promise<void> }) | undefined;
+    void pagina
       .requestFullscreen()
-      .then(() => orientacao.lock?.('landscape'))
+      .then(() => orientacao?.lock?.('landscape'))
       .catch(() => undefined); // Recusar é normal; o jogo continua em janela.
   }
 
@@ -103,9 +124,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     semSave: () => !deposito.persistente,
     jogarArquivo(n) {
       usarArquivo(n);
-      const pendente = andarPendente(save.concluidos);
-      if (save.andar && andarPorId(save.andar.id)?.disponivel) carregarAndar(save.andar.id, save.andar.estado);
-      else if (pendente) carregarAndar(pendente.id);
+      const destino = destinoDaPartida();
+      if (destino.tipo === 'andar') carregarAndar(destino.id, destino.salvo);
       else comecarSalaZero();
     },
     recomecar(n) {
@@ -127,27 +147,37 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     sair: () => abrirMenu(),
     verEntidade(indice) {
       if (!galeria || nivel !== galeria) {
+        chegada = null; // Se o menu ainda estava vindo, continua em segundo plano.
         galeria = criarGaleria();
         trocarNivel(galeria);
         branco = 0;
+        fichaVista = -1;
       }
-      escuro = 0.45;
+      // Trocar só a cor do traje não pisca a tela.
+      if (indice !== fichaVista) escuro = 0.45;
+      fichaVista = indice;
       galeria.mostrar(indice, opcoes.traje);
     },
     opcoes: () => opcoes,
     mudarOpcoes(novas) {
       const mudouQualidade = novas.qualidade !== opcoes.qualidade;
+      const mudouTraje = novas.traje !== opcoes.traje;
       opcoes = novas;
       terceira = novas.vista === 'terceira';
       aplicarToque();
       deposito.gravarOpcoes(novas);
       motor.volumes(novas);
-      if (mudouQualidade) render.definirQualidade(novas.qualidade);
+      if (mudouQualidade) {
+        render.definirQualidade(novas.qualidade);
+        refazerFundo = true;
+      }
+      if (mudouTraje && !chegada) adiantar();
     },
   });
 
   function usarArquivo(n: Arquivo): void {
-    if (n !== deposito.arquivo) fotos = [];
+    gravarPendente(); // O que falta gravar é do arquivo antigo.
+    if (n !== deposito.arquivo) esvaziarAlbum();
     deposito.usarArquivo(n);
     save = deposito.carregar();
   }
@@ -155,8 +185,92 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   function apagarArquivo(n: Arquivo): void {
     deposito.apagar(n);
     if (n !== deposito.arquivo) return;
+    gravacaoPendente = false;
     save = savePadrao();
+    esvaziarAlbum();
+    if (nivel.id === 'menu' && !chegada) adiantar();
+  }
+
+  function esvaziarAlbum(): void {
+    fotos.forEach((url) => URL.revokeObjectURL(url));
     fotos = [];
+  }
+
+  function gravarJa(): void {
+    gravacaoPendente = false;
+    deposito.gravar(save);
+  }
+
+  const gravarPendente = (): void => void (gravacaoPendente && gravarJa());
+
+  /** O navegador grava parando tudo: deixa para um momento de folga, fora do quadro da ação. */
+  function gravarDepois(): void {
+    if (gravacaoPendente) return;
+    gravacaoPendente = true;
+    if ('requestIdleCallback' in window) window.requestIdleCallback(gravarPendente, { timeout: 800 });
+    else setTimeout(gravarPendente, 200);
+  }
+
+  /** Para onde "Continuar" leva neste arquivo. */
+  function destinoDaPartida(): Destino {
+    if (save.andar && andarPorId(save.andar.id)?.disponivel) return { tipo: 'andar', id: save.andar.id, salvo: save.andar.estado };
+    const pendente = andarPendente(save.concluidos);
+    return pendente ? { tipo: 'andar', id: pendente.id } : { tipo: 'salazero' };
+  }
+
+  /** Prepara em segundo plano o lugar mais provável de vir depois deste. */
+  function adiantar(): void {
+    const andar = andarAtual();
+    const proximo = andar?.resolvido ? proximoAndar(andar.id) : null;
+    if (nivel.id === 'menu') antessala.planejar(destinoDaPartida(), opcoes.traje);
+    else if (nivel.id === 'salazero') antessala.planejar({ tipo: 'andar', id: 'dreamcore' }, opcoes.traje);
+    else if (proximo) antessala.planejar({ tipo: 'andar', id: proximo.id }, opcoes.traje);
+  }
+
+  /** Vai para um nível: na hora, se já está pronto; senão escurece e espera sem congelar. */
+  function ir(destino: Destino, aoChegar: () => void): void {
+    antessala.planejar(destino, opcoes.traje);
+    chegada = aoChegar;
+    if (antessala.pronto) return chegar();
+    if (destino.tipo === 'menu') return;
+    estado = 'carregando';
+    telas.fechar();
+    hud.visivel(false);
+    hud.carregando(true);
+    toque.mostrar(false);
+    // O navegador só prende o mouse logo depois do clique; no fim da espera seria tarde.
+    if (!toqueLigado && !document.pointerLockElement) entrada.travar();
+  }
+
+  function chegar(): void {
+    const aoChegar = chegada;
+    chegada = null;
+    hud.carregando(false);
+    const novo = antessala.tirar();
+    trocarNivel(novo);
+    // O menu surge do escuro; os andares, do clarão de sempre.
+    if (novo.id === 'menu') branco = 0;
+    else veu = 0;
+    aoChegar?.();
+    adiantar();
+  }
+
+  /** Avança o nível em preparo e entra nele se alguém estiver esperando. */
+  function preparar(): void {
+    antessala.avancar(chegada ? FOLGA.carregando : estado === 'jogando' ? FOLGA.jogando : estado === 'menu' ? FOLGA.menu : FOLGA.parado);
+    render.vigiar = !antessala.trabalhando;
+    if (!chegada) {
+      if (!antessala.ocupada && andarAtual()?.resolvido) adiantar();
+      return;
+    }
+    if (antessala.pronto) return chegar();
+    if (!antessala.falha) return;
+    console.error('Não consegui montar o nível.', antessala.falha);
+    chegada = null;
+    hud.carregando(false);
+    if (estado !== 'carregando') return;
+    abrirMenu();
+    hud.mensagem('Não consegui abrir este andar. Tente de novo.');
   }
 
   /** Soma o tempo de jogo ao arquivo, sem mexer no ponto salvo do andar. */
@@ -164,13 +278,13 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     if (jogado < 1 || (!save.andar && !save.concluidos.length)) return;
     save = { ...save, tempo: (save.tempo ?? 0) + jogado };
     jogado = 0;
-    deposito.gravar(save);
+    gravarJa();
   }
 
   function trocarNivel(novo: Nivel): void {
     render.camera.removeFromParent();
     figura.malha.removeFromParent();
-    descartarCena(nivel.cena.scene);
+    antessala.descartar(nivel);
     nivel = novo;
     nivel.cena.scene.add(render.camera, figura.malha); // A lanterna é filha da câmera.
     // Na Sala Zero o primeiro susto vem cedo, já no corredor.
@@ -182,6 +296,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     escuro = 0;
   }
 
+  /** Som de quando não há mais perigo: o andar das salas amarelas termina em silêncio. */
+  const temaDaCalma = () => (andarAtual()?.id === 'backroom' ? 'silencio' : 'zumbido');
+
   function jogar(): void {
     estado = 'jogando';
     telas.fechar();
@@ -189,7 +306,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     toque.mostrar(toqueLigado);
     motor.retomar();
     const andar = andarAtual();
-    musica.usarTema(andar && !andar.resolvido ? andar.tema : 'zumbido');
+    musica.usarTema(andar && !andar.resolvido ? andar.tema : temaDaCalma());
     tinhaTrava = false;
     entrada.soltarTudo();
     entrada.consumirComandos();
@@ -210,8 +327,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
 
   function abrirMenu(): void {
     parar('menu');
-    if (nivel.id !== 'menu') trocarNivel(criarMenu(render.camera, opcoes.traje));
     jogado = 0;
+    chegada = null;
+    if (nivel.id === 'menu') adiantar();
+    else ir({ tipo: 'menu' }, () => {});
     musica.usarTema('terror');
     motor.retomar();
     telas.principal();
@@ -225,14 +344,15 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   }
 
   function comecarSalaZero(): void {
-    trocarNivel(criarSalaZero(opcoes.traje));
-    jogar();
+    ir({ tipo: 'salazero' }, jogar);
   }
 
-  function carregarAndar(id: string, salvo?: unknown): void {
-    trocarNivel(criarAndar(id, render.camera, opcoes.traje, salvo));
-    persistir();
-    jogar();
+  function carregarAndar(id: string, salvo?: unknown, mensagem?: string): void {
+    ir({ tipo: 'andar', id, salvo }, () => {
+      persistir();
+      jogar();
+      if (mensagem) hud.mensagem(mensagem);
+    });
   }
 
   function persistir(): void {
@@ -245,7 +365,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       lembrancas: andar.lembranca ? [...new Set([...save.lembrancas, id])] : save.lembrancas,
       olhos: andar.olho ? [...new Set([...save.olhos, id])] : save.olhos,
     };
-    deposito.gravar(save);
+    gravarDepois();
   }
 
   /** Distâncias em que o Vizinho aparece no menu: cada vez mais perto, até sumir. */
@@ -277,12 +397,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     if (!andar) return;
     persistir();
     save = { ...save, andar: null, concluidos: [...new Set([...save.concluidos, andar.id])] };
-    deposito.gravar(save);
+    gravarJa();
     const proximo = proximoAndar(andar.id);
-    if (proximo) {
-      carregarAndar(proximo.id);
-      return hud.mensagem(`Andar ${numeroDoAndar(proximo.id)}. ${proximo.nome}.`);
-    }
+    if (proximo) return carregarAndar(proximo.id, undefined, `Andar ${numeroDoAndar(proximo.id)}. ${proximo.nome}.`);
     parar('fim');
     telas.fim(`Andar ${numeroDoAndar(andar.id)}`);
   }
@@ -306,7 +423,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       escuro = 1.4;
       hud.mensagem('Você acorda. Nada foi perdido.');
     },
-    resolvido: () => musica.usarTema('zumbido'),
+    resolvido: () => musica.usarTema(temaDaCalma()),
     andarConcluido: () => concluirAndar(),
     entrarNoAndar: () => carregarAndar('dreamcore'),
   };
@@ -322,16 +439,27 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const { aviso } = andar.fotografar();
     camera.primeiraPessoa(render.camera, andar.jogador);
     nivel.cena.terceira(false);
-    const url = render.fotografar();
-    fotos = [...fotos, url].slice(-8);
-    hud.polaroid(url, !opcoes.reduzirFlashes);
+    void revelar(render.fotografar());
+    if (!opcoes.reduzirFlashes) hud.clarao();
     efeitos.tocar('obturador');
     if (aviso) hud.mensagem(aviso);
     persistir();
   }
 
+  /** A imagem chega alguns quadros depois do clique; o álbum guarda as 8 últimas. */
+  async function revelar(foto: Promise<Blob | null>): Promise<void> {
+    const dono = nivel;
+    const imagem = await foto;
+    if (!imagem || nivel !== dono) return;
+    const url = URL.createObjectURL(imagem);
+    fotos.push(url);
+    while (fotos.length > 8) URL.revokeObjectURL(fotos.shift()!);
+    hud.polaroid(url);
+  }
+
   function comando(c: Comando): void {
     const sim = nivel.sim;
+    if (estado === 'carregando') return;
     if (c === 'pausa') {
       if (estado === 'jogando') return pausar();
       // O mesmo Esc que solta o mouse (e já pausou) não pode despausar logo em seguida.
@@ -397,6 +525,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   }
 
   function desenhar(dt: number): void {
+    // Já está tudo preto: a placa fica livre para preparar o próximo nível.
+    if (chegada && apagado) return;
+    refazerFundo = false;
+    veu = limitar(veu + (chegada ? dt * 3 : -dt * 2), 0, 1);
     const sim = nivel.sim;
     // No menu o céu fica no pior dos medos, mas a imagem só ondula um pouco.
     const medo = (nivel.id === 'menu' ? 0.3 : sim.medo) * opcoes.psicodelia;
@@ -417,6 +549,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
         balanco: opcoes.balanco,
         tremor: opcoes.tremor ? medo : 0,
         tetoBaixo: andar ? andar.tetoBaixo : true,
+        tetoEm: andar?.tetoEm ? (p) => andar.tetoEm!(p) : undefined,
       });
       nivel.cena.terceira(camera.emTerceira);
     }
@@ -425,7 +558,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     escuro = Math.max(0, escuro - dt);
     branco = Math.max(0, branco - dt * 1.6);
     const clarao = opcoes.reduzirFlashes ? 0 : Math.min(1, branco);
-    const fade = Math.min(1, escuro + (opcoes.reduzirFlashes ? branco : 0));
+    const fade = Math.max(veu, Math.min(1, escuro + (opcoes.reduzirFlashes ? branco : 0)));
+    apagado = veu >= 1;
     render.desenhar({ tempo, medo: opcoes.reduzirFlashes ? medo * 0.5 : medo, escurecer: fade, branco: clarao }, dt);
   }
 
@@ -437,7 +571,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       if (document.pointerLockElement) tinhaTrava = true;
       else if (tinhaTrava) pausar();
     }
-    if (estado === 'pausado' || estado === 'diario') return;
+    if (estado === 'pausado' || estado === 'diario') {
+      if (refazerFundo) desenhar(0);
+      return preparar();
+    }
     tempo += dt;
     const sim = nivel.sim;
     if (estado === 'jogando') {
@@ -448,18 +585,20 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     motor.ouvinte(nivel.sim.jogador.pos, nivel.sim.jogador.yaw);
     musica.atualizar(nivel.sim.medo, opcoes.psicodelia);
     const andar = andarAtual();
+    const acao = nivel.sim.acaoDisponivel()?.rotulo ?? null;
     hud.atualizar(dt, {
-      acao: nivel.sim.acaoDisponivel()?.rotulo ?? null,
+      acao,
       folego: nivel.sim.jogador.folego / JOGADOR.folego,
       mirando: entrada.mirando && Boolean(andar?.temCamera),
     });
     toque.atualizar({
-      acao: nivel.sim.acaoDisponivel()?.rotulo ?? null,
+      acao,
       temCamera: Boolean(andar?.temCamera),
       lanterna: lanterna.ligada(),
       terceira,
     });
     desenhar(dt);
+    preparar();
   }
 
   function iniciar(): void {
@@ -470,12 +609,19 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     abrirMenu();
     // O navegador só libera som depois do primeiro gesto do jogador.
     const acordar = (): void => {
-      imersivo();
       motor.iniciar(opcoes);
       if (estado === 'menu') musica.usarTema('terror');
+      imersivo();
     };
     for (const gesto of ['pointerup', 'keydown']) window.addEventListener(gesto, acordar, { once: true, capture: true });
-    document.addEventListener('visibilitychange', () => document.hidden && pausar());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) return void (estado !== 'pausado' && motor.retomar());
+      pausar();
+      motor.suspender();
+      gravarPendente();
+    });
+    window.addEventListener('resize', () => (refazerFundo = true));
+    window.addEventListener('pagehide', gravarPendente);
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       pausar();
@@ -497,6 +643,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       render,
       nivel: () => nivel,
       estado: () => estado,
+      /** Tempo de cada etapa do preparo dos níveis, em ms (o atual e os últimos dez). */
+      preparo: () => antessala.relatorio(),
       comando,
       quadro,
       entrar: () => abrirMenu(),

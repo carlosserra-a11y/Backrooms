@@ -115,4 +115,9 @@ const fundos: Caixa[] = [
 const mesas = [PONTOS.telefone, v(PONTOS.tvFundos.x, PONTOS.tvFundos.z - 0.7)].map((p) => caixa(p.x - 0.43, p.z - 0.31, p.x + 0.43, p.z + 0.31, 0.7));
 const mesaDoMonitor = caixa(PONTOS.monitor.x - 0.35, PONTOS.monitor.z - 0.6, PONTOS.monitor.x + 0.35, PONTOS.monitor.z + 0.6, 0.75);
 
-export const CAIXAS_FIXAS: readonly Caixa[] = [...paredes, ...pilares, BURACO, ...fundos, ...mesas, mesaDoMonitor, ...CAIXAS_DOS_MOVEIS];
+/** Arquivo e caixas de papelão dos Fundos, e o abajur da Lembrança. */
+const objetos: Caixa[] = [
+  caixa(195, -4, 195.55, -3.45, 1.35), caixa(204.4, 2.9, 205, 4, 0.75), caixa(21.2, 14.4, 21.6, 14.8, 1.5),
+];
+
+export const CAIXAS_FIXAS: readonly Caixa[] = [...paredes, ...pilares, BURACO, ...fundos, ...mesas, mesaDoMonitor, ...objetos, ...CAIXAS_DOS_MOVEIS];

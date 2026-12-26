@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { primeiraBatida, type Caixa } from '../core/colisao';
 import { JOGADOR } from '../core/config';
-import { direitaDe, frenteDe, v } from '../core/math';
+import { direitaDe, frenteDe, v, type Vec2 } from '../core/math';
 import type { Jogador } from '../player/jogador';
 
 const DISTANCIA = 2.6;
 const OMBRO = 0.45;
 const TRANSICAO = 0.25;
+/** Distância mínima entre a câmera e as paredes: menos que isto e a imagem corta a parede. */
+const FOLGA = 0.2;
 /** Com o braço menor que isto a câmera estaria dentro da cabeça: some o boneco. */
 const BRACO_MINIMO = 0.6;
 
@@ -16,6 +18,8 @@ export interface AjustesCamera {
   balanco: boolean;
   tremor: number;
   tetoBaixo: boolean;
+  /** Altura máxima da câmera num ponto, onde o teto varia. */
+  tetoEm?: ((p: Vec2) => number) | undefined;
 }
 
 /** Primeira e terceira pessoa, com braço que encurta antes de atravessar paredes. */
@@ -39,15 +43,21 @@ export class CameraJogo {
     const f = frenteDe(j.yaw);
     const d = direitaDe(j.yaw);
     const atras = DISTANCIA * Math.cos(j.pitch);
-    const desejada = v(j.pos.x + d.x * OMBRO - f.x * atras, j.pos.z + d.z * OMBRO - f.z * atras);
-    const livre = Math.max(0, primeiraBatida(j.pos, desejada, ajustes.caixas, 1.6) - 0.08);
-    const altura = this.olhos + 0.25 - Math.sin(j.pitch) * DISTANCIA;
-    this.braco = Math.hypot(desejada.x - j.pos.x, desejada.z - j.pos.z) * livre;
-    return new THREE.Vector3(
-      j.pos.x + (desejada.x - j.pos.x) * livre,
-      Math.min(ajustes.tetoBaixo ? 2.7 : 6, Math.max(0.35, altura)),
-      j.pos.z + (desejada.z - j.pos.z) * livre,
-    );
+    const desejada = Math.max(0.35, this.olhos + 0.25 - Math.sin(j.pitch) * DISTANCIA);
+    // Olhando para cima a câmera desce: móvel baixo também barra.
+    const barra = Math.min(1.6, desejada);
+    const caixas = ajustes.caixas
+      .filter((c) => c.altura >= barra)
+      .map((c) => ({ minX: c.minX - FOLGA, maxX: c.maxX + FOLGA, minZ: c.minZ - FOLGA, maxZ: c.maxZ + FOLGA, altura: c.altura }));
+    // Primeiro para o ombro, depois para trás: parede ao lado não puxa a câmera para dentro da cabeça.
+    const avancar = (de: Vec2, dir: Vec2, distancia: number): Vec2 => {
+      const livre = Math.max(0, distancia * primeiraBatida(de, v(de.x + dir.x * distancia, de.z + dir.z * distancia), caixas, 0) - 0.01);
+      return v(de.x + dir.x * livre, de.z + dir.z * livre);
+    };
+    const lugar = avancar(avancar(j.pos, d, OMBRO), v(-f.x, -f.z), atras);
+    const altura = Math.min(ajustes.tetoEm?.(lugar) ?? (ajustes.tetoBaixo ? 2.7 : 6), desejada);
+    this.braco = Math.hypot(lugar.x - j.pos.x, altura - this.olhos, lugar.z - j.pos.z);
+    return new THREE.Vector3(lugar.x, altura, lugar.z);
   }
 
   aplicar(camera: THREE.PerspectiveCamera, j: Jogador, dt: number, ajustes: AjustesCamera): void {

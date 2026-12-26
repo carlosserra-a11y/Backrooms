@@ -4,10 +4,11 @@ import { Motor } from '../src/audio/motor';
 import { caixa, moverComColisao, type Caixa } from '../src/core/colisao';
 import { criarEntrada } from '../src/core/entrada';
 import { v, type Vec2 } from '../src/core/math';
+import { acharCaminho } from '../src/core/nav';
 import { criarRng } from '../src/core/rng';
 import { savePadrao, type Save } from '../src/core/save';
 import { vetorDoJoystick } from '../src/core/toque';
-import { CASAS, pontosDaCasa } from '../src/floors/dreamcore/casas';
+import { CASAS, dentroDe, pontosDaCasa } from '../src/floors/dreamcore/casas';
 import { PONTOS } from '../src/floors/dreamcore/layout';
 import { Andar1 } from '../src/floors/dreamcore/regras';
 import { ANDARES, proximoAndar } from '../src/floors/registro';
@@ -119,7 +120,7 @@ vi.mock('../src/render/renderizador', () => ({
     usarCena(): void {}
     definirQualidade(): void {}
     definirFov(): void {}
-    fotografar = (): string => 'foto';
+    fotografar = (): Promise<null> => Promise.resolve(null);
   },
 }));
 vi.mock('../src/render/vulto', () => ({ criarFigura: () => ({ malha: new Group(), atualizar: () => {} }) }));
@@ -127,11 +128,29 @@ vi.mock('../src/app/galeria', () => ({ FICHAS: [], criarGaleria: () => ({}) }));
 vi.mock('../src/app/nivel', () => {
   const cena = () => ({ scene: new Scene(), terceira: () => {}, atualizar: () => {} });
   const andar = (id: string, salvo?: unknown) => Object.assign(new Andar1(criarRng(1), salvo), { id });
+  type Ida = { tipo: string; id: string; salvo?: unknown };
+  // As regras do andar 2 têm testes próprios: aqui só interessa a passagem.
+  const criar = ({ tipo, id, salvo }: Ida) =>
+    tipo === 'salazero'
+      ? { id: 'salazero', sim: new SalaZero(), cena: cena() }
+      : { id: tipo, sim: andar(tipo === 'menu' ? 'dreamcore' : id, salvo), cena: cena() };
   return {
-    criarMenu: () => ({ id: 'menu', sim: andar('dreamcore'), cena: cena() }),
-    criarSalaZero: () => ({ id: 'salazero', sim: new SalaZero(), cena: cena() }),
-    // As regras do andar 2 têm testes próprios: aqui só interessa a passagem.
-    criarAndar: (id: string, _camera: unknown, _traje: unknown, salvo?: unknown) => ({ id: 'andar', sim: andar(id, salvo), cena: cena() }),
+    criarVazio: () => ({ id: 'vazio', sim: new SalaZero(), cena: cena() }),
+    // O preparo em fatias tem testes próprios (preparo.test.ts): aqui todo nível já nasce pronto.
+    criarAntessala: () => {
+      let ida: Ida | null = null;
+      return {
+        planejar: (destino: Ida) => void (ida = destino),
+        tirar: () => criar(ida!),
+        avancar: () => {},
+        descartar: () => {},
+        relatorio: () => ({}),
+        pronto: true,
+        ocupada: true,
+        trabalhando: false,
+        falha: null,
+      };
+    },
   };
 });
 
@@ -145,7 +164,11 @@ async function ligarJogo(save?: Save) {
     raiz,
     ...jogo.interno,
     sim: () => jogo.interno.nivel().sim as Andar1,
-    salvo: () => JSON.parse(guardado.get('portazero.save') ?? 'null') as Save,
+    /** O jogo grava num momento de folga; fechar a página é o que força o que falta. */
+    salvo(): Save {
+      janela.dispatchEvent(evento('pagehide'));
+      return JSON.parse(guardado.get('portazero.save') ?? 'null') as Save;
+    },
     clicar(texto: string): void {
       const b = raiz.todos().find((n) => n.tag === 'button' && n.textContent.includes(texto));
       if (!b) throw new Error(`Sem botão "${texto}"`);
@@ -218,23 +241,17 @@ describe('passagem de andar', () => {
     expect(jogo.sim().id).toBe('backroom');
   });
 
-  // DEFEITO: o save guarda um andar só; "Escolher andar" grava o novo por cima, sem avisar.
-  test('escolher outro andar no menu não apaga a partida em andamento', async () => {
-    const jogo = await ligarJogo({
-      ...savePadrao(),
-      concluidos: ['dreamcore'],
-      andar: { id: 'backroom', estado: { temCamera: true, luzes: [true, true, false] } },
-    });
+  test('escolher outro andar avisa antes de trocar e só então perde a partida em andamento', async () => {
+    const emAndamento = { id: 'backroom', estado: { ordem: [1, 0, 2], desligados: 2 } };
+    const jogo = await ligarJogo({ ...savePadrao(), concluidos: ['dreamcore'], andar: emAndamento });
     jogo.clicar('Escolher andar');
     jogo.clicar('1. Dream Core');
-    jogo.comando('pausa');
-    jogo.clicar('Sair para o menu');
-    jogo.clicar('Escolher andar');
-    jogo.clicar('2. Backroom');
-    expect(jogo.sim().luzes).toEqual([true, true, false]);
+    expect(jogo.estado()).toBe('menu');
+    expect(jogo.salvo().andar).toEqual(emAndamento);
+    jogo.clicar('Ir para o andar 1');
+    expect(jogo.salvo()).toMatchObject({ concluidos: ['dreamcore'], andar: { id: 'dreamcore' } });
   });
 
-  // DEFEITO: id desconhecido dá número 0, e ANDARES[0] é o andar 1.
   test('um andar desconhecido não tem próximo', () => {
     expect(proximoAndar('nao-existe')).toBeNull();
   });
@@ -275,7 +292,6 @@ describe('pausa, foco e diário', () => {
     expect(jogo.estado()).toBe('jogando');
   });
 
-  // DEFEITO: o quadro sai antes de desenhar em pausa, e mudar o tamanho apaga o canvas: fundo preto.
   test('girar o celular (ou mudar a janela) em pausa redesenha o fundo', async () => {
     const jogo = await ligarJogo();
     jogo.andar('dreamcore', { temCamera: true });
@@ -288,7 +304,6 @@ describe('pausa, foco e diário', () => {
     expect(desenhar).toHaveBeenCalled();
   });
 
-  // DEFEITO: só o estado "jogando" reage à aba escondida; no menu a música de terror segue tocando.
   test('esconder a aba no menu silencia o jogo', async () => {
     const suspender = vi.spyOn(Motor.prototype, 'suspender');
     await ligarJogo();
@@ -336,7 +351,6 @@ describe('celular', () => {
     expect(await primeiroToque()).toBe(1);
   });
 
-  // DEFEITO: o iPhone não tem requestFullscreen; a chamada estoura antes de motor.iniciar e o jogo fica mudo.
   test('o primeiro toque liga o som também no iPhone', async () => {
     delete documento.documentElement.requestFullscreen;
     expect(await primeiroToque()).toBe(1);
@@ -350,7 +364,6 @@ describe('celular', () => {
     return { entrada, raiz, toque };
   }
 
-  // DEFEITO: entrada.soltarTudo zera o agachar, mas o botão continua "apertado": o próximo toque não faz nada.
   test('o botão de agachar não mente depois que a janela perde o foco', () => {
     const { entrada, raiz } = controles();
     const agachar = raiz.querySelector('.toque-agachar')!;
@@ -371,7 +384,6 @@ describe('celular', () => {
     expect(entrada.intencao()).toEqual(parado);
   });
 
-  // DEFEITO: `velocidade` ignora a força do joystick: passos e pernas em ritmo cheio andando devagarinho.
   test('com o joystick pela metade a velocidade informada é a real', () => {
     const { frente, lado } = vetorDoJoystick(0, -27, 54);
     const antes = criarJogador(v(0, 0));
@@ -383,21 +395,19 @@ describe('celular', () => {
 // ---------- Câmera em 3ª pessoa ----------
 
 describe('câmera em 3ª pessoa', () => {
-  function filmar(caixas: Caixa[], pitch = 0, tetoBaixo = false) {
+  function filmar(caixas: Caixa[], pitch = 0, tetoBaixo = false, tetoEm?: () => number) {
     const camera = new PerspectiveCamera(75, 16 / 9, 0.1);
     const jogo = new CameraJogo();
-    jogo.aplicar(camera, { ...criarJogador(v(0, 0)), pitch }, 1, { terceira: true, caixas, balanco: false, tremor: 0, tetoBaixo });
+    jogo.aplicar(camera, { ...criarJogador(v(0, 0)), pitch }, 1, { terceira: true, caixas, balanco: false, tremor: 0, tetoBaixo, tetoEm });
     return { pos: camera.position, corpoVisivel: jogo.emTerceira };
   }
 
-  // DEFEITO: a folga é 8% do braço, não uma distância: raspando a parede a câmera a corta e se vê do outro lado.
   test('andando rente à parede da direita, a imagem não corta a parede', () => {
     const parede = caixa(0.36, -10, 0.66, 10);
     const meiaLarguraDoCorte = 0.1 * Math.tan((75 * Math.PI) / 360) * (16 / 9);
     expect(parede.minX - filmar([parede]).pos.x).toBeGreaterThan(meiaLarguraDoCorte);
   });
 
-  // DEFEITO: o braço ignora tudo com menos de 1,6 m, mesmo quando a câmera desce até o chão.
   test('olhando para cima, a câmera não entra num móvel baixo', () => {
     const sofa = caixa(-1, 0.8, 1.5, 2.5, 1);
     const { pos } = filmar([sofa], 0.6);
@@ -405,13 +415,16 @@ describe('câmera em 3ª pessoa', () => {
     expect(dentro).toBe(false);
   });
 
-  // DEFEITO: teto baixo é sempre 2,7 m, mas o forro rebaixado do andar 2 fica a 2,2 m.
   test('sob o forro rebaixado do andar 2 a câmera não passa do forro', async () => {
-    const { ALTURA_REBAIXADA } = await import('../src/floors/backroom/layout');
-    expect(filmar([], -0.4, true).pos.y).toBeLessThan(ALTURA_REBAIXADA);
+    const { ALTURA_REBAIXADA, quadrados } = await import('../src/floors/backroom/layout');
+    const { Andar2 } = await import('../src/floors/backroom/regras');
+    const andar = new Andar2(criarRng(1));
+    const baixos = quadrados('b');
+    expect(baixos.length).toBeGreaterThan(0);
+    for (const { centro } of baixos) expect(andar.tetoEm(centro)).toBeLessThan(ALTURA_REBAIXADA - 0.1);
+    expect(filmar([], -0.4, true, () => andar.tetoEm(baixos[0]!.centro)).pos.y).toBeLessThan(ALTURA_REBAIXADA);
   });
 
-  // DEFEITO: o tamanho do braço só conta o plano do chão.
   test('olhando para os próprios pés o corpo não some', () => {
     const { pos, corpoVisivel } = filmar([], -1.45);
     expect(pos.y).toBeGreaterThan(3);
@@ -452,5 +465,15 @@ describe('paredes e portas', () => {
       andar.alternarPortaDaCasa(0);
       expect(invasao(andar.jogador.pos, andar.caixas())).toBeLessThan(0.001);
     }
+  });
+
+  test('o caminho até quem se esconde atrás da barraca termina dentro da casa', () => {
+    const casa = CASAS[3]!;
+    const andar = new Andar1(criarRng(1), { temCamera: true });
+    andar.portas = andar.portas.map(() => true);
+    const escondido = v(-9.83, -19.1);
+    expect(dentroDe(casa, escondido)).toBe(true);
+    const fim = acharCaminho(andar.grade, pontosDaCasa(casa).dentroDaPorta, escondido)!.at(-1)!;
+    expect(dentroDe(casa, fim)).toBe(true);
   });
 });

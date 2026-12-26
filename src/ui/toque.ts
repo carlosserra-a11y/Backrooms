@@ -55,10 +55,15 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
   const lanterna = botao('✦', 'Lanterna', 'toque-lanterna', ordem('lanterna'));
   const vista = botao('◐', 'Trocar visão', 'toque-vista', ordem('vista'));
   const agachar = botao('⌄', 'Agachar', 'toque-agachar', () => {
-    agachado = !agachado;
-    entrada.definirAgachar(agachado);
-    agachar.setAttribute('aria-pressed', String(agachado));
+    mudarAgachar(!agachado);
   });
+  function mudarAgachar(novo: boolean): void {
+    agachado = novo;
+    entrada.definirAgachar(novo);
+    agachar.setAttribute('aria-pressed', String(novo));
+  }
+  // Ao perder o foco a entrada solta tudo: o botão precisa acompanhar.
+  window.addEventListener('blur', () => mudarAgachar(false));
   agachar.setAttribute('aria-pressed', 'false');
   const diario = botao('☰', 'Diário', 'toque-diario', ordem('diario'));
   const pausa = botao('Ⅱ', 'Pausar', 'toque-pausa', ordem('pausa'));

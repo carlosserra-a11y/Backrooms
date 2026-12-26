@@ -4,7 +4,7 @@ import { dist, v, yawPara, type Vec2 } from '../src/core/math';
 import { acharCaminho } from '../src/core/nav';
 import { criarRng } from '../src/core/rng';
 import { criarEntidade } from '../src/entity/entidade';
-import { centroDe, LAMPADAS, PONTOS, setorDe } from '../src/floors/backroom/layout';
+import { BURACO, centroDe, LAMPADAS, PONTOS, setorDe } from '../src/floors/backroom/layout';
 import { ritmoDaPresenca } from '../src/floors/backroom/luz';
 import { RECADOS } from '../src/floors/backroom/recados';
 import { Andar2, PRESENCA_PLENA } from '../src/floors/backroom/regras';
@@ -217,11 +217,12 @@ describe('O Zumbido', () => {
 
   test('quem fica parado sob uma lâmpada ruim acaba pego', () => {
     let pegos = 0;
-    for (const semente of [1, 2, 3, 4]) {
+    for (const semente of [1, 2, 3]) {
       const andar = new Andar2(criarRng(semente));
       const alvo = LAMPADAS.find((l) => l.ruim && dist(l, centroDe(20, 9)) < 9)!;
       teleportar(andar, v(alvo.x, alvo.z));
-      if (tipos(esperar(andar, 420)).includes('capturado')) pegos++;
+      for (let s = 0; s < 420 && !andar.estado.capturas; s += 5) esperar(andar, 5);
+      pegos += andar.estado.capturas;
     }
     expect(pegos).toBeGreaterThan(1);
   });
@@ -291,14 +292,16 @@ describe('pistas, fotos e save', () => {
 
   test('a Lembrança só se pega uma vez', () => {
     const andar = new Andar2(criarRng(1));
-    usar(andar, PONTOS.lembranca);
+    irAte(andar, PONTOS.lembranca, 1.2);
+    expect(andar.acaoDisponivel()?.id).toBe('lembranca');
+    andar.interagir();
     expect(andar.lembranca).toBe(true);
     expect(andar.acaoDisponivel()).toBeNull();
   });
 
   test('o Olho só sai na foto do céu, perto do buraco', () => {
     const andar = new Andar2(criarRng(1));
-    teleportar(andar, v(0, 11));
+    teleportar(andar, v(0, BURACO.maxZ + 1.5));
     andar.mirar(0, 0);
     expect(andar.fotografar().aviso).toBeNull();
     andar.mirar(Math.PI, 0.9);

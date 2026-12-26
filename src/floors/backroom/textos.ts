@@ -11,12 +11,6 @@ export const PISTAS_2 = [
 export const NOMES_DOS_SETORES = ['NOROESTE', 'SUL', 'NORDESTE'] as const;
 export const nomeDoDisjuntor = (i: number): string => `${i + 1} ${NOMES_DOS_SETORES[i]}`;
 
-/** O que aparece em verde na tela do monitor: números e nomes, nunca só cor. */
-export const linhasDoMonitor = (ordem: readonly number[]): string[] => [
-  'DESLIGAR NESTA ORDEM',
-  ...ordem.map((d, i) => `${i + 1}o: DISJUNTOR ${nomeDoDisjuntor(d)}`),
-];
-
 export const TEXTOS_2 = {
   rotulos: {
     monitor: 'Ler o monitor',

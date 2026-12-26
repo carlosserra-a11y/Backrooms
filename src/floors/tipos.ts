@@ -85,6 +85,8 @@ export interface AndarSim extends FaseSim {
   readonly olho: boolean;
   /** A câmera não pode subir acima do teto. */
   readonly tetoBaixo: boolean;
+  /** Altura máxima da câmera num ponto, para andares com forro de alturas diferentes. */
+  tetoEm?(p: Vec2): number;
   /** Na Sala dos Fundos: a entidade não entra. */
   readonly aSalvo: boolean;
   salvar(): unknown;

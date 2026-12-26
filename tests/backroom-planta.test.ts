@@ -67,7 +67,10 @@ test('os recados estão em faces reais de parede, livres e alcançáveis', () =>
       expect(letraDoPonto(diante(r, 0.1, lado)), `diante do recado ${i}`).not.toBe('#');
     }
     const leitor = diante(r, 1);
-    expect(temLinhaDeVisao(leitor, diante(r, 0.05), CAIXAS_FIXAS), `recado ${i} tapado`).toBe(true);
+    for (const lado of [-0.9, 0, 0.9]) {
+      // Altura de móvel, não de parede: nem cômoda pode ficar na frente do texto.
+      expect(temLinhaDeVisao(leitor, diante(r, 0.05, lado), CAIXAS_FIXAS, 1.2), `recado ${i} tapado`).toBe(true);
+    }
     const fim = acharCaminho(grade, PONTOS.nascimento, leitor)?.at(-1);
     expect(fim && dist(fim, leitor), `recado ${i} alcançável`).toBeLessThan(0.6);
   });

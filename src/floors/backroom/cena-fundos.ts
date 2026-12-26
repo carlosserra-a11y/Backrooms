@@ -66,7 +66,7 @@ function acender<M extends THREE.Material>(material: M): M {
         `#include <emissivemap_fragment>
         {
           vec3 ponto = cameraPosition + (vec4(-vViewPosition, 0.0) * viewMatrix).xyz;
-          vec3 face = inverseTransformDirection(normal, viewMatrix);
+          vec3 face = transformDirectionByInverseViewMatrix(normal, viewMatrix);
           float luz = 0.1;
           ${lampadas.join('\n')}
           totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.93, 0.74) * luz;

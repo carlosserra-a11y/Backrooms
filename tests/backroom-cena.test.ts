@@ -1,4 +1,9 @@
-import { expect, test } from 'vitest';
+import * as THREE from 'three';
+import { expect, test, vi } from 'vitest';
+import { criarRng } from '../src/core/rng';
+import { criarArquitetura } from '../src/floors/backroom/cena-arquitetura';
+import { criarMobilia } from '../src/floors/backroom/cena-mobilia';
+import { Andar2 } from '../src/floors/backroom/regras';
 import { CAIXAS_FIXAS, letraEm, LIMITES, PONTOS, QUADRADO } from '../src/floors/backroom/layout';
 import { CAIXAS_DOS_MOVEIS } from '../src/floors/backroom/mobilia';
 import type { Caixa } from '../src/core/colisao';
@@ -40,4 +45,75 @@ test('nenhum móvel tampa um vão: sobra 1 m para passar em toda porta da planta
       }
     }
   }
+});
+
+/** Canvas de mentira: as texturas de tinta não importam aqui, só malhas e contas de luz. */
+const pincel: unknown = new Proxy(() => {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : pincel), set: () => true, apply: () => pincel });
+vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => pincel }) });
+
+const andar = new Andar2(criarRng(5));
+const arquitetura = criarArquitetura();
+const mobilia = criarMobilia(arquitetura.luz);
+const cena = new THREE.Group().add(arquitetura.grupo, mobilia.grupo);
+const girar = (segundos: number): void => {
+  for (let i = 0; i < segundos * 30; i++) arquitetura.atualizar(1 / 30, i / 30, andar);
+};
+const pecas = (): THREE.Mesh[] => {
+  const lista: THREE.Mesh[] = [];
+  cena.traverse((o) => o instanceof THREE.Mesh && lista.push(o));
+  return lista;
+};
+
+test('tudo cabe no orçamento, mesmo sem descartar o que está fora da tela', () => {
+  const triangulos = pecas().reduce((soma, m) => {
+    const g = m.geometry;
+    return soma + ((g.index?.count ?? g.getAttribute('position').count) / 3) * (m instanceof THREE.InstancedMesh ? m.count : 1);
+  }, 0);
+  expect(pecas().length).toBeLessThan(150);
+  expect(triangulos).toBeLessThan(200_000);
+  let luzes = 0;
+  cena.traverse((o) => o instanceof THREE.PointLight && luzes++);
+  expect(luzes).toBeLessThanOrEqual(3);
+});
+
+test('nenhuma medida saiu quebrada', () => {
+  for (const m of pecas()) expect(m.geometry.getAttribute('position').array.every(Number.isFinite), m.name).toBe(true);
+});
+
+test('as paredes só têm faces viradas para um lugar aberto', () => {
+  const aberto = (x: number, z: number): boolean => letraEm(Math.floor((x - LIMITES.minX) / QUADRADO), Math.floor((z - LIMITES.minZ) / QUADRADO)) !== '#';
+  let faces = 0;
+  for (const m of pecas().filter((p) => p.name === 'papel')) {
+    const [p, n] = [m.geometry.getAttribute('position'), m.geometry.getAttribute('normal')];
+    for (let i = 0; i < p.count; i += 3) {
+      const [x, y, z] = [0, 1, 2].map((k) => (p.getComponent(i, k) + p.getComponent(i + 1, k) + p.getComponent(i + 2, k)) / 3) as [number, number, number];
+      // Fora do mapa ficam só o fim dos corredores e a sala da janela.
+      if (Math.abs(x) > LIMITES.maxX - QUADRADO - 0.01 || Math.abs(z) > LIMITES.maxZ - QUADRADO - 0.01 || y < 0) continue;
+      faces++;
+      expect(aberto(x + n.getX(i) * 0.05, z + n.getZ(i) * 0.05), `${x} ${y} ${z}`).toBe(true);
+    }
+  }
+  expect(faces).toBeGreaterThan(200);
+});
+
+test('aceso é claro; apagar um setor escurece só ele', () => {
+  andar.jogador = { ...andar.jogador, pos: PONTOS.surgimentos[0] };
+  girar(4);
+  const claro = arquitetura.luzNoJogador();
+  expect(claro).toBeGreaterThan(0.15);
+  andar.estado = { ...andar.estado, ordem: [0, 1, 2], desligados: 1 };
+  girar(4);
+  expect(arquitetura.luzNoJogador()).toBeLessThan(claro * 0.4);
+  andar.jogador = { ...andar.jogador, pos: PONTOS.surgimentos[1] };
+  girar(4);
+  expect(arquitetura.luzNoJogador()).toBeGreaterThan(0.15);
+  andar.estado = { ...andar.estado, desligados: 3 };
+  girar(4);
+  expect(arquitetura.luzNoJogador()).toBeLessThan(0.01);
+  andar.estado = { ...andar.estado, desligados: 0 };
+});
+
+test('o Olho só existe na camada da câmera fotográfica', () => {
+  const olho = pecas().find((m) => m.name === 'olho')!;
+  expect(olho.layers.mask).toBe(1 << 1);
 });

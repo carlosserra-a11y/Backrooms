@@ -161,7 +161,7 @@ export function papelDeChevron(extra: THREE.MeshStandardMaterialParameters = {})
       const junta = suave(0.006, 0.001, Math.min(tira, 1 - tira));
       const beira = suave(0.05, 0, Math.min(tira, 1 - tira));
       const tom = 0.95 + (mancha[i]! - 0.5) * 0.17 + (fibra[i]! - 0.5) * 0.03 - tinta * 0.115 - junta * 0.3 - beira * 0.035;
-      cores.set([Math.min(255, 209 * tom), Math.min(255, 192 * tom), Math.min(255, (112 - tinta * 8) * tom), 255], i * 4);
+      cores.set([Math.min(255, 208 * tom), Math.min(255, 190 * tom), Math.min(255, (126 - tinta * 8) * tom), 255], i * 4);
       aspereza.set([255, (0.76 + mancha[i]! * 0.16 - tinta * 0.1) * 255, 0, 255], i * 4);
       altura[i] = fibra[i]! * 0.12 + tinta * 0.12 + beira * 0.35 - junta * 0.9;
     }
@@ -239,8 +239,10 @@ export function criarMapaDeLuz(planta: PlantaDaLuz, fontes: readonly FonteDeLuz[
   const dados = new Uint8Array(n * n * 4);
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
-      aberto[j * n + i] = planta.aberto(meio(i), meio(j)) ? 1 : 0;
-      dados[(j * n + i) * 4 + 3] = Math.round(Math.min(1, Math.max(0, usoDoChao(meio(i), meio(j)))) * 255);
+      const livreAqui = planta.aberto(meio(i), meio(j));
+      aberto[j * n + i] = livreAqui ? 1 : 0;
+      const uso = livreAqui ? usoDoChao(meio(i), meio(j)) : 0.5;
+      dados[(j * n + i) * 4 + 3] = Math.round(Math.min(1, Math.max(0, uso)) * 255);
     }
   }
   const celula = (x: number): number => Math.min(n - 1, Math.max(0, Math.floor((x - min) * porMetro)));

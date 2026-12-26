@@ -78,7 +78,7 @@ Um único valor, `medo`, de 0 a 1, controla música, câmera, respiração e tel
 | medo | Música | Personagem e tela |
 |---|---|---|
 | 0 a 0,25 | Só a camada base, baixa | Calmo |
-| 0,25 a 0,5 | Volume sobe; entra a camada de pulso | Batimento leve; o chaveiro da mochila treme |
+| 0,25 a 0,5 | Volume sobe; entra a camada de pulso | Batimento leve; a etiqueta de pano do traje treme |
 | 0,5 a 0,75 | Mais alta; entra a distorção | Respiração audível; campo de visão +4°; cores saturam; leve aberração cromática |
 | 0,75 a 1 | No máximo (com limitador, sem estourar) | **Eufórico:** coração disparado, mãos e câmera tremem de leve, visão em túnel, 8% mais rápido, legenda de respiração ofegante |
 
@@ -106,11 +106,11 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **Aprende-se:** interagir, fugir, ler pistas. A **câmera instantânea** está sobre uma cadeira na entrada, no único caminho, e é impossível seguir sem pegá-la.
 - **Casas:** dá para entrar em todas. São nove, além da casa do ritual, cada uma com um tema por dentro (sala, quarto, cozinha, brinquedos, música, estudo), móveis, janelas de vidro, telhado, varanda e jardineiras. As portas abrem e fecham.
 - **Esconderijo:** com a porta fechada, o Vizinho não entra. Ele bate três vezes, espera cerca de 9 s e vai embora. Abrir a porta enquanto ele bate é um erro.
-- **Recados:** catorze escritos nas paredes, quase todos dentro das casas, ensinam os passos para vencer. Os lidos vão para o Diário. A Sala dos Fundos com as pistas I, II e III continua: quem não a achar ainda aprende pelos recados.
+- **Recados:** catorze escritos nas paredes, quase todos dentro das casas, ensinam os passos para vencer (`src/floors/dreamcore/recados.ts`). Lidos com o botão de interagir, vão para o Diário, na mesma lista dos desenhos. A Sala dos Fundos com as pistas I, II e III continua: quem não a achar ainda aprende pelos recados.
 - **Desenhos:** um desenho de criança por casa conta a história dele. Vão para o Diário; achar os nove revela que a casa acesa era a sua.
 
 ### Andar 2: Backroom (`backroom`)
-- **Visual:** corredores amarelos sem fim, papel de parede com chevron, carpete úmido, pilares, fluorescentes espalhadas **sem regularidade**, forro a 2,8 m que desce para 2,2 m no centro, móveis gastos dos anos 90, buraco no chão com cadeiras, monitor de computador antigo com texto verde, telefone vermelho, forro aberto para o céu. Clima do filme de 2026, sem copiar criatura, marca ou cena (seção 14).
+- **Visual:** corredores amarelos sem fim, papel de parede com chevron, carpete úmido, pilares, fluorescentes espalhadas **sem regularidade**, forro a 2,8 m que desce para 2,2 m no centro, móveis gastos dos anos 90, buraco no chão com cadeiras e, embaixo, o mesmo andar repetido, cadeira cravada na parede, monitor de computador antigo com texto verde, telefone vermelho, mezanino com alguém parado lá em cima e forro aberto para um céu com uma porta. Cada setor tem um marco só dele: a plateia de cadeiras (noroeste), a torre de móveis (nordeste) e o buraco (sul). Clima do filme de 2026, sem copiar criatura, marca ou cena (seção 14).
 - **Planta:** 24 × 24 quadrados de 2 m (48 × 48 m), em `src/floors/backroom/layout.ts`; a imagem e as regras leem a mesma planta. Chega-se pelo sul. O monitor fica na salinha do centro, com entrada pelo leste. A saída fica no meio da parede norte. O buraco tem guarda-corpo: não se cai nele.
 - **Três setores de luz:** noroeste (disjuntor 1), sul (disjuntor 2) e nordeste (disjuntor 3).
 - **Música:** zumbido elétrico que vira melodia, 60 BPM.
@@ -127,7 +127,7 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **Sala dos Fundos:** porta amarela no canto sudoeste, com as 3 pistas e a TV que salva.
 - **Telefone vermelho:** no canto sudoeste do andar. A dica muda conforme o que falta. Na terceira captura ele toca, passa a dizer o próximo disjuntor e O Zumbido fica 15% mais lento.
 - **Lembrança:** a etiqueta de preço de uma loja de móveis, no canto sudeste.
-- **O Olho:** está no céu, acima do buraco. Para registrá-lo, chegue perto e fotografe para cima. O Zumbido também aparece em foto, se estiver existindo na hora.
+- **O Olho:** está no céu, acima do buraco. Só a câmera o enxerga: chegue perto do buraco e fotografe para cima. O Zumbido também aparece em foto, se estiver existindo na hora.
 
 ### Andar 3: Pool Room (`poolroom`)
 - **Visual:** azulejos brancos, água verde-azulada, arcos, escada em espiral, escorregadores rosa e azul, boias, cogumelos gigantes em um jardim aquático noturno, vestiário, poço escuro com escada circular.
@@ -193,7 +193,7 @@ Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenh
 
 ## 8. Personagem e câmeras
 
-- Protagonista original: um **cientista de traje de proteção genérico**, sem rosto à mostra e sem logotipo, sigla ou nome, com um **chaveiro de pano** na mochila que treme quando a entidade está perto. A **lanterna** vem com ele desde o início.
+- Protagonista original: um **cientista de traje de proteção genérico**, sem rosto à mostra e sem logotipo, sigla ou nome, com visor largo e escuro, máscara, luvas e botas de borracha, estojo e cilindro de ar nas costas, de onde pende uma **etiqueta de pano** que treme quando a entidade está perto. A **lanterna** vem no coldre desde o início.
 - **Cor do traje:** 10 opções (amarelo, preto, verde, azul, laranja, branco, vermelho, roxo, rosa e cinza; `src/core/traje.ts`), escolhidas na tela **Personagem** do menu. O amarelo é o padrão. A cor tem nome escrito, fica gravada nas opções e não muda nada nas regras.
 - **Primeira pessoa** (padrão): altura dos olhos 1,65 m, campo de visão 75° (ajustável de 60° a 100°), mãos visíveis, balanço de cabeça leve (pode desligar).
 - **Terceira pessoa:** por cima do ombro, 2,6 m, com braço de mola que nunca atravessa parede; o boneco fica transparente se a câmera encostar nele.
@@ -220,7 +220,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 - **Detecção:** liga sozinho em aparelho cujo ponteiro principal é o dedo (`pointer: coarse`); em Opções > Controles dá para forçar "Sempre" ou "Nunca". `?toque=1` no endereço força, para testar no computador.
 - **Joystick flutuante** na metade esquerda da tela (aparece onde o dedo toca; empurrar até a borda corre). **Arrastar na metade direita** olha ao redor. Dois dedos funcionam ao mesmo tempo.
 - **Botões:** interagir (aparece só quando há o que fazer, com o nome da ação), foto (só com a câmera), lanterna, trocar visão, agachar (liga e desliga), diário e pausa. Tamanho ajustável de 70% a 150%.
-- **Conforto:** tela cheia e deitado ao tocar em "Abrir a porta" (quando o navegador deixa); em pé o jogo funciona com o campo de visão alargado.
+- **Conforto:** tela cheia e deitado no primeiro toque (quando o navegador deixa); em pé o jogo funciona com o campo de visão alargado.
 - **Desempenho:** celular começa na qualidade média, desenha em no máximo 1,25 pixel por ponto, usa MSAA 2x; o modo automático ainda baixa se passar de lento.
 - **Instalável (PWA):** manifesto, ícone original e cache offline depois da primeira visita.
 
@@ -268,7 +268,9 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 Em qualquer ambiente, a cada 14 a 30 s mais ou menos, uma silhueta aparece por perto. Há três jeitos:
 - **Atrás de algo:** sai devagar de trás de uma árvore ou de um pilar, olha e se esconde. Não faz barulho nem tem legenda: quem viu, viu.
 - **Pela porta:** uma porta se entreabre, ele espia e ela fecha, com um rangido e a legenda "uma porta range".
-- **Passando:** cruza a vista em menos de um segundo, com um sopro e a legenda "um vulto passa". Este virou **raro**.
+- **Passando:** cruza a vista em menos de um segundo, com um sopro e a legenda "um vulto passa". Este virou **raro**: cerca de 1 em cada 7, ou quando não há onde se esconder por perto (como na Sala Zero).
+
+Os lentos duram de 5 a 9 s e se recolhem depressa se você chega a menos de 5 m. No andar 2 eles só usam os pilares.
 
 O vulto nunca ataca, não colide, não muda o jogo, não surge durante perseguição e pode ser desligado em Opções > Conforto. As portas que ele abre são só imagem: não mudam a porta de verdade. A animação do menu também para com "Reduzir flashes".
 

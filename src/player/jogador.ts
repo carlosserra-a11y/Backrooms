@@ -58,11 +58,13 @@ export function passoJogador(
   const correndo = intencao.correr && movendo && !agachado && !j.exausto && j.folego > 0;
   const bonus = medo >= JOGADOR.medoDoBonus ? JOGADOR.bonusMedo : 1;
   const base = correndo ? JOGADOR.correr : agachado ? JOGADOR.agachado : JOGADOR.andar;
-  const velocidade = movendo ? base * bonus : 0;
+  const cheia = movendo ? base * bonus : 0;
+  // Joystick pela metade anda mais devagar: passos e pernas acompanham.
+  const velocidade = cheia * Math.min(1, tamanho);
 
   const f = frenteDe(j.yaw);
   const d = direitaDe(j.yaw);
-  const passo = (velocidade * dt) / Math.max(1, tamanho);
+  const passo = (cheia * dt) / Math.max(1, tamanho);
   const delta = v(
     (f.x * intencao.frente + d.x * intencao.lado) * passo,
     (f.z * intencao.frente + d.z * intencao.lado) * passo,

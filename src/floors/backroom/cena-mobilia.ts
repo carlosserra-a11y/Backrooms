@@ -267,7 +267,7 @@ function cabos(em: ReturnType<typeof criarObra>['em']): void {
   const fio = (pontos: THREE.Vector3[], grosso: number, cor: string): void =>
     c.peca(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pontos), 16, grosso, 5), cor, 0, 0, 0);
   for (const { x, z } of PLACAS_FALTANDO) {
-    const quantos = 1 + Math.floor(rng() * 3);
+    const quantos = 1 + Math.floor(rng() * 2);
     for (let i = 0; i < quantos; i++) {
       const [a, b] = [x + (rng() - 0.5) * 0.4, z + (rng() - 0.5) * 0.4];
       const cor = ['#1d1b17', '#2b2822', '#6e6750', '#54291f'][Math.floor(rng() * 4)]!;

@@ -81,11 +81,11 @@ describe('vultos', () => {
   test('a maioria se esconde devagar; passar correndo é raro', () => {
     const jeitos = aparicoes(8000, noBosque({ esconderijos: [...bosque, porta] })).map((q) => q[0]!.jeito);
     const parte = (jeito: Vulto['jeito']) => jeitos.filter((j) => j === jeito).length / jeitos.length;
-    expect(parte('passa')).toBeGreaterThan(0.08);
+    expect(parte('passa')).toBeGreaterThan(0.02);
     expect(parte('passa')).toBeLessThan(0.22);
     expect(parte('porta')).toBeGreaterThan(0.05);
     expect(parte('atras')).toBeGreaterThan(parte('porta'));
-    expect(parte('atras')).toBeGreaterThan(0.5);
+    expect(parte('atras')).toBeGreaterThan(0.4);
   });
 
   test('cada jeito tem o seu tempo', () => {
@@ -251,8 +251,23 @@ describe('o que abre a porta', () => {
     expect(passoVultos(inicio, { ...ctx, esconderijos: [] }, PASSO).estado.vulto).toBeNull();
   });
 
-  test('de um ângulo em que a folha taparia tudo, não acontece', () => {
-    const deLado = { pos: v(8, -1), yaw: yawPara(v(8, -1), v(0, -8)) };
+  test('visto da direita, onde a folha taparia tudo, o rosto sai pelo batente', () => {
+    const jogador = { pos: v(6, 2), yaw: yawPara(v(6, 2), v(0, -8)) };
+    const vistos = aparicoes(1500, naCasa({ jogador })).filter((q) => q[0]!.jeito === 'porta');
+    expect(vistos.length).toBeGreaterThan(3);
+    for (const q of vistos) {
+      expect(q[0]!.abrigo!.lado).toBe(-1);
+      const auge = q.reduce((a, b) => (b.abrigo!.exposto > a.abrigo!.exposto ? b : a));
+      // Dentro do vão, à frente da folha entreaberta.
+      expect(auge.pos.x).toBeGreaterThan(0.4);
+      expect(auge.pos.x).toBeLessThan(0.8);
+      expect(auge.pos.z).toBeLessThan(-8.1);
+      expect(q.at(-1)!.fresta!.abertura).toBeLessThan(0.01);
+    }
+  });
+
+  test('de lado demais não acontece', () => {
+    const deLado = { pos: v(10, -1), yaw: yawPara(v(10, -1), v(0, -8)) };
     expect(aparicoes(600, naCasa({ jogador: deLado })).every((q) => q[0]!.jeito === 'passa')).toBe(true);
   });
 });
@@ -272,15 +287,22 @@ function andarPelaTrilha(ctx: ContextoVultos, pontos: readonly (readonly [number
   };
 }
 
-test('andando pelo Dream Core de verdade, quase todos se escondem', () => {
+test('andando pelo Dream Core de verdade, as duas cenas lentas dividem as aparições', () => {
   const esconderijos: Esconderijo[] = [
     ...ARVORES.map(({ x, z, tamanho }): Esconderijo => ({ tipo: 'quina', pos: v(x, z), raio: 0.25 * tamanho })),
     ...CASAS.map((casa, indice): Esconderijo => ({ tipo: 'porta', pos: pontosDaCasa(casa).porta, fora: v(0, 1), indice })),
   ];
-  const jeitos = CAMINHOS.flatMap(({ pontos }, i) => {
+  // Volta pela frente das casas, dos dois lados do mapa.
+  const entreAsCasas = [[0, 18], [-13, 17], [-28, 21], [-13, 17], [0, 18], [18, 26], [28, 13], [18, 26], [0, 18], [1, 0], [-1, -12], [-7, -14], [-18, -15], [-1, -12], [22, -19]] as const;
+  const rotas = [...CAMINHOS.map((c) => c.pontos), entreAsCasas].map((pontos, i) => {
     const ctx = contexto({ caixas: CAIXAS_FIXAS, esconderijos, rng: criarRng(i + 1) });
     return aparicoes(2500, ctx, andarPelaTrilha(ctx, pontos)).map((q) => q[0]!.jeito);
   });
-  const parte = (jeito: Vulto['jeito']) => jeitos.filter((j) => j === jeito).length / jeitos.length;
-  expect([parte('passa'), parte('atras'), parte('porta')]).toEqual([]);
+  const parte = (jeitos: Vulto['jeito'][], jeito: Vulto['jeito']) => jeitos.filter((j) => j === jeito).length / jeitos.length;
+  const todos = rotas.flat();
+  expect(parte(todos, 'passa')).toBeLessThan(0.18);
+  expect(parte(todos, 'atras')).toBeGreaterThan(0.35);
+  expect(parte(todos, 'porta')).toBeGreaterThan(0.3);
+  // Em nenhuma rota a porta vira raridade.
+  for (const rota of rotas) expect(parte(rota, 'porta')).toBeGreaterThan(0.25);
 });

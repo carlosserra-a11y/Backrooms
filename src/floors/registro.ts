@@ -24,7 +24,9 @@ export const numeroDoAndar = (id: string): number => ANDARES.findIndex((a) => a.
 
 /** O andar de cima, se já existir. */
 export function proximoAndar(id: string): Andar | null {
-  const proximo = ANDARES[numeroDoAndar(id)];
+  const numero = numeroDoAndar(id);
+  if (!numero) return null;
+  const proximo = ANDARES[numero];
   return proximo?.disponivel ? proximo : null;
 }
 

@@ -22,7 +22,7 @@ export interface Vulto {
 }
 
 export interface Abrigo {
-  /** Eixo vertical que o tapa: o meio do tronco ou a beirada da folha da porta. */
+  /** Eixo vertical que o tapa: o meio do tronco, a beirada da folha ou o batente da porta. */
   centro: Vec2;
   /** De que lado do eixo ele aparece, visto pelo jogador (1 = direita). */
   lado: 1 | -1;
@@ -44,6 +44,10 @@ export interface EstadoVultos {
   ultimo?: Vec2;
   /** Segundos já gastos esperando um esconderijo entrar na vista. */
   procura?: number;
+  /** Segundos desde que o último sumiu. */
+  desde?: number;
+  /** Aparições seguidas que não foram numa porta. */
+  semPorta?: number;
 }
 
 export interface ContextoVultos {
@@ -72,13 +76,18 @@ const TENTATIVAS = 16;
 const DURACAO_ATRAS: Faixa = [5, 8];
 const DURACAO_PORTA: Faixa = [6.5, 9];
 const DISTANCIA_LENTOS: Faixa = [7, 24];
+/** A folha se mexendo dá para ver de mais longe que um corpo parado. */
+const ALCANCE_DA_PORTA = 30;
 const VISTA_DOS_LENTOS = 0.7;
 const CHANCE_DE_ESPIAR = 0.4;
-/** Porta que sirva é rara no mapa: quando há uma, vale metade das vezes. */
-const CHANCE_DA_PORTA = 0.5;
+/** Porta que sirva é rara no mapa: quando há uma, quase sempre vale. */
+const CHANCE_DA_PORTA = 0.75;
 /** Sem esconderijo na vista, espera um pouco antes de se contentar com um que passa. */
 const PACIENCIA = 20;
 const PAUSA_DA_PROCURA = 1;
+/** Depois de tantas aparições sem porta, espera um pouco por uma antes de aceitar outro tronco. */
+const CANSOU_DE_ARVORE = 2;
+const ESPERA_PELA_PORTA = 15;
 
 const PERTO_DEMAIS = 5;
 /** Quantas vezes mais rápido ele se recolhe. */
@@ -96,8 +105,12 @@ const DOBRADICA = 0.76;
 const FOLHA = 1.52;
 const GIRO = 1.65;
 const FRESTA: Faixa = [0.36, 0.45];
-/** Mais à direita que isto, a própria folha tapa a fresta; muito à esquerda, é a parede. */
-const ANGULO_DA_PORTA: Faixa = [-0.8, 0.12];
+const MEIO_VAO = 0.8;
+const MEIA_PAREDE = 0.125;
+/** De lado demais (tangente do ângulo) não se vê nada pela fresta. */
+const ANGULO_DA_PORTA: Faixa = [-0.95, 1.2];
+/** Mais à direita que isto a folha tapa quem está atrás dela: ele sai pelo batente. */
+const ANGULO_DO_BATENTE = 0.12;
 
 const entre = (rng: () => number, [min, max]: Faixa): number => min + rng() * (max - min);
 
@@ -180,7 +193,10 @@ function naPorta(porta: Porta, { jogador, caixas, rng }: ContextoVultos): Vulto 
   // A folha fechada é colisão: a vista é testada até logo à frente dela.
   const soleira = v(vao.x + fora.x * 0.4, vao.z + fora.z * 0.4);
   if (!temLinhaDeVisao(jogador.pos, soleira, caixas)) return null;
-  const abrigo: Abrigo = { centro: beiradaDaFolha(porta, 0), lado: 1, borda: 0.02, recuo: 0.14, exposto: 0, espia: true };
+  const comum = { borda: 0.02, exposto: 0, espia: true };
+  const abrigo: Abrigo = angulo > ANGULO_DO_BATENTE
+    ? { ...comum, centro: v(vao.x + fora.z * MEIO_VAO + fora.x * MEIA_PAREDE, vao.z - fora.x * MEIO_VAO + fora.z * MEIA_PAREDE), lado: -1, recuo: 0.42 }
+    : { ...comum, centro: beiradaDaFolha(porta, 0), lado: 1, recuo: 0.14 };
   const pos = posicaoNo(abrigo, jogador.pos);
   const duracao = entre(rng, DURACAO_PORTA);
   return {
@@ -189,12 +205,12 @@ function naPorta(porta: Porta, { jogador, caixas, rng }: ContextoVultos): Vulto 
   };
 }
 
-function esconder(ctx: ContextoVultos, ultimo: Vec2 | undefined): { vulto: Vulto; lugar: Vec2 } | null {
+function esconder(ctx: ContextoVultos, ultimo: Vec2 | undefined, soPorta: boolean): { vulto: Vulto; lugar: Vec2 } | null {
   const { jogador, esconderijos = [], rng } = ctx;
   const candidatos = esconderijos
     .map((e) => ({ e, longe: dist(jogador.pos, e.pos), desvio: Math.abs(diferencaAngular(yawPara(jogador.pos, e.pos), jogador.yaw)) }))
     .filter(({ e, longe, desvio }) =>
-      longe >= DISTANCIA_LENTOS[0] && longe <= DISTANCIA_LENTOS[1] && desvio <= VISTA_DOS_LENTOS && !(ultimo && dist(ultimo, e.pos) < 0.5))
+      longe >= DISTANCIA_LENTOS[0] && longe <= (e.tipo === 'porta' ? ALCANCE_DA_PORTA : DISTANCIA_LENTOS[1]) && desvio <= VISTA_DOS_LENTOS && !(ultimo && dist(ultimo, e.pos) < 0.5))
     // Perto do centro da vista, com um pouco de sorte para não ser sempre o mesmo.
     .map((c) => ({ ...c, nota: c.desvio + rng() * 0.2 }))
     .sort((a, b) => a.nota - b.nota);
@@ -206,6 +222,7 @@ function esconder(ctx: ContextoVultos, ultimo: Vec2 | undefined): { vulto: Vulto
     }
     return null;
   };
+  if (soPorta) return tentar('porta');
   return rng() < CHANCE_DA_PORTA ? (tentar('porta') ?? tentar('quina')) : (tentar('quina') ?? tentar('porta'));
 }
 
@@ -246,7 +263,7 @@ function andar(vulto: Vulto, ctx: ContextoVultos, dt: number): Vulto | null {
   const abertura = abreAPorta(p) * (FRESTA[0] + sorte * (FRESTA[1] - FRESTA[0]));
   const novo: Abrigo = {
     ...abrigo,
-    centro: porta ? beiradaDaFolha(porta, abertura) : abrigo.centro,
+    centro: porta && abrigo.lado === 1 ? beiradaDaFolha(porta, abertura) : abrigo.centro,
     exposto: expostoEm(vulto, abrigo.espia, p),
   };
   const pos = posicaoNo(novo, ctx.jogador.pos);
@@ -256,29 +273,38 @@ function andar(vulto: Vulto, ctx: ContextoVultos, dt: number): Vulto | null {
   };
 }
 
-export function passoVultos(
-  estado: EstadoVultos,
-  ctx: ContextoVultos,
-  dt: number,
-): { estado: EstadoVultos; surgiu: boolean } {
+type Passo = { estado: EstadoVultos; surgiu: boolean };
+
+const surgir = (vulto: Vulto, semPorta: number, ultimo?: Vec2): Passo => ({
+  estado: { espera: 0, vulto, ultimo, semPorta: vulto.jeito === 'porta' ? 0 : semPorta + 1 },
+  surgiu: true,
+});
+
+export function passoVultos(estado: EstadoVultos, ctx: ContextoVultos, dt: number): Passo {
   if (estado.vulto) {
     const vulto = andar(estado.vulto, ctx, dt);
-    return { estado: { ...estado, vulto, espera: vulto ? 0 : entre(ctx.rng, INTERVALO) }, surgiu: false };
+    return { estado: { ...estado, vulto, espera: vulto ? 0 : entre(ctx.rng, INTERVALO), desde: 0 }, surgiu: false };
   }
   if (!ctx.calmo) return { estado, surgiu: false };
   const espera = estado.espera - dt;
-  if (espera > 0) return { estado: { ...estado, espera }, surgiu: false };
+  const desde = (estado.desde ?? 0) + dt;
+  const semPorta = estado.semPorta ?? 0;
+  if (espera > 0) {
+    // Porta que serve é rara e passa logo: cumprido o intervalo mínimo, ela fura a fila.
+    const olhar = semPorta >= CANSOU_DE_ARVORE && desde >= INTERVALO[0] && Math.floor(desde) !== Math.floor(desde - dt);
+    const naHora = olhar ? esconder(ctx, estado.ultimo, true) : null;
+    return naHora ? surgir(naHora.vulto, semPorta, naHora.lugar) : { estado: { ...estado, espera, desde }, surgiu: false };
+  }
 
   // O sorteio vale para a aparição inteira: quem já procura lugar não sorteia de novo.
   const procura = estado.procura ?? 0;
   const querPassar = procura === 0 && ctx.rng() < CHANCE_DE_PASSAR;
   if (!querPassar && ctx.esconderijos?.length) {
-    const lento = esconder(ctx, estado.ultimo);
-    if (lento) return { estado: { espera: 0, vulto: lento.vulto, ultimo: lento.lugar }, surgiu: true };
-    if (procura < PACIENCIA) return { estado: { ...estado, espera: PAUSA_DA_PROCURA, procura: procura + PAUSA_DA_PROCURA }, surgiu: false };
+    const soPorta = semPorta >= CANSOU_DE_ARVORE && procura < ESPERA_PELA_PORTA && ctx.esconderijos.some((e) => e.tipo === 'porta');
+    const lento = esconder(ctx, estado.ultimo, soPorta);
+    if (lento) return surgir(lento.vulto, semPorta, lento.lugar);
+    if (procura < PACIENCIA) return { estado: { ...estado, espera: PAUSA_DA_PROCURA, desde, procura: procura + PAUSA_DA_PROCURA }, surgiu: false };
   }
   const vulto = passar(ctx);
-  return vulto
-    ? { estado: { espera: 0, vulto }, surgiu: true }
-    : { estado: { ...estado, espera: TENTAR_DE_NOVO }, surgiu: false };
+  return vulto ? surgir(vulto, semPorta) : { estado: { ...estado, espera: TENTAR_DE_NOVO, desde }, surgiu: false };
 }

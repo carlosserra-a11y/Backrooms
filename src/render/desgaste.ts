@@ -232,7 +232,7 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
         '#include <lights_fragment_maps>',
         `#include <lights_fragment_maps>
         {
-          vec3 n = inverseTransformDirection(normal, viewMatrix);
+          vec3 n = transformNormalByInverseViewMatrix(normal, viewMatrix);
           vec3 de = normalize(vec3(lzMapa.gb * 2.0 - 1.0, 0.75).xzy);
           float total = lzForca * (0.38 + 0.78 * max(dot(n, de), 0.0));
           float parede = 1.0 - step(0.5, abs(lzFace.y));

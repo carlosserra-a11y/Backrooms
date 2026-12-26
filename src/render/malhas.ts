@@ -91,7 +91,7 @@ export const parede = (c: Caixa, altura: number, material: THREE.Material) =>
 export function descartarCena(scene: THREE.Object3D): void {
   scene.traverse((objeto) => {
     const m = objeto as THREE.Mesh;
-    m.geometry?.dispose();
+    if (!m.geometry?.userData.compartilhada) m.geometry?.dispose();
     if (objeto instanceof THREE.InstancedMesh) objeto.dispose();
     for (const material of [m.material].flat()) {
       if (!material) continue;

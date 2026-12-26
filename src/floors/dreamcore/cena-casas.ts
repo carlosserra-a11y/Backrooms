@@ -282,7 +282,7 @@ function criarDetalhes(centro: Vec2, medidas: Medidas) {
     for (const i of [0, 1, 2, 0, 2, 3]) {
       const [x, y, z] = pontos[i]!;
       posicoes.push(centro.x + x, y, centro.z + z);
-      // O po tem o mesmo tamanho em qualquer janela.
+      // O pó tem o mesmo tamanho em qualquer janela.
       uvs.push((x + z) * 0.6, y * 0.6 + (x - z) * 0.2);
       cores.push(quente.r * forcas[i]!, quente.g * forcas[i]!, quente.b * forcas[i]!);
     }
@@ -316,14 +316,14 @@ function criarDetalhes(centro: Vec2, medidas: Medidas) {
         }
       }
     },
-    construir(sujeira: THREE.Material, luz: THREE.Material): THREE.Mesh[] {
+    construir(sujeira: THREE.Material, luz: THREE.Material): { sujo: THREE.Mesh; claro: THREE.Mesh } {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(posicoes, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
       const claro = new THREE.Mesh(g, luz);
       claro.renderOrder = 1;
-      return [marcas.construir(sujeira), claro];
+      return { sujo: marcas.construir(sujeira), claro };
     },
     /** Marca numa parede da casa, em medidas a partir do centro dela. */
     naParede(marca: Parameters<typeof marcas.naParede>[0], lado: 'fundo' | 'direita' | 'esquerda', ao: number, y: number, l: number, a: number, forca: number): void {
@@ -510,7 +510,7 @@ function moldeDaPorta(): THREE.Group {
   c.caixa(largura, 2.27, 0.062, VERMELHO, largura / 2, 1.14, 0, 'madeira');
   const [borda, meio] = [0.16, 0.14];
   const vao = (largura - borda * 2 - meio) / 2;
-  const alturas = [[0.24, 0.72], [0.9, 0.78], [1.86, 0.28]] as const;
+  const alturas = [[0.245, 0.535], [0.96, 0.72], [1.86, 0.275]] as const;
   for (const z of [-1, 1]) {
     // Montantes e travessas saltam da folha; a almofada fica no fundo do rebaixo.
     for (const [x, l] of [[borda / 2, borda], [largura / 2, meio], [largura - borda / 2, borda]] as const) {
@@ -522,7 +522,7 @@ function moldeDaPorta(): THREE.Group {
     for (const [y0, a] of alturas) {
       for (const lado of [0, 1]) {
         const x = borda + vao / 2 + lado * (vao + meio);
-        c.caixa(vao - 0.12, a - 0.1, 0.012, AZUL, x, y0 + a / 2 + 0.01, z * 0.036, 'madeira');
+        c.caixa(vao - 0.12, a - 0.1, 0.012, AZUL, x, y0 + a / 2, z * 0.036, 'madeira');
       }
     }
     const x = largura - 0.09;
@@ -665,12 +665,16 @@ export function criarCasas() {
 
   const centros: Vec2[] = [...CASAS.map((casa) => casa.centro), CASA_VERMELHA.centro];
   const recheios = fatiar(obras.recheio.construir(), centros);
-  const po = poeira();
+  const poNoAr = poeira();
   const sujeira = materialDasMarcas();
   const claro = new THREE.MeshBasicMaterial({
-    map: po, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true,
+    map: poNoAr, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true,
   });
-  recheios.forEach((r, i) => r.add(...detalhes[i]!.construir(sujeira, claro)));
+  const fachos = recheios.map((recheio, i) => {
+    const planos = detalhes[i]!.construir(sujeira, claro);
+    recheio.add(planos.sujo, planos.claro);
+    return planos.claro;
+  });
 
   const molde = moldeDaPorta();
   const portas = CASAS.map((casa) => portaDaCasa(casa, molde));
@@ -739,6 +743,8 @@ export function criarCasas() {
       breu.visible = espiada !== undefined;
       if (espiada) breu.position.set(espiada.centro.x, 0, espiada.centro.z + MEIO_FUNDO - PAREDE / 2);
       recheios.forEach((recheio, i) => {
+        // O facho somaria luz por cima do breu.
+        fachos[i]!.visible = andar.fresta?.indice !== i;
         const [dx, dz] = [camera.position.x - centros[i]!.x, camera.position.z - centros[i]!.z];
         recheio.visible = Math.hypot(dx, dz) < (i < CASAS.length ? ALCANCE : ALCANCE_DO_RITUAL);
       });
@@ -748,7 +754,7 @@ export function criarCasas() {
         brilho.rotation.y = tempo * 2;
         brilho.position.y = 2.2 + Math.sin(tempo * 2 + i) * 0.04;
       });
-      po.offset.set(tempo * 0.004, tempo * 0.009);
+      poNoAr.offset.set(tempo * 0.004, tempo * 0.009);
       iluminar(CASAS.find((casa) => dentroDe(casa, andar.jogador.pos)), andar.luzes);
       vidro.emissiveIntensity = 0.05 + andar.luzes.filter(Boolean).length * 0.3;
     },

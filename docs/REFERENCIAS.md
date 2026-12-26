@@ -77,7 +77,7 @@ Tudo nesta parte é **inferência** nossa.
 **Personagem (traje genérico, 10 cores):**
 - Macacão folgado de peça única, com dobras no cotovelo, no joelho e no tornozelo, e zíper com aba na frente.
 - Capuz grande e arredondado com visor largo e escuro: não mostra rosto, e o reflexo do forro no visor dá vida.
-- Respirador com filtro (como no nível C) e mochila compacta em vez de cilindro: silhueta leve e lugar para a lanterna.
+- Máscara com filtro (como no nível C) e conjunto de ar pequeno nas costas: silhueta leve, sem o volume do traje todo fechado.
 - Luvas e botas escuras em todas as cores, com fita no punho e na canela. Assim a cor escolhida fica no macacão e a leitura do corpo não muda.
 - Traje preto e cinza: faixa clara nas costas, para não sumirem nos setores apagados.
 - Sem logotipo, sigla, crachá ou nome. Não imitar o emblema nem o conjunto exato do filme.

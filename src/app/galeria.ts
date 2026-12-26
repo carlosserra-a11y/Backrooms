@@ -9,8 +9,13 @@ import { criarProtagonista } from '../render/personagens';
 
 let trajeAtual: CorDoTraje = TRAJE_PADRAO;
 
-/** O seu personagem no palco: anda no lugar e, de vez em quando, corre. */
-function voce(traje: CorDoTraje): Modelo {
+interface Voce extends Modelo {
+  vestir(traje: CorDoTraje): void;
+}
+const ehVoce = (m: Modelo | null): m is Voce => m !== null && 'vestir' in m;
+
+/** O seu personagem no palco: respira parado e, de vez em quando, anda no lugar. */
+function voce(traje: CorDoTraje): Voce {
   const boneco = criarProtagonista(traje);
   const base = criarJogador(v(0, 0));
   const grupo = new THREE.Group();
@@ -18,17 +23,18 @@ function voce(traje: CorDoTraje): Modelo {
   let antes = 0;
   return {
     grupo,
+    vestir: boneco.trocarCor,
     animar(tempo, agitacao) {
       const dt = Math.min(0.1, Math.max(0.001, tempo - antes));
       antes = tempo;
-      const correndo = agitacao > 0.5;
-      boneco.atualizar({ ...base, movendo: true, correndo, velocidade: correndo ? 3.6 : 1.7 }, dt, agitacao * 0.7, tempo);
+      const movendo = agitacao > 0.5;
+      boneco.atualizar({ ...base, movendo, velocidade: movendo ? 1.7 : 0 }, dt, 0.1, tempo);
     },
   };
 }
 
 export const FICHAS: readonly Ficha[] = [
-  { andar: 'Seu personagem', nome: 'Quem abriu a porta', texto: 'Casaco, cachecol vermelho e uma mochila.', altura: 1.8, criar: () => voce(trajeAtual) },
+  { andar: 'Seu personagem', nome: 'Quem abriu a porta', texto: 'Cientista de campo. Traje selado, ar nas costas e ninguém no rádio.', altura: 1.8, criar: () => voce(trajeAtual) },
   ...ENTIDADES.map((e, i) => ({ ...e, andar: `Andar ${i + 1} · ${e.andar}` })),
 ];
 
@@ -63,17 +69,27 @@ export function criarGaleria() {
   chao.rotation.x = -Math.PI / 2;
   chao.castShadow = false;
   // Luz quente na frente, vermelha por trás e azul de lado: recorta a silhueta.
-  scene.add(
-    chao,
-    new THREE.HemisphereLight('#7a6a96', '#12070c', 1.1),
-    luz('#ffe0c0', 2.2, 2.5, 5, -4, true),
-    luz('#ff2a3d', 3.2, -3, 2.8, 4),
-    luz('#4a6bff', 1.4, 4, 1.4, 1.5),
-  );
+  const ceu = new THREE.HemisphereLight('#7a6a96', '#12070c', 1.1);
+  const frente = luz('#ffe0c0', 2.2, 2.5, 5, -4, true);
+  const fundo = luz('#ff2a3d', 3.2, -3, 2.8, 4);
+  const lateral = luz('#4a6bff', 1.4, 4, 1.4, 1.5);
+  scene.add(chao, ceu, frente, fundo, lateral);
+
+  /** Para escolher a cor do traje a luz fica branca: colorida, ela mentiria. */
+  const iluminar = (neutra: boolean): void => {
+    ceu.color.set(neutra ? '#d8d8dc' : '#7a6a96');
+    ceu.groundColor.set(neutra ? '#3a3836' : '#12070c');
+    frente.color.set(neutra ? '#fffaf2' : '#ffe0c0');
+    fundo.color.set(neutra ? '#ffffff' : '#ff2a3d');
+    fundo.intensity = neutra ? 1.6 : 3.2;
+    lateral.color.set(neutra ? '#ffffff' : '#4a6bff');
+    lateral.intensity = neutra ? 0.6 : 1.4;
+  };
 
   let modelo: Modelo | null = null;
   let altura = 3;
   let agitacao = 0;
+  let volta = 0;
 
   return {
     id: 'galeria' as const,
@@ -86,11 +102,15 @@ export function criarGaleria() {
         // Quieta a maior parte do tempo; de vez em quando mostra como caça.
         agitacao += ((tempo % 9 > 6 ? 1 : 0) - agitacao) * Math.min(1, dt * 3);
         modelo.animar(tempo, agitacao);
-        modelo.grupo.rotation.y = Math.sin(tempo * 0.45) * 0.6;
+        // Você dá a volta inteira, para ver o traje dos dois lados.
+        volta += dt * 0.35;
+        modelo.grupo.rotation.y = ehVoce(modelo) ? volta : Math.sin(tempo * 0.45) * 0.6;
       },
     },
     mostrar(indice: number, traje: CorDoTraje): void {
       trajeAtual = traje;
+      // O seletor de cor chama a cada clique: só a tinta muda, sem refazer o boneco.
+      if (indice === 0 && ehVoce(modelo)) return modelo.vestir(traje);
       if (modelo) {
         scene.remove(modelo.grupo);
         descartarCena(modelo.grupo);
@@ -99,6 +119,8 @@ export function criarGaleria() {
       modelo = ficha.criar();
       altura = ficha.altura;
       agitacao = 0;
+      volta = 0.4;
+      iluminar(ehVoce(modelo));
       scene.add(modelo.grupo);
     },
     /** Câmera um pouco para o lado, para o texto não cobrir a entidade. */

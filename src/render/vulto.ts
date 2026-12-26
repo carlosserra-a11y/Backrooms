@@ -198,8 +198,8 @@ export function criarFigura() {
 
     const segura = degrauSuave(0.08, 0.5, exposto);
     mao.visible = segura > 0.02;
-    // À frente do tronco ou da folha, na altura do peito.
-    const frente = vulto.jeito === 'porta' ? 0.16 : recuo - 0.08;
+    // À frente do tronco, da folha ou da parede, na altura do peito.
+    const frente = vulto.jeito === 'porta' ? 0.22 : recuo - 0.08;
     mao.position.set(centro.x - fx * frente - fz * lado * borda, ALTURA_DA_MAO, centro.z - fz * frente + fx * lado * borda);
     mao.rotation.y = giro;
     mao.scale.set(lado * Math.max(0.02, segura), 1, 1);
