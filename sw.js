@@ -1,7 +1,7 @@
 /* Cache para jogar sem internet depois da primeira visita.
  * Arquivos com hash (assets/): cache primeiro, nunca mudam. O resto: rede primeiro, para a versão nova chegar. */
 // Mudou este arquivo? Suba o número.
-const VERSAO = 'backroom-v4';
+const VERSAO = 'backroom-v5';
 const DO_JOGO = /^(backroom|porta-zero)-/;
 // O servidor pode mandar "Vary: Origin", e o script da página pede com outra origem que a da instalação.
 const SEM_VARY = { ignoreVary: true };
@@ -45,7 +45,8 @@ const semTravar = (promessa) => promessa.catch(() => undefined);
 
 async function redePrimeiro(evento, chave, guardar) {
   try {
-    const resposta = await fetch(evento.request);
+    // Página: confere no servidor. O GitHub Pages deixa o navegador repetir a antiga por 10 minutos.
+    const resposta = await (evento.request.mode === 'navigate' ? fetch(evento.request.url, { cache: 'no-cache' }) : fetch(evento.request));
     // Página de erro (404, 500) nunca vira a versão offline.
     if (resposta.ok) evento.waitUntil(semTravar(guardar(resposta.clone())));
     return resposta;
