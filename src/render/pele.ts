@@ -110,11 +110,13 @@ function encarnar(material: THREE.MeshStandardMaterial): void {
 }
 
 /** Globo ocular: branco com veias, íris de fibras e pupila. A frente é o polo de cima da esfera. */
-export function olhoVivo(iris: THREE.ColorRepresentation, pupila = 0.14, branco: THREE.ColorRepresentation = '#d8cfbb', brilho = 0.12): THREE.MeshStandardMaterial {
+export function olhoVivo(iris: THREE.ColorRepresentation, pupila = 0.14, branco: THREE.ColorRepresentation = '#d8cfbb', brilho = 0.12, dilata?: THREE.IUniform<number>): THREE.MeshStandardMaterial {
   const c = new THREE.Color(iris);
   const material = new THREE.MeshStandardMaterial({ color: branco, roughness: 0.07, emissive: branco, emissiveIntensity: brilho, envMapIntensity: 1.4 });
-  emendar(material, `olho-${c.getHexString()}-${pupila}`, (f) =>
-    f.replace(
+  const borda = dilata ? 'plDilata' : pupila.toFixed(3);
+  if (dilata) material.onBeforeCompile = (shader) => void (shader.uniforms.plDilata = dilata);
+  emendar(material, `olho-${c.getHexString()}-${dilata ? 'dilata' : pupila}`, (f) =>
+    (dilata ? `uniform float plDilata;\n${f}` : f).replace(
       '#include <color_fragment>',
       `#include <color_fragment>
       {
@@ -127,7 +129,7 @@ export function olhoVivo(iris: THREE.ColorRepresentation, pupila = 0.14, branco:
         float fibra = plRuido(vec3(lado.xy * 9.0, grau * 3.0));
         vec3 cor = vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)}) * (0.45 + 1.1 * fibra) * (1.0 - 0.75 * smoothstep(0.36, 0.5, grau));
         diffuseColor.rgb = mix(cor, diffuseColor.rgb, smoothstep(0.47, 0.52, grau));
-        diffuseColor.rgb *= smoothstep(${(pupila - 0.02).toFixed(3)}, ${(pupila + 0.03).toFixed(3)}, grau);
+        diffuseColor.rgb *= smoothstep(${borda} - 0.02, ${borda} + 0.03, grau);
       }`,
     ).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= diffuseColor.rgb;'),
   );

@@ -14,19 +14,24 @@ import { aoMudarPalco, medidas } from '../core/palco';
 export type Nivel = Exclude<Qualidade, 'auto'>;
 
 const NIVEIS: Record<Nivel, { escala: number; bloom: boolean; sombra: number }> = {
+  minimo: { escala: 0.45, bloom: false, sombra: 0 },
   baixo: { escala: 0.65, bloom: false, sombra: 0 },
   medio: { escala: 0.85, bloom: true, sombra: 0 },
   alto: { escala: 1, bloom: true, sombra: 1024 },
   ultra: { escala: 1.5, bloom: true, sombra: 2048 },
 };
-const ORDEM: Nivel[] = ['baixo', 'medio', 'alto', 'ultra'];
+const ORDEM: Nivel[] = ['minimo', 'baixo', 'medio', 'alto', 'ultra'];
 
 export const SEGUNDOS_PARA_BAIXAR = 4;
 const QUADRO_LENTO = 1 / 45;
+/** Com a trava de 30 quadros, lento é bem abaixo dela. */
+const QUADRO_LENTO_NA_TRAVA = 1 / 23;
+/** Relevos que o nível mínimo dispensa quando a pessoa o escolhe: metade das leituras de textura. */
+const RELEVOS = ['normalMap', 'bumpMap', 'roughnessMap'] as const;
 
 /** Engasgo solto se perde entre quadros bons; placa fraca (mesmo a 8 fps) soma até baixar. */
-export function contarLentidao(acumulado: number, dt: number): number {
-  return dt > QUADRO_LENTO ? acumulado + dt : Math.max(0, acumulado - dt);
+export function contarLentidao(acumulado: number, dt: number, limite = QUADRO_LENTO): number {
+  return dt > limite ? acumulado + dt : Math.max(0, acumulado - dt);
 }
 
 const umQuadro = (): Promise<unknown> => new Promise((r) => requestAnimationFrame(r));
@@ -70,6 +75,25 @@ export function virarDeCabecaParaBaixo(pixels: Uint8Array, largura: number, altu
 interface Ajuste {
   nivel: Nivel;
   sombra: number;
+  semRelevo: boolean;
+}
+
+/** Guarda os relevos do material (ou devolve): sobra a cor, que é o que se vê de longe. */
+function aliviar(material: THREE.Material, tirar: boolean): void {
+  if (!(material instanceof THREE.MeshStandardMaterial)) return;
+  const guardados = (material.userData.relevos ?? {}) as Partial<Record<(typeof RELEVOS)[number], THREE.Texture>>;
+  for (const nome of RELEVOS) {
+    if (tirar && material[nome]) {
+      guardados[nome] = material[nome];
+      material[nome] = null;
+      material.needsUpdate = true;
+    } else if (!tirar && guardados[nome]) {
+      material[nome] = guardados[nome];
+      delete guardados[nome];
+      material.needsUpdate = true;
+    }
+  }
+  material.userData.relevos = guardados;
 }
 
 export interface Efeitos {
@@ -91,6 +115,9 @@ export class Renderizador {
   private nivel: Nivel;
   private automatico = true;
   private quadrosLentos = 0;
+  private nitidez = 1;
+  /** A trava de 30 quadros está ligada. */
+  travado = false;
   /** Luz ambiente de estúdio, bem fraca: dá reflexo a metal, vidro e piso. */
   private readonly estudio: THREE.Texture;
   private readonly pmrem: THREE.PMREMGenerator;
@@ -132,6 +159,11 @@ export class Renderizador {
     this.composer = new EffectComposer(this.webgl);
     this.passeCena = new RenderPass(new THREE.Scene(), this.camera);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.5, 0.92);
+    // Um único ponto com conta estourada viraria tela preta: o brilho espalharia o erro por tudo.
+    this.bloom.materialHighPassFilter.fragmentShader = this.bloom.materialHighPassFilter.fragmentShader.replace(
+      'float v = luminance',
+      'texel = min(max(texel, vec4(0.0)), vec4(60000.0));\n float v = luminance',
+    );
     this.efeito = new ShaderPass(SHADER_DO_MEDO);
     for (const passe of [this.passeCena, this.bloom, new OutputPass(), this.efeito]) this.composer.addPass(passe);
     aoMudarPalco(() => this.redimensionar());
@@ -277,10 +309,21 @@ export class Renderizador {
     this.aplicarNivel();
   }
 
+  definirNitidez(nitidez: number): void {
+    if (nitidez === this.nitidez) return;
+    this.nitidez = nitidez;
+    this.redimensionar();
+  }
+
+  /** Só quando a pessoa pede: tirar relevos troca os shaders, e o automático não pode travar o jogo para isso. */
+  private get semRelevo(): boolean {
+    return this.nivel === 'minimo' && !this.automatico;
+  }
+
   private aplicarNivel(): void {
     this.bloom.enabled = NIVEIS[this.nivel].bloom;
     // O composer desenha fora da tela: sem isto as bordas ficam serrilhadas.
-    const amostras = this.nivel === 'baixo' ? 2 : 4;
+    const amostras = this.nivel === 'minimo' ? 0 : this.nivel === 'baixo' ? 2 : 4;
     for (const alvo of [this.composer.renderTarget1, this.composer.renderTarget2]) {
       if (alvo.samples === amostras) continue;
       alvo.samples = amostras;
@@ -294,13 +337,15 @@ export class Renderizador {
     const tamanho = NIVEIS[this.nivel].sombra;
     this.webgl.shadowMap.enabled = tamanho > 0;
     const antes = this.ajustes.get(scene);
-    if (antes?.nivel === this.nivel) return;
-    this.ajustes.set(scene, { nivel: this.nivel, sombra: tamanho });
+    const { semRelevo } = this;
+    if (antes?.nivel === this.nivel && antes.semRelevo === semRelevo) return;
+    this.ajustes.set(scene, { nivel: this.nivel, sombra: tamanho, semRelevo });
+    const mudouRelevo = semRelevo !== (antes?.semRelevo ?? false);
     const ligouOuDesligou = antes !== undefined && antes.sombra > 0 !== tamanho > 0;
     scene.traverse((objeto) => {
       // Vegetação: cada cena diz quantas mudas mostrar do nível baixo ao ultra.
       const mudas = objeto.userData.porQualidade as readonly number[] | undefined;
-      if (mudas && objeto instanceof THREE.InstancedMesh) objeto.count = mudas[ORDEM.indexOf(this.nivel)]!;
+      if (mudas && objeto instanceof THREE.InstancedMesh) objeto.count = this.nivel === 'minimo' ? Math.floor(mudas[0]! * 0.45) : mudas[ORDEM.indexOf(this.nivel) - 1]!;
       if ((objeto instanceof THREE.DirectionalLight || objeto instanceof THREE.SpotLight) && objeto.castShadow && tamanho > 0 && antes?.sombra !== tamanho) {
         objeto.shadow.map?.dispose();
         objeto.shadow.map = null;
@@ -310,6 +355,7 @@ export class Renderizador {
       for (const material of materiaisDe(objeto)) {
         // Sem isto o three desenha frente e verso separados e refaz as contas do material duas vezes por quadro.
         if (material.transparent && material.side === THREE.DoubleSide) material.forceSinglePass = true;
+        if (mudouRelevo) aliviar(material, semRelevo);
         if (ligouOuDesligou) material.needsUpdate = true;
       }
     });
@@ -317,7 +363,7 @@ export class Renderizador {
 
   redimensionar(): void {
     const { largura, altura } = medidas();
-    const proporcao = limiteDeResolucao(window.devicePixelRatio, this.celular) * NIVEIS[this.nivel].escala;
+    const proporcao = limiteDeResolucao(window.devicePixelRatio, this.celular) * NIVEIS[this.nivel].escala * this.nitidez;
     this.webgl.setPixelRatio(proporcao);
     this.webgl.setSize(largura, altura, false);
     this.composer.setPixelRatio(proporcao);
@@ -335,7 +381,7 @@ export class Renderizador {
   /** No automático, baixa um degrau se ficar abaixo de ~45 fps por alguns segundos. */
   private vigiarDesempenho(dt: number): void {
     if (!this.automatico || !this.vigiar || this.baixando || document.hidden) return;
-    this.quadrosLentos = contarLentidao(this.quadrosLentos, dt);
+    this.quadrosLentos = contarLentidao(this.quadrosLentos, dt, this.travado ? QUADRO_LENTO_NA_TRAVA : QUADRO_LENTO);
     const atual = ORDEM.indexOf(this.nivel);
     if (this.quadrosLentos < SEGUNDOS_PARA_BAIXAR || atual === 0) return;
     this.quadrosLentos = 0;

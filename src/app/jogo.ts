@@ -1,4 +1,5 @@
 import { Efeitos } from '../audio/efeitos';
+import type { VozDoChefe } from '../audio/receitas';
 import { Motor } from '../audio/motor';
 import { Musica } from '../audio/musica';
 import { moverComColisao } from '../core/colisao';
@@ -6,7 +7,8 @@ import { JOGADOR } from '../core/config';
 import { criarEntrada, type Comando } from '../core/entrada';
 import { diferencaAngular, dist, limitar, yawPara, type Vec2 } from '../core/math';
 import { criarRng } from '../core/rng';
-import { criarDeposito, savePadrao, type Arquivo, type Armazenamento, type Opcoes, type Save } from '../core/save';
+import { APARENCIAS_DE_CHEFE } from '../core/traje';
+import { ARQUIVOS, criarDeposito, savePadrao, type Arquivo, type Armazenamento, type Opcoes, type Save } from '../core/save';
 import { PONTOS } from '../floors/dreamcore/layout';
 import type { Andar1 } from '../floors/dreamcore/regras';
 import { avisosEntre, ceuDaHora, FURIA_EM, LIMITE_DO_ANDAR, NOME_DO_PERIODO, periodoDe, quantoFalta, TEMPO_ESGOTADO } from '../core/dia';
@@ -120,8 +122,17 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     toqueLigado = modoDeToque(opcoes.toque, aparelho);
     hud.modoToque(toqueLigado);
     toque.definirTamanho(opcoes.tamanhoToque);
+    toque.definirLugares(opcoes.lugaresToque);
+    // A conta do mouse já entra em `virar`: aqui vai só a diferença entre os dois.
+    toque.definirSensibilidade(opcoes.sensibilidadeToque / opcoes.sensibilidade);
     raiz.classList.toggle('modo-toque', toqueLigado);
     toque.mostrar(toqueLigado && estado === 'jogando');
+  }
+
+  function aplicarDesempenho(): void {
+    render.travado = opcoes.trintaQuadros;
+    render.definirNitidez(opcoes.nitidez);
+    refazerFundo = true;
   }
 
   /** Celular: qualquer toque num menu leva à tela cheia, inclusive depois de sair dela sem querer. */
@@ -169,6 +180,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     toque: () => toqueLigado,
     ensinarIcone: () => telaCheia.ensinarIcone,
     semSave: () => !deposito.persistente,
+    vencidos,
     jogarArquivo(n) {
       usarArquivo(n);
       const destino = destinoDaPartida();
@@ -218,9 +230,22 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
         render.definirQualidade(novas.qualidade);
         refazerFundo = true;
       }
+      aplicarDesempenho();
       if (mudouTraje && !chegada) adiantar();
     },
+    arrumarBotoes(aoTerminar) {
+      toque.arrumar((lugaresToque) => {
+        opcoes = { ...opcoes, lugaresToque };
+        deposito.gravarOpcoes(opcoes);
+        aoTerminar();
+      });
+    },
   });
+
+  /** Andares vencidos em qualquer um dos arquivos. */
+  function vencidos(): Set<string> {
+    return new Set([...save.concluidos, ...ARQUIVOS.filter((n) => n !== deposito.arquivo).flatMap((n) => deposito.ler(n).concluidos)]);
+  }
 
   function usarArquivo(n: Arquivo): void {
     gravarPendente(); // O que falta gravar é do arquivo antigo.
@@ -471,6 +496,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const andar = andarAtual();
     if (!andar || esperandoAndar) return;
     if (!junto) parceria.avisar('concluiu');
+    const chefe = APARENCIAS_DE_CHEFE.find((c) => c.andar === andar.id);
+    const premio = chefe && !vencidos().has(andar.id) ? ` Aparência liberada: ${chefe.nome}. Vista no menu, em Personagem.` : '';
     persistir();
     save = { ...save, andar: visita ? save.andar : null, concluidos: [...new Set([...save.concluidos, andar.id])] };
     gravarJa();
@@ -481,9 +508,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       escuro = 2;
       return hud.mensagem('Abrindo o próximo andar para os dois…');
     }
-    if (proximo) return carregarAndar(proximo.id, undefined, `Andar ${numeroDoAndar(proximo.id)}. ${proximo.nome}.`);
+    if (proximo) return carregarAndar(proximo.id, undefined, `Andar ${numeroDoAndar(proximo.id)}. ${proximo.nome}.${premio}`);
     parar('fim');
-    telas.fim(`Andar ${numeroDoAndar(andar.id)}`);
+    telas.fim(`Andar ${numeroDoAndar(andar.id)}`, premio.trim());
   }
 
   function direcaoDe(pos: Vec2): string {
@@ -493,7 +520,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     return rel > 0 ? 'à esquerda' : 'à direita';
   }
 
-  const VOZ_DO_CHEFE: Record<string, 0 | 1 | 2 | 3 | 4> = { dreamcore: 0, backroom: 1, poolroom: 2, liminal: 3, kidcore: 4 };
+  const VOZ_DO_CHEFE: Record<string, VozDoChefe> = { dreamcore: 0, backroom: 1, poolroom: 2, liminal: 3, kidcore: 4, nostalgia: 5, surreal: 6 };
   /** Só celular treme; quem reduziu os efeitos fica sem. */
   function vibrar(ritmo: number[]): void {
     if (toqueLigado && opcoes.tremor) navigator.vibrate?.(ritmo);
@@ -794,6 +821,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     nivel.cena.scene.add(render.camera, figura.malha);
     render.usarCena(nivel.cena.scene, nivel.cena.reflexo);
     render.definirQualidade(opcoes.qualidade);
+    aplicarDesempenho();
     abrirMenu();
     // Convite recebido: abre direto na tela de entrar, com o código pronto.
     const convite = limparCodigo(new URLSearchParams(globalThis.location?.search ?? '').get('sala') ?? '');
@@ -824,9 +852,11 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     });
     let anterior = performance.now();
     const laco = (agora: number): void => {
+      requestAnimationFrame(laco);
+      // Um pouco menos que 1/30: a tela de 60 Hz entrega um quadro sim, um não.
+      if (opcoes.trintaQuadros && agora - anterior < 30) return;
       quadro(Math.min(0.1, Math.max(0, (agora - anterior) / 1000)));
       anterior = agora;
-      requestAnimationFrame(laco);
     };
     requestAnimationFrame(laco);
   }

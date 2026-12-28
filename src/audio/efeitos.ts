@@ -1,7 +1,7 @@
 import type { Vec2 } from '../core/math';
 import type { NomeSom } from '../floors/tipos';
 import type { Canal, Motor } from './motor';
-import type { Amostra } from './receitas';
+import type { Amostra, VozDoChefe } from './receitas';
 
 interface Nota {
   freq: number;
@@ -309,6 +309,75 @@ export class Efeitos {
           [{ freq: 330, ate: 940, dur: 1.1, vol: 0.09, forma: 'sawtooth' }, { freq: 341, ate: 1010, dur: 1.1, vol: 0.07, forma: 'square' }],
           [{ filtro: 1200, ate: 3400, dur: 1.2, vol: 0.26 }],
         ),
+      // Alguém chama de outro cômodo: duas sílabas cantadas, a segunda caindo, abafadas pela parede.
+      chamado: () =>
+        this.tocarEm(
+          'voz',
+          pos,
+          [
+            { freq: 392, ate: 440, dur: 0.42, vol: 0.2, forma: 'triangle' },
+            { freq: 784, ate: 872, dur: 0.38, vol: 0.05 },
+            { freq: 440, ate: 318, dur: 1.15, vol: 0.24, forma: 'triangle', atraso: 0.46 },
+            { freq: 447, ate: 309, dur: 1.15, vol: 0.12, forma: 'sawtooth', atraso: 0.46 },
+            { freq: 872, ate: 620, dur: 0.9, vol: 0.05, atraso: 0.5 },
+          ],
+          [{ filtro: 1100, ate: 700, dur: 1.5, vol: 0.05 }],
+        ),
+      // Louça assentando na madeira e uma caixinha que concorda.
+      lugar: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 180, ate: 96, dur: 0.12, vol: 0.5 },
+            ...[698, 880, 1047].map((freq, i) => ({ freq, dur: 1.2, vol: 0.13, atraso: 0.16 + i * 0.16 })),
+          ],
+          [{ filtro: 1600, dur: 0.04, vol: 0.3 }],
+        ),
+      // Pernas compridas e finas batendo na terra, uma de cada vez, com a junta estalando.
+      pernas: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [0, 0.19, 0.45, 0.62].flatMap((atraso, i) => [
+            { freq: 260 - i * 18, ate: 70, dur: 0.07, vol: 0.4, atraso },
+            { freq: 1900 + i * 160, ate: 900, dur: 0.03, vol: 0.09, forma: 'square' as const, atraso: atraso + 0.06 },
+          ]),
+          [0, 0.19, 0.45, 0.62].map((atraso) => ({ filtro: 1300, dur: 0.05, vol: 0.24, atraso })),
+        ),
+      // O olhar te segura: o som some para dentro e sobra um agudo parado no ouvido.
+      olhar: () =>
+        this.tocarEm(
+          'efeitos',
+          undefined,
+          [
+            { freq: 90, ate: 34, dur: 1.5, vol: 0.7 },
+            { freq: 1480, ate: 1473, dur: 1.4, vol: 0.06 },
+            { freq: 1555, ate: 1562, dur: 1.4, vol: 0.05 },
+            { freq: 240, ate: 980, dur: 0.4, vol: 0.11, forma: 'sawtooth' },
+          ],
+          [{ filtro: 400, ate: 2600, dur: 0.4, vol: 0.3 }],
+        ),
+      // Moldura de ferro girando no pino, com o vidro cantando no fim.
+      espelho: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 142, ate: 118, dur: 0.4, vol: 0.13, forma: 'sawtooth' },
+            { freq: 96, ate: 52, dur: 0.14, vol: 0.45, atraso: 0.38 },
+            { freq: 2093, dur: 0.9, vol: 0.05, atraso: 0.4 },
+          ],
+          [{ filtro: 900, ate: 500, dur: 0.4, vol: 0.16 }],
+        ),
+      // A luz encontra o próximo espelho: vidro que acende.
+      clarao: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [622, 932, 1245, 1865].map((freq, i) => ({ freq, ate: freq * 1.01, dur: 1.5, vol: 0.12 - i * 0.02, atraso: i * 0.07 })),
+          [{ filtro: 1800, ate: 5200, dur: 0.6, vol: 0.12 }],
+        ),
       tobogan: () => void this.pronta('descida', pos, 0.6),
       bolinhas: () => void this.pronta('bolinhas', pos, 1.1),
       mergulho: () =>
@@ -408,7 +477,7 @@ export class Efeitos {
   }
 
   /** O bote: o grito na cara de quem foi pego, com uma pancada grave por baixo. `voz`: qual garganta. */
-  captura(voz: 0 | 1 | 2 | 3 | 4 | null = 0): void {
+  captura(voz: VozDoChefe | null = 0): void {
     if (voz !== null && this.pronta(`grito${voz}`, undefined, 1.15)) {
       this.pronta(`grito${voz}`, undefined, 0.5, 0.52);
       return this.tocarEm('efeitos', undefined, [{ freq: 88, ate: 30, dur: 1.1, vol: 0.9 }], [{ filtro: 300, dur: 0.3, vol: 0.7 }]);

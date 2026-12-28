@@ -79,3 +79,18 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **Sem servidor de repasse:** em algumas redes (4G de certas operadoras, Wi-Fi de empresa) dois aparelhos podem não se achar. O jogo avisa e sugere o mesmo Wi-Fi.
 - **Cada aparelho simula o seu jogador** e só um manda no chefe por vez: ninguém sente atraso ao andar.
 - **Pele dos chefes por conta, não por imagem:** não repete, não baixa nada e serve para os cinco.
+
+## Celular, opções e aparências
+- **Mínima só tira relevos quando a pessoa escolhe:** trocar os materiais no meio do jogo causaria a travada que se quer evitar. O automático só baixa pixels, sombra e brilho.
+- **Aparência de chefe não muda as regras** nem o tamanho de quem joga: caber nas portas vem primeiro.
+
+## Andar 6
+- **Os objetos e os lugares são sorteados,** mas a foto e o objetivo na tela sempre dizem a verdade.
+- **Ela é triste antes de ser má:** o fim é sentar para jantar. O susto fica para quando ela alcança.
+
+## Andar 7
+- **O campo dentro da moldura** resolve a borda do mapa sem parede invisível: acaba onde a pintura acaba.
+- **Espelho certo trava.** Girar de novo só atrapalharia, e em dupla um desfaria o do outro.
+- **O olhar prende, mas ele também para.** Prender e andar ao mesmo tempo seria captura garantida.
+- **O raio é cálculo, não reflexo de verdade:** desenhar a cena de novo em cada espelho pesaria demais em computador fraco.
+- **Vencido, ele caminha até o círculo** em vez de aparecer lá: chefe que some parece defeito.

@@ -95,7 +95,7 @@ export function descartarCena(scene: THREE.Object3D): void {
     if (objeto instanceof THREE.InstancedMesh) objeto.dispose();
     for (const material of [m.material].flat()) {
       if (!material) continue;
-      for (const valor of Object.values(material)) if (valor instanceof THREE.Texture && !valor.userData.compartilhada) valor.dispose();
+      for (const valor of [...Object.values(material), ...Object.values((material.userData.relevos ?? {}) as object)]) if (valor instanceof THREE.Texture && !valor.userData.compartilhada) valor.dispose();
       material.dispose();
     }
     if (objeto instanceof THREE.DirectionalLight || objeto instanceof THREE.SpotLight) objeto.shadow.dispose();

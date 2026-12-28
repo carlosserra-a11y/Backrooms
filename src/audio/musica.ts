@@ -1,7 +1,7 @@
 import { camadasMusica } from '../fear/medo';
 import type { Motor } from './motor';
 
-export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'liminal' | 'kidcore' | 'terror' | 'silencio';
+export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'liminal' | 'kidcore' | 'nostalgia' | 'surreal' | 'terror' | 'silencio';
 
 /** Melodia original do menu: caixinha quebrada em ré menor, com o trítono rondando. */
 const TERROR = [0, null, 6, 5, null, 1, 0, null, 8, null, 7, 6, null, null, 1, null, 12, null, 11, 6, null, 5, 3, null, 1, null, 0, null, -6, null, null, null];
@@ -47,6 +47,22 @@ const ASSOBIO = [
   28, null, null, 26, 23, null, null, null, 24, null, 23, null, 19, null, null, null,
   26, null, null, 24, 21, null, null, null, 23, null, null, null, null, null, 22, null,
 ];
+/** 58 BPM em colcheias. Piano de armário gravado em fita: valsa de ninar original, que tropeça na mesma nota (semitons a partir de fá). */
+const PASSO_DA_FITA = 60 / 58 / 2;
+const FA_HZ = 174.61;
+const ACALANTO = [
+  16, null, 14, 12, null, 7, 9, null, null, 12, null, null,
+  14, null, 12, 9, null, 5, 7, null, null, null, null, null,
+  16, null, 14, 12, null, 7, 9, null, 12, 17, null, null,
+  16, null, 12, 14, null, 11, 12, null, null, null, 12, null,
+];
+const ESQUERDA = [[-12, 4, 7], [-15, 4, 9], [-19, 5, 9], [-17, 2, 7]] as const;
+/** 63 BPM em colcheias. Tudo ao contrário: a nota nasce do nada, cresce e é cortada (semitons a partir de mi bemol). */
+const PASSO_DO_AVESSO = 60 / 63 / 2;
+const MIB_HZ = 155.56;
+const CORO = [[0, 7, 14, 18], [1, 8, 13, 20], [-3, 6, 11, 18], [-5, 7, 13, 16]] as const;
+const AVESSO = [null, 26, null, null, 30, null, 25, null, null, null, 32, null, null, 23, null, null, 27, null, null, 33, null, null, null, 24];
+const TEMAS_DE_ANDAR: ReadonlySet<Tema> = new Set(['backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia', 'surreal']);
 /** Em quantos passos o zumbido vira melodia (cerca de 40 s). */
 const PASSOS_ATE_CANTAR = 80;
 
@@ -63,7 +79,7 @@ export class Musica {
 
   usarTema(tema: Tema): void {
     if (tema === this.tema) return;
-    if (this.tema === 'backroom' || this.tema === 'poolroom' || this.tema === 'liminal' || this.tema === 'kidcore') this.emudecer();
+    if (TEMAS_DE_ANDAR.has(this.tema)) this.emudecer();
     this.parar();
     const ctx = this.motor.ctx;
     const saida = this.motor.saida('musica');
@@ -79,6 +95,8 @@ export class Musica {
     else if (tema === 'poolroom') this.abrirPiscina();
     else if (tema === 'liminal') this.abrirElevador();
     else if (tema === 'kidcore') this.abrirBrinquedo();
+    else if (tema === 'nostalgia') this.abrirFita();
+    else if (tema === 'surreal') this.abrirAvesso();
     else if (tema === 'zumbido') this.zumbido([60, 120, 182], this.ganhos.base!, 0.05);
     else this.zumbido([55, 58.3, 82.4], this.ganhos.distorcao!, 0.09, 'sawtooth');
   }
@@ -352,6 +370,118 @@ export class Musica {
     if (this.passo % 4 === 1) this.tom(pulso!, 54, quando, 0.2, 0.28);
   }
 
+  /** Eco com filtro no caminho da volta: cada repetição sai mais gasta que a outra. */
+  private salaDeEco(segundos: number, volta: number, tipo: BiquadFilterType, freq: number, q = 0.7): void {
+    const ctx = this.motor.ctx!;
+    const atraso = ctx.createDelay(2);
+    atraso.delayTime.value = segundos;
+    const retorno = ctx.createGain();
+    retorno.gain.value = volta;
+    const filtro = ctx.createBiquadFilter();
+    filtro.type = tipo;
+    filtro.frequency.value = freq;
+    filtro.Q.value = q;
+    atraso.connect(filtro).connect(retorno).connect(atraso);
+    filtro.connect(this.ganhos.base!);
+    this.nos.push(atraso, retorno, filtro);
+    this.eco = atraso;
+  }
+
+  /** Fita cassete velha: sem agudos, com o motorzinho do gravador por baixo. */
+  private abrirFita(): void {
+    this.ganhos.volume!.gain.setValueAtTime(0.0001, this.motor.ctx!.currentTime);
+    this.salaDeEco(PASSO_DA_FITA * 0.75, 0.34, 'lowpass', 880);
+    this.zumbido([100, 100.7, 201], this.ganhos.base!, 0.008);
+    this.zumbido([43.6, 46.2, 61.7, 65.4], this.ganhos.distorcao!, 0.12, 'sawtooth');
+  }
+
+  private tecla(grau: number, quando: number, dur: number, vol: number, afino: number): void {
+    const freq = FA_HZ * 2 ** (grau / 12);
+    this.tom(this.eco!, freq, quando, dur, vol, afino);
+    this.tom(this.eco!, freq * 2.003, quando, dur * 0.55, vol * 0.36, afino);
+    this.tom(this.eco!, freq * 3.01, quando, dur * 0.3, vol * 0.13, afino);
+  }
+
+  private passoDaFita(quando: number): void {
+    const i = this.passo % ACALANTO.length;
+    const volta = Math.floor(this.passo / ACALANTO.length);
+    // O motor puxa a fita aos trancos; a cada três voltas ela quase para.
+    const arrasto = volta % 3 === 2 && i > 30 ? -(i - 30) * 11 : 0;
+    const bambo = Math.sin(this.passo * 0.53) * 17 + Math.sin(this.passo * 0.17) * 12 + arrasto;
+    const nota = ACALANTO[i];
+    if (nota !== null && nota !== undefined) this.tecla(nota, quando, 2.1, 0.13, bambo);
+    const mao = ESQUERDA[Math.floor(i / 12)]!;
+    if (i % 6 === 0) this.tecla(mao[0], quando, 2.6, 0.11, bambo);
+    else if (i % 3 === 0) for (const grau of mao.slice(1)) this.tecla(grau, quando, 1.3, 0.05, bambo);
+    if (this.passo % 2 === 0) this.tom(this.ganhos.pulso!, 50, quando, 0.34, 0.5);
+    if (this.passo % 4 === 1) this.tom(this.ganhos.pulso!, 47, quando, 0.24, 0.28);
+  }
+
+  /** Campo aberto demais: um coro que não respira e um vento afinado. */
+  private abrirAvesso(): void {
+    this.ganhos.volume!.gain.setValueAtTime(0.0001, this.motor.ctx!.currentTime);
+    this.salaDeEco(PASSO_DO_AVESSO * 1.5, 0.6, 'bandpass', 1150, 0.4);
+    this.zumbido([77.8, 78.1, 155.9], this.ganhos.base!, 0.02);
+    this.zumbido([55, 58.3, 77.8, 82.4], this.ganhos.distorcao!, 0.12, 'sawtooth');
+  }
+
+  /** Nota tocada de trás para a frente: cresce e some num corte seco. */
+  private avesso(freq: number, quando: number, dur: number, vol: number, afino: number): void {
+    const ctx = this.motor.ctx!;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, quando);
+    g.gain.exponentialRampToValueAtTime(vol, quando + dur);
+    g.gain.linearRampToValueAtTime(0.0001, quando + dur + 0.03);
+    g.connect(this.eco!);
+    g.connect(this.ganhos.base!);
+    for (const [vezes, forca] of [[1, 0], [2.01, 5]] as const) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq * vezes;
+      osc.detune.value = afino + forca;
+      osc.connect(g);
+      osc.start(quando);
+      osc.stop(quando + dur + 0.05);
+    }
+  }
+
+  /** Vozes sintéticas: serra passando por dois formantes, como um "a" sem ninguém dentro. */
+  private vozes(graus: readonly number[], quando: number, dur: number): void {
+    const ctx = this.motor.ctx!;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, quando);
+    g.gain.linearRampToValueAtTime(0.055, quando + dur * 0.45);
+    g.gain.linearRampToValueAtTime(0.0001, quando + dur);
+    g.connect(this.ganhos.base!);
+    const bocas = [700, 1080].map((freq) => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.setValueAtTime(freq, quando);
+      f.frequency.linearRampToValueAtTime(freq * 0.62, quando + dur);
+      f.Q.value = 6;
+      f.connect(g);
+      return f;
+    });
+    graus.forEach((grau, i) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = MIB_HZ * 2 ** (grau / 12);
+      osc.detune.value = Math.sin(this.passo + i * 2) * 11;
+      for (const f of bocas) osc.connect(f);
+      osc.start(quando);
+      osc.stop(quando + dur + 0.05);
+    });
+  }
+
+  private passoDoAvesso(quando: number): void {
+    const { pulso } = this.ganhos;
+    if (this.passo % 16 === 0) this.vozes(CORO[(this.passo / 16) % CORO.length]!, quando, PASSO_DO_AVESSO * 17);
+    const nota = AVESSO[this.passo % AVESSO.length];
+    if (nota !== null && nota !== undefined) this.avesso(MIB_HZ * 2 ** (nota / 12), quando, PASSO_DO_AVESSO * 1.9, 0.07, Math.sin(this.passo * 0.31) * 22);
+    if (this.passo % 2 === 0) this.tom(pulso!, 58, quando, 0.32, 0.5);
+    if (this.passo % 8 === 5) this.tom(pulso!, 41, quando, 0.7, 0.4);
+  }
+
   private passoDoElevador(quando: number): void {
     const { base, pulso } = this.ganhos;
     const i = this.passo % 16;
@@ -412,7 +542,7 @@ export class Musica {
       this.agendar(t, PASSO_DO_TERROR, (quando) => this.passoDoTerror(quando));
       return;
     }
-    if (this.tema !== 'dreamcore' && this.tema !== 'backroom' && this.tema !== 'poolroom' && this.tema !== 'liminal' && this.tema !== 'kidcore') return;
+    if (this.tema !== 'dreamcore' && !TEMAS_DE_ANDAR.has(this.tema)) return;
     const c = camadasMusica(medo);
     this.ganhos.volume!.gain.setTargetAtTime(c.volume, t, 0.1);
     this.ganhos.base!.gain.setTargetAtTime(c.base, t, 0.1);
@@ -422,6 +552,8 @@ export class Musica {
     else if (this.tema === 'poolroom') this.agendar(t, PASSO_DA_PISCINA, (quando) => this.passoDaPiscina(quando));
     else if (this.tema === 'liminal') this.agendar(t, PASSO_DO_ELEVADOR, (quando) => this.passoDoElevador(quando));
     else if (this.tema === 'kidcore') this.agendar(t, PASSO_DO_BRINQUEDO * (1 + this.semPilha() * 0.75), (quando) => this.passoDoBrinquedo(quando));
+    else if (this.tema === 'nostalgia') this.agendar(t, PASSO_DA_FITA, (quando) => this.passoDaFita(quando));
+    else if (this.tema === 'surreal') this.agendar(t, PASSO_DO_AVESSO, (quando) => this.passoDoAvesso(quando));
     else this.agendar(t, BATIDA / 2, (quando) => this.tocarPasso(quando));
   }
 

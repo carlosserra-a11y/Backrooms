@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { fovParaTela, limiteDeResolucao, modoDeToque, nivelInicial, vetorDoJoystick } from '../src/core/toque';
 import { barrasRecolhidas, medidasDoPalco, pontoNoPalco } from '../src/core/palco';
 import { lerOpcoesParaTeste } from './auxiliar-opcoes';
@@ -95,4 +95,39 @@ describe('palco sempre deitado', () => {
     expect(barrasRecolhidas(390, 664, 390, 844)).toBe(false);
     expect(barrasRecolhidas(390, 797, 390, 844)).toBe(true);
   });
+});
+
+describe('ajustes do celular', () => {
+  test('quem já tinha mexido na sensibilidade não perde o ajuste do dedo', () => {
+    expect(lerOpcoesParaTeste('{"sensibilidade":2}').sensibilidadeToque).toBe(2);
+    expect(lerOpcoesParaTeste('{"sensibilidade":2,"sensibilidadeToque":0.5}').sensibilidadeToque).toBe(0.5);
+  });
+
+  test('os lugares dos botões voltam do save, dentro da tela, e lixo é ignorado', () => {
+    const { lugaresToque } = lerOpcoesParaTeste('{"lugaresToque":{"pular":[0.5,9],"correr":["x",1],"nada":[0,0],"foto":[0.2]}}');
+    expect(lugaresToque).toEqual({ pular: [0.5, 0.98] });
+    expect(lerOpcoesParaTeste('{"lugaresToque":[1]}').lugaresToque).toEqual({});
+  });
+
+  test('a qualidade mínima existe e a nitidez não zera a imagem', () => {
+    expect(lerOpcoesParaTeste('{"qualidade":"minimo"}').qualidade).toBe('minimo');
+    expect(lerOpcoesParaTeste('{"nitidez":0}').nitidez).toBe(0.5);
+  });
+});
+
+test('correndo sozinho, o analógico escolhe a direção; solto, segue em frente', async () => {
+  vi.stubGlobal('window', { addEventListener: () => {} });
+  const { criarEntrada } = await import('../src/core/entrada');
+  const entrada = criarEntrada({ addEventListener: () => {} } as unknown as HTMLCanvasElement, () => true, () => false);
+  entrada.soltarCorrida(true);
+  expect(entrada.intencao()).toMatchObject({ frente: 1, lado: 0, correr: true });
+  entrada.definirMovimento(vetorDoJoystick(30, 0, 60));
+  expect(entrada.intencao()).toMatchObject({ lado: 1, correr: true });
+  expect(entrada.intencao().frente).toBeCloseTo(0);
+  entrada.definirMovimento(vetorDoJoystick(0, 40, 60));
+  expect(entrada.intencao().frente).toBeCloseTo(-1);
+  entrada.definirMovimento({ frente: 0, lado: 0, correr: false });
+  expect(entrada.intencao()).toMatchObject({ frente: 1, lado: 0, correr: true });
+  expect(entrada.corridaSolta).toBe(true);
+  vi.unstubAllGlobals();
 });

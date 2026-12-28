@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRAJE_PADRAO, type CorDoTraje } from '../core/traje';
+import { ehChefe, TRAJE_PADRAO, type CorDoTraje } from '../core/traje';
 import { v } from '../core/math';
 import type { FaseSim } from '../floors/tipos';
 import { criarJogador } from '../player/jogador';
@@ -108,9 +108,10 @@ export function criarGaleria() {
       },
     },
     mostrar(indice: number, traje: CorDoTraje): void {
+      const soTinta = !ehChefe(traje) && !ehChefe(trajeAtual);
       trajeAtual = traje;
       // O seletor de cor chama a cada clique: só a tinta muda, sem refazer o boneco.
-      if (indice === 0 && ehVoce(modelo)) return modelo.vestir(traje);
+      if (indice === 0 && soTinta && ehVoce(modelo)) return modelo.vestir(traje);
       if (modelo) {
         scene.remove(modelo.grupo);
         descartarCena(modelo.grupo);

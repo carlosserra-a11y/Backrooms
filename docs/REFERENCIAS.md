@@ -106,11 +106,13 @@ Tudo nesta parte é **inferência** nossa.
 
 ## Andar 6: Nostalgia Core
 - Mídia e tecnologia antigas dos anos 90 e 2000 e lembranças de infância que dão segurança ([shapes.inc](https://shapes.inc/fandom/nostalgiacore)). Fonte fraca: as definições são de fãs.
-- **No jogo:** poeira na luz da janela, cor de foto revelada, TV de tubo (a da Sala dos Fundos já existe).
+- Saudade como refúgio e desconfiança do presente ([Infegy](https://www.infegy.com/insight-brief/nostalgiacore-gen-z-tech-skepticism)); lugar conhecido, vazio e errado ([Dazed](https://www.dazeddigital.com/science-tech/article/52477/1/inside-the-uncanny-world-of-liminal-spaces-tiktok-reddit-nostalgia), [EBSCO](https://www.ebsco.com/research-starters/religion-and-philosophy/liminal-space-aesthetic)).
+- **No jogo:** poeira na luz da janela, cor de foto revelada, TV de tubo, mesa posta e ninguém à vista.
 
 ## Andar 7: Surreal Core
 - Giorgio de Chirico, de arquitetura vazia, inspirou jogos como Ico ([Kotaku](https://kotaku.com/the-inspiration-behind-icos-iconic-cover-art-5863620), [80 Level](https://80.lv/articles/the-influences-of-the-last-guardian/)) e SURREALISTa ([Artnet](https://news.artnet.com/art-world/giorgio-de-chirico-stars-trippy-video-game-287966?amp=1)).
-- **No jogo:** sol baixo, sombras compridas e muito vazio entre poucos objetos.
+- Sombras compridas e objetos fora de lugar na pintura metafísica ([Wikipedia](https://en.wikipedia.org/wiki/Metaphysical_art)); juntar coisas comuns de um jeito impossível no surrealismo ([The Art Story](https://www.theartstory.org/movement/surrealism/history-and-concepts/)); escala trocada e janelas que mostram outra coisa em Magritte ([Wikipedia](https://en.wikipedia.org/wiki/Ren%C3%A9_Magritte)). Só a ideia: nenhuma obra foi copiada.
+- **No jogo:** sol baixo, sombras compridas, moldura no fim do mundo, janela sem parede e cadeira do tamanho de uma casa.
 
 ## Andar 9: Analog Horror
 - Baixa fidelidade, distorção de VHS, transmissões de emergência e poucos sustos ([Wikipedia](https://en.wikipedia.org/wiki/Analog_horror), [Local 58](https://en.wikipedia.org/wiki/Local_58), [Dread Central](https://www.dreadcentral.com/editorials/534205/local58-and-the-birth-of-analog-horror)).

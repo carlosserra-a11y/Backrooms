@@ -22,13 +22,25 @@ export interface Save {
 export const ARQUIVOS = [1, 2, 3] as const;
 export type Arquivo = (typeof ARQUIVOS)[number];
 
-export const QUALIDADES = ['auto', 'baixo', 'medio', 'alto', 'ultra'] as const;
+export const QUALIDADES = ['auto', 'minimo', 'baixo', 'medio', 'alto', 'ultra'] as const;
 export type Qualidade = (typeof QUALIDADES)[number];
+
+/** Controles da tela que a pessoa pode arrastar para outro lugar. */
+export const LUGAR_MOVEL = ['joystick', 'correr', 'pular', 'agachar', 'foto', 'lanterna', 'interagir', 'topo'] as const;
+export type NomeDoBotao = (typeof LUGAR_MOVEL)[number];
+/** Centro de cada botão, em frações da largura e da altura da tela. Quem falta fica no lugar de fábrica. */
+export type LugaresDosBotoes = Partial<Record<NomeDoBotao, readonly [number, number]>>;
 
 export interface Opcoes {
   qualidade: Qualidade;
   fov: number;
+  /** Nitidez da imagem: fração da resolução do nível escolhido. */
+  nitidez: number;
+  /** Segura em 30 quadros por segundo: esquenta e gasta menos no celular. */
+  trintaQuadros: boolean;
   sensibilidade: number;
+  /** O dedo tem a sua: quem joga nos dois não precisa refazer. */
+  sensibilidadeToque: number;
   inverterY: boolean;
   volumeGeral: number;
   volumeMusica: number;
@@ -46,6 +58,7 @@ export interface Opcoes {
   /** Botões na tela: automático liga só em aparelho de toque. */
   toque: 'auto' | 'sim' | 'nao';
   tamanhoToque: number;
+  lugaresToque: LugaresDosBotoes;
 }
 
 export const savePadrao = (): Save => ({ versao: 1, concluidos: [], lembrancas: [], olhos: [], andar: null });
@@ -53,7 +66,10 @@ export const savePadrao = (): Save => ({ versao: 1, concluidos: [], lembrancas: 
 export const opcoesPadrao = (): Opcoes => ({
   qualidade: 'auto',
   fov: 75,
+  nitidez: 1,
+  trintaQuadros: false,
   sensibilidade: 1,
+  sensibilidadeToque: 1,
   inverterY: false,
   volumeGeral: 0.8,
   volumeMusica: 0.8,
@@ -68,6 +84,7 @@ export const opcoesPadrao = (): Opcoes => ({
   sustos: true,
   toque: 'auto',
   tamanhoToque: 1,
+  lugaresToque: {},
 });
 
 // O nome antigo do jogo (portazero) fica nas chaves de propósito: trocar faria quem já joga perder os saves.
@@ -176,6 +193,17 @@ function juntar(meu: Save, outro: Save): Save {
   };
 }
 
+function lerLugares(bruto: unknown): LugaresDosBotoes {
+  if (!ehObjeto(bruto)) return {};
+  const lugares: { -readonly [K in NomeDoBotao]?: [number, number] } = {};
+  for (const nome of LUGAR_MOVEL) {
+    const p = bruto[nome];
+    if (!Array.isArray(p) || p.length !== 2 || !p.every((n) => typeof n === 'number' && Number.isFinite(n))) continue;
+    lugares[nome] = [limitar(p[0] as number, 0.02, 0.98), limitar(p[1] as number, 0.02, 0.98)];
+  }
+  return lugares;
+}
+
 function lerOpcoes(bruto: string | null): Opcoes {
   const o = objeto(bruto) ?? {};
   const base = opcoesPadrao();
@@ -188,7 +216,11 @@ function lerOpcoes(bruto: string | null): Opcoes {
   return {
     qualidade: QUALIDADES.includes(o.qualidade as Qualidade) ? (o.qualidade as Qualidade) : base.qualidade,
     fov: numero('fov', 60, 100),
+    nitidez: numero('nitidez', 0.5, 1),
+    trintaQuadros: logico('trintaQuadros'),
     sensibilidade: numero('sensibilidade', 0.2, 3),
+    // Antes era uma só para os dois: quem já ajustou não perde o ajuste.
+    sensibilidadeToque: o.sensibilidadeToque === undefined ? numero('sensibilidade', 0.2, 3) : numero('sensibilidadeToque', 0.2, 3),
     inverterY: logico('inverterY'),
     volumeGeral: numero('volumeGeral', 0, 1),
     volumeMusica: numero('volumeMusica', 0, 1),
@@ -203,6 +235,7 @@ function lerOpcoes(bruto: string | null): Opcoes {
     sustos: logico('sustos'),
     toque: o.toque === 'sim' || o.toque === 'nao' ? o.toque : 'auto',
     tamanhoToque: numero('tamanhoToque', 0.7, 1.5),
+    lugaresToque: lerLugares(o.lugaresToque),
   };
 }
 
@@ -210,7 +243,7 @@ function lerOpcoes(bruto: string | null): Opcoes {
 const CHAVE_NIVEL = 'portazero.nivel';
 /** Depois disto o automático tenta de novo do começo: a lentidão pode ter sido de um dia ruim. */
 const VALIDADE_DO_NIVEL = 7 * 24 * 3600 * 1000;
-const NIVEIS_APRENDIDOS = ['baixo', 'medio', 'alto'] as const;
+const NIVEIS_APRENDIDOS = ['minimo', 'baixo', 'medio', 'alto'] as const;
 
 export function criarDeposito(armazenamento: Armazenamento | null) {
   let acessivel = armazenamento !== null;

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { TRAJE_PADRAO, type CorDoTraje } from '../core/traje';
+import { APARENCIAS_DE_CHEFE, ehChefe, TRAJE_PADRAO, type AparenciaDeChefe, type CorDoTraje } from '../core/traje';
 import type { Entidade } from '../entity/entidade';
 import type { Jogador } from '../player/jogador';
 import { darBote } from './chefes';
@@ -20,11 +20,44 @@ const girar = (objeto: THREE.Object3D, yaw: number, dt: number): number => {
 const BRACO_ABERTO = 0.17;
 const PERNA_ABERTA = 0.035;
 
+/** Altura de quem veste a aparência de um chefe: um pouco maior que gente, mas passa nas portas. */
+const ALTURA_DO_DISFARCE = 2.02;
+
+/** A aparência de um chefe vencido, andando com os comandos de quem joga. */
+function criarDisfarce(id: AparenciaDeChefe) {
+  const { criar, altura } = ENTIDADES[APARENCIAS_DE_CHEFE.findIndex((a) => a.id === id)]!;
+  const modelo = criar();
+  const { grupo } = modelo;
+  // A luz do chefe fica com o chefe: uma a mais pesaria em todos os materiais do andar.
+  const luzes: THREE.Object3D[] = [];
+  grupo.traverse((o) => void (o instanceof THREE.Light && luzes.push(o)));
+  luzes.forEach((l) => l.removeFromParent());
+  const escala = ALTURA_DO_DISFARCE / altura;
+  let [pes, agitacao, baixo] = [0, 0, 1];
+  return {
+    grupo,
+    trocarCor: (_: CorDoTraje): void => {},
+    atualizar(j: Jogador, dt: number, _medo: number, tempo: number, _naAgua = false): void {
+      pes = Math.abs(j.altura - pes) > 1.5 ? j.altura : pes + (j.altura - pes) * Math.min(1, dt * (j.noAr ? 24 : 10));
+      const alvo = !j.movendo || j.sentado ? 0 : j.correndo ? 0.9 : 0.42;
+      agitacao += (alvo - agitacao) * Math.min(1, dt * 6);
+      baixo += ((j.agachado || j.sentado ? 0.68 : 1) - baixo) * Math.min(1, dt * 10);
+      grupo.scale.set(escala, escala * baixo, escala);
+      girar(grupo, j.yaw, dt);
+      modelo.animar(tempo, agitacao);
+      grupo.position.set(j.pos.x, pes, j.pos.z);
+    },
+  };
+}
+
+/** Quem joga: o cientista na cor escolhida ou a aparência de um chefe vencido. */
+export const criarProtagonista = (traje: CorDoTraje = TRAJE_PADRAO) => (ehChefe(traje) ? criarDisfarce(traje) : criarCientista(traje));
+
 /**
  * Protagonista: cientista de traje de proteção, uma malha só vestida em ossos.
  * Os ângulos vêm de `pose`; ao mudar de movimento, a diferença some aos poucos.
  */
-export function criarProtagonista(traje: CorDoTraje = TRAJE_PADRAO) {
+function criarCientista(traje: CorDoTraje) {
   const { grupo, ossos, trocarCor } = criarTraje(traje);
   // Nos testes não há canvas para desenhar a mancha do chão.
   const sombra = typeof document === 'undefined' ? null : sombraDeContato(0.42);

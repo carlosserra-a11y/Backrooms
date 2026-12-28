@@ -4,12 +4,12 @@ Jogo 3D de suspense psicológico, em primeira e terceira pessoa. Cada porta leva
 
 **Jogar agora:** https://carlosserra-a11y.github.io/Backrooms/ (computador com teclado e mouse, ou celular com toque)
 
-**Situação:** Sala Zero e andares 1 (Dream Core), 2 (Backroom), 3 (Pool Room), 4 (Liminal Space) e 5 (Kid Core) jogáveis, sozinho ou em dupla. Os andares 6 a 11 ainda não existem, mas suas entidades já podem ser vistas na **Galeria** do menu.
+**Situação:** Sala Zero e andares 1 (Dream Core), 2 (Backroom), 3 (Pool Room), 4 (Liminal Space), 5 (Kid Core), 6 (Nostalgia Core) e 7 (Surreal Core) jogáveis, sozinho ou em dupla. Os andares 8 a 11 ainda não existem, mas suas entidades já podem ser vistas na **Galeria** do menu.
 
-No andar 1 dá para entrar em todas as casas, se esconder atrás de uma porta fechada e juntar os nove desenhos. O jogo abre direto no menu, que tem a cor do traje do personagem (10 opções), escolha de 1ª ou 3ª pessoa, três arquivos de save, galeria e configurações. Vultos aparecem de vez em quando (dá para desligar em Opções > Conforto).
+No andar 1 dá para entrar em todas as casas, se esconder atrás de uma porta fechada e juntar os nove desenhos. O jogo abre direto no menu, que tem a cor do traje do personagem (10 opções, mais a aparência de cada chefe vencido), escolha de 1ª ou 3ª pessoa, três arquivos de save, galeria e configurações. Vultos aparecem de vez em quando (dá para desligar em Opções > Conforto).
 
 ## Jogar no celular
-Abra o link no Chrome ou no Safari, toque em **Jogar** e jogue com o joystick (esquerda) e arrastando na direita para olhar. O jogo tenta ficar em tela cheia e deitado. Para instalar como app: menu do navegador > *Adicionar à tela inicial*. Depois da primeira visita ele abre mesmo sem internet. Os botões e o tamanho deles ficam em Opções > Controles.
+Abra o link no Chrome ou no Safari, toque em **Jogar** e jogue com o joystick (esquerda) e arrastando na direita para olhar. O jogo tenta ficar em tela cheia e deitado. Para instalar como app: menu do navegador > *Adicionar à tela inicial*. Depois da primeira visita ele abre mesmo sem internet. O tamanho, o lugar dos botões e a sensibilidade ficam em Opções > Controles. Se o celular travar, escolha a qualidade **Mínima** em Opções > Vídeo.
 
 ## Jogar em dupla
 Cada um no seu aparelho. No menu, **Jogar em dupla**: um toca em *Criar sala* e passa o código de 5 letras (ou manda o convite); o outro digita o código e entra. Melhor com os dois no mesmo Wi-Fi. Os dois precisam de internet para se encontrar.

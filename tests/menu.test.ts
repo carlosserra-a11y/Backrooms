@@ -39,7 +39,7 @@ describe('resumo de um arquivo no menu', () => {
   });
 
   test('andar desconhecido no save não quebra o menu', () => {
-    for (const id of ['constructor', 'nostalgia', 'nada']) {
+    for (const id of ['constructor', 'softdream', 'nada']) {
       expect(resumoDoArquivo({ ...savePadrao(), andar: { id, estado: null } }).vazio).toBe(true);
     }
   });
@@ -50,7 +50,7 @@ describe('resumo de um arquivo no menu', () => {
   });
 
   test('venceu tudo que existe', () => {
-    const save = { ...savePadrao(), concluidos: ['dreamcore', 'backroom', 'poolroom', 'liminal', 'kidcore'], tempo: 60 };
+    const save = { ...savePadrao(), concluidos: ['dreamcore', 'backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia', 'surreal'], tempo: 60 };
     expect(resumoDoArquivo(save)).toEqual({ vazio: false, vencido: true, titulo: 'Todos os andares vencidos', detalhe: '1 min' });
   });
 
@@ -129,6 +129,7 @@ describe('telas do menu', () => {
       arquivoAtual: () => 1,
       resumo: () => resumoDoArquivo(save),
       semSave: () => false,
+      vencidos: () => new Set(save.concluidos),
       ensinarIcone: () => false,
       podeDupla: () => true,
       toque: () => false,
@@ -192,11 +193,21 @@ describe('telas do menu', () => {
     m.clicar('Azul');
     expect(m.opcoes()).toMatchObject({ traje: 'azul', fov: 88 });
     expect(m.chamadas).toEqual(['ver 0 amarelo', 'ver 0 azul']);
-    expect(m.texto()).toContain('Traje: Azul');
+    expect(m.texto()).toContain('Usando: Azul');
     expect(m.cores().filter((c) => c.atributos.get('aria-pressed') === 'true').map((c) => c.atributos.get('aria-label'))).toEqual(['Azul']);
     m.clicar('Voltar');
     expect(m.chamadas.at(-1)).toBe('sair');
     expect(m.texto()).toContain('Escolher andar');
+  });
+
+  test('vencer um andar libera a aparência do chefe; as outras ficam trancadas', () => {
+    const m = montar({ ...savePadrao(), concluidos: ['dreamcore'] });
+    m.clicar('Personagem');
+    expect(m.texto()).toContain('??? · vença o andar 2');
+    expect(m.texto()).not.toContain('O Zumbido');
+    m.clicar('O Vizinho');
+    expect(m.opcoes().traje).toBe('chefe-dreamcore');
+    expect(m.texto()).toContain('Usando: O Vizinho');
   });
 
   test('a seta leva o foco para a cor vizinha', () => {
@@ -210,7 +221,7 @@ describe('telas do menu', () => {
     const m = montar();
     m.clicar('Jogar');
     expect(m.texto()).toContain('Amarelo');
-    m.clicar('Trocar cor');
+    m.clicar('Trocar');
     m.clicar('Verde');
     m.clicar('Voltar');
     expect(m.texto()).toContain('Antes de entrar');
@@ -225,7 +236,7 @@ describe('telas do menu', () => {
       m.clicar('Próxima');
       return tem;
     });
-    expect(avisos).toEqual([false, false, false, false, false, false, true]);
+    expect(avisos).toEqual([false, false, false, false, false, false, false]);
   });
 
   test('trocar de andar com partida no meio pede confirmação', () => {
@@ -240,8 +251,8 @@ describe('telas do menu', () => {
 
   test('o fim aponta o primeiro andar que ainda não existe', () => {
     const m = montar();
-    m.telas.fim('Andar 5');
-    expect(m.texto()).toContain('Andar 5 vencido');
-    expect(m.texto()).toContain('andar 6, Nostalgia Core');
+    m.telas.fim('Andar 7');
+    expect(m.texto()).toContain('Andar 7 vencido');
+    expect(m.texto()).toContain('andar 8, Soft Dream Core');
   });
 });

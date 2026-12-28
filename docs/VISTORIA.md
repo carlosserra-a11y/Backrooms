@@ -101,6 +101,25 @@ Itens novos, ainda sem conferir.
 - [ ] Nenhum logotipo, nome, criatura ou cena do filme aparece no andar.
 - [ ] Dentro do orçamento: até 300 draw calls e 500 mil triângulos.
 
+## Andares 6 e 7
+- [x] Um robô termina o andar em 8 partidas sorteadas usando só o objetivo da tela (teste automático).
+- [x] Tudo que importa se alcança a pé, e a entidade chega aos lugares do ritual (teste automático).
+- [x] Todo recado está inteiro numa parede, sem cair em porta ou janela (teste automático).
+- [x] O número de luzes nunca muda, para não travar ao trocar de cômodo (teste automático).
+- [x] Andar 6: errar o lugar de um objeto não trava o andar; ele continua podendo ser pego.
+- [x] Andar 7: paredes, árvores e a sombra das cadeiras cortam o olhar; depois de prender ele dá descanso.
+- [x] Andar 7: o raio só segue depois do espelho certo, e a seta aponta para onde ele deve ir.
+- [x] Em dupla, espelho travado não destrava por pacote atrasado.
+- [x] Uma conta estourada num ponto da tela não apaga a imagem inteira (o brilho filtra o valor).
+- [x] Conferidos em imagem: manhã, tarde, noite, 3ª pessoa, Sala dos Fundos e tela de celular.
+- [ ] Ouvir as músicas e os sons novos com fones (só o usuário consegue).
+- [ ] Jogar os dois inteiros num celular de verdade (só o usuário consegue).
+
+## Aparências e opções novas
+- [x] Aparência de chefe só aparece depois de vencer o andar; escolha inválida volta ao traje.
+- [x] Correr com o joystick funciona junto com o botão Correr (teste automático).
+- [x] Lugar dos botões, sensibilidade e qualidade ficam gravados.
+
 ## Vultos lentos
 - [ ] A maioria é lenta; o que passa correndo é raro.
 - [ ] Os lentos surgem só atrás de árvore, pilar ou porta, nunca no meio do nada.

@@ -3,6 +3,8 @@ import { lerEstado2, TOTAL_DE_RECADOS } from '../floors/backroom/estado';
 import { CASAS } from '../floors/dreamcore/casas';
 import { lerEstado } from '../floors/dreamcore/estado';
 import { lerEstado5, TOTAL_DE_BALOES } from '../floors/kidcore/estado';
+import { lerEstado6, TOTAL_DE_OBJETOS } from '../floors/nostalgia/estado';
+import { espelhosCertos, lerEstado7, TOTAL_DE_ESPELHOS } from '../floors/surreal/estado';
 import { lerEstado4, TOTAL_DE_FOTOS } from '../floors/liminal/estado';
 import { lerEstado3 } from '../floors/poolroom/estado';
 import { andarPendente, andarPorId, numeroDoAndar } from '../floors/registro';
@@ -47,6 +49,14 @@ const PROGRESSO: Record<string, (estado: unknown) => string> = {
   kidcore(bruto) {
     const e = lerEstado5(bruto);
     return `balões ${e.estourados}/${TOTAL_DE_BALOES} · pistas ${e.pistas.length}/3`;
+  },
+  nostalgia(bruto) {
+    const e = lerEstado6(bruto);
+    return `objetos ${e.postos.filter(Boolean).length}/${TOTAL_DE_OBJETOS} · pistas ${e.pistas.length}/3`;
+  },
+  surreal(bruto) {
+    const e = lerEstado7(bruto);
+    return `espelhos ${espelhosCertos(e)}/${TOTAL_DE_ESPELHOS} · pistas ${e.pistas.length}/3`;
   },
 };
 

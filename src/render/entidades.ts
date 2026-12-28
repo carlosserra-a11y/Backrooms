@@ -4,6 +4,8 @@ import { capsula, cone, enrugar, esfera, grupoEm, luminoso, osso, torneado } fro
 import { banhista } from './afogado';
 import { animador } from './animador';
 import { vizinho, zumbido } from './chefes';
+import { quemChama } from './mae';
+import { olhoQueCaminha } from './olheiro';
 import { passageiro } from './viajante';
 import { braco, dentes, espasmo, farrapos, garra } from './partes';
 import { bloco, fosco, malha, sombraDeContato } from './malhas';
@@ -24,67 +26,6 @@ export interface Modelo {
   rosto?: THREE.Object3D;
   /** Mostra o pior de uma vez, sem esperar a animação. */
   escancarar?(): void;
-}
-
-/** 6. Quem Chama Para o Jantar: avental, coque e um rosto que é só a boca chamando. */
-function quemChama(): Modelo {
-  const vestido = fosco('#5a3b3a', { roughness: 1 });
-  const pele = fosco('#6e5750', { roughness: 0.8 });
-  const breu = fosco('#000000');
-  const saia = torneado([[0.55, 0.02], [0.4, 0.45], [0.17, 1.15], [0.27, 1.55], [0.18, 1.72], [0.05, 1.76]], vestido);
-  const boca = esfera(0.09, breu, 0, -0.06, -0.17);
-  enrugar(saia, 0.045, 17);
-  const vistas = [-0.07, 0.07].map((x) => esfera(0.022, luminoso('#ffe9c4', 1.8), x, 0.05, -0.185));
-  const cabeca = grupoEm(0, 1.98, 0, esfera(0.2, pele), esfera(0.11, breu, 0, 0.19, 0.1), boca, ...vistas, grupoEm(0, -0.01, -0.235, dentes(0.11, 6, true, fosco('#d8cdbd'), 12)));
-  const colher = grupoEm(0, -0.1, 0, capsula(0.02, 0.8, fosco('#8b8f98', { metalness: 0.9, roughness: 0.3 }), 0, -0.45, 0), esfera(0.11, fosco('#8b8f98', { metalness: 0.9, roughness: 0.3 }), 0, -0.92, 0));
-  const bracos = [-1, 1].map((lado) => braco(lado, 0.3, 1.6, 0.78, pele, lado > 0 ? colher : garra(pele, breu, 1.25)));
-  const avental = bloco(0.34, 0.75, 0.04, fosco('#cfc4ae'), 0, 0.85, -0.31);
-  avental.rotation.x = 0.17;
-  const grupo = grupoEm(0, 0, 0, saia, avental, cabeca, ...bracos.map((b) => b.ombro));
-  return {
-    grupo,
-    animar(tempo, agitacao) {
-      const chamando = Math.max(0, Math.sin(tempo * 1.2));
-      boca.scale.set(1, 1 + chamando * 1.6 + agitacao, 1);
-      cabeca.rotation.z = -0.3 + espasmo(tempo, 6) * 0.3;
-      bracos[0]!.ombro.rotation.x = 0.4 + chamando * 1.1 + agitacao * 0.4;
-      bracos[0]!.antebraco.rotation.x = 0.5 + chamando * 0.6;
-    },
-  };
-}
-
-/** 7. O Olho que Caminha: um olho úmido sobre quatro pernas finas demais. */
-function olhoQueCaminha(): Modelo {
-  const perna = fosco('#d8d2c4', { roughness: 0.4 });
-  const globo = esfera(0.55, fosco('#ece2d8', { roughness: 0.12 }));
-  const iris = esfera(0.27, fosco('#7a1420', { roughness: 0.15, emissive: '#3a0008' }), 0, 0, -0.36);
-  const pupila = esfera(0.14, fosco('#000000', { roughness: 0.05 }), 0, 0, -0.55);
-  pupila.scale.set(0.45, 1.2, 0.6);
-  const olho = grupoEm(0, 2.5, 0, globo, iris, pupila);
-  const pernas = [0, 1, 2, 3].map((i) => {
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const baixo = grupoEm(0, -1.05, 0, osso(2.05, 0.05, 0.008, perna));
-    const cima = grupoEm(0, 0, 0, osso(1.05, 0.08, 0.05, perna), baixo);
-    const eixo = grupoEm(Math.sin(a) * 0.3, 2.3, Math.cos(a) * 0.3, cima);
-    eixo.rotation.y = a;
-    cima.rotation.x = -1.35;
-    baixo.rotation.x = 1.2;
-    return { cima, baixo };
-  });
-  const grupo = grupoEm(0, 0, 0, olho, ...pernas.map((p) => p.cima.parent!));
-  return {
-    grupo,
-    animar(tempo, agitacao) {
-      olho.position.y = 2.5 + Math.sin(tempo * 1.7) * 0.08;
-      olho.rotation.y = Math.sin(tempo * 0.6) * 0.35 * (1 - agitacao) + espasmo(tempo, 2) * 0.3;
-      pupila.scale.set(0.45 + agitacao * 0.5, 1.2, 0.6);
-      pernas.forEach(({ cima, baixo }, i) => {
-        const s = Math.max(0, Math.sin(tempo * (2 + agitacao * 5) + i * Math.PI * 0.5));
-        cima.rotation.x = -1.35 - s * 0.25;
-        baixo.rotation.x = 1.2 + s * 0.3;
-      });
-    },
-  };
 }
 
 /** 8. O Sono: uma nuvem pálida cheia de olhos fechados e mãos que procuram. */

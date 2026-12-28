@@ -23,7 +23,7 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
   let eixosDeToque: VetorDeMovimento = { frente: 0, lado: 0, correr: false };
   let agacharDeToque = false;
   let pularDeToque = false;
-  /** Corre sozinho para a frente; quem joga só guia com a visão. */
+  /** Corre sozinho para a frente; quem joga guia com a visão ou com o analógico. */
   let corridaSolta = false;
   /** Um toque rápido cabe entre dois quadros: fica guardado até ser lido. */
   let pulo = false;
@@ -106,11 +106,13 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
     },
     intencao(): Intencao {
       const pular = pulo || teclas.has('Space') || pularDeToque;
+      // Correndo sozinho, o analógico manda na direção; soltou, volta a correr em frente.
+      const guiando = corridaSolta ? Math.hypot(eixosDeToque.frente, eixosDeToque.lado) : 0;
       pulo = false;
       return {
       pular,
-      frente: corridaSolta ? 1 : somar(eixo(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), eixosDeToque.frente),
-      lado: somar(eixo(['KeyD'], ['KeyA']), eixosDeToque.lado),
+      frente: guiando ? eixosDeToque.frente / guiando : corridaSolta ? 1 : somar(eixo(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), eixosDeToque.frente),
+      lado: guiando ? eixosDeToque.lado / guiando : somar(eixo(['KeyD'], ['KeyA']), eixosDeToque.lado),
       correr: teclas.has('ShiftLeft') || teclas.has('ShiftRight') || eixosDeToque.correr || corridaSolta,
       agachar: teclas.has('KeyC') || agacharDeToque,
       };

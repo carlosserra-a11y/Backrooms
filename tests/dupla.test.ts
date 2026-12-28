@@ -8,6 +8,8 @@ import { Andar2 } from '../src/floors/backroom/regras';
 import { Andar3 } from '../src/floors/poolroom/regras';
 import { Andar4 } from '../src/floors/liminal/regras';
 import { Andar5 } from '../src/floors/kidcore/regras';
+import { Andar6 } from '../src/floors/nostalgia/regras';
+import { Andar7 } from '../src/floors/surreal/regras';
 import type { AndarSim, Evento } from '../src/floors/tipos';
 import { criarDupla, lerEntidade } from '../src/rede/dupla';
 import { lerMensagem, limparCodigo, type Mensagem } from '../src/rede/ligacao';
@@ -19,6 +21,8 @@ const FABRICAS = {
   poolroom: (s: unknown, n: number) => new Andar3(criarRng(n), s),
   liminal: (s: unknown, n: number) => new Andar4(criarRng(n), s),
   kidcore: (s: unknown, n: number) => new Andar5(criarRng(n), s),
+  nostalgia: (s: unknown, n: number) => new Andar6(criarRng(n), s),
+  surreal: (s: unknown, n: number) => new Andar7(criarRng(n), s),
 } as const;
 type Id = keyof typeof FABRICAS;
 const IDS = Object.keys(FABRICAS) as Id[];

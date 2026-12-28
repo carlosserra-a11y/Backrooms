@@ -71,6 +71,11 @@ const noCaminho = (p: Vec2): boolean =>
 
 const AREAS_DAS_CASAS = [...CASAS.map((c) => ({ ...c.centro, mx: 4.7, mz: 4.2 })), { ...PONTOS.centroCasa, mx: 5.4, mz: 4.9 }];
 
+/** Espelho d'água na beira da trilha. */
+export const LAGOA = { x: 11.5, z: 10, raio: 2.5 } as const;
+/** Varal de lençóis, no gramado da esquerda. */
+export const VARAL = { x: -18, z: 19, meia: 2.4 } as const;
+
 /** Onde pode nascer grama e flor: fora das casas e das trilhas. */
 export function terrenoLivre(p: Vec2): boolean {
   const naCasa = AREAS_DAS_CASAS.some(
@@ -79,7 +84,7 @@ export function terrenoLivre(p: Vec2): boolean {
   const naTrilha = CAMINHOS.some(({ largura, pontos }) =>
     pontos.slice(1).some((b, i) => distanciaAoTrecho(p, pontos[i]!, b) < largura / 2 + 0.45),
   );
-  return !naCasa && !naTrilha;
+  return !naCasa && !naTrilha && dist(p, LAGOA) > LAGOA.raio + 0.15;
 }
 
 const pertoDeConstrucao = (p: Vec2): boolean =>
@@ -128,6 +133,7 @@ export const CAIXAS_FIXAS: readonly Caixa[] = [
   caixa(ESCORREGADOR.x - 0.4, ESCORREGADOR.z - 1.6, ESCORREGADOR.x + 0.4, ESCORREGADOR.z + 2, 1),
   caixa(GANGORRA.x - 0.2, GANGORRA.z - 1.4, GANGORRA.x + 0.2, GANGORRA.z + 1.4, 0.5),
   ...POSTES.map(({ x, z }) => caixa(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 3)),
+  ...[-1, 1].map((s) => caixa(VARAL.x + s * VARAL.meia - 0.08, VARAL.z - 0.08, VARAL.x + s * VARAL.meia + 0.08, VARAL.z + 0.08, 2.2)),
   caixa(-3.15, 28, -2.85, 40, 1.1),
   caixa(2.85, 28, 3.15, 40, 1.1),
   caixa(-0.3, 30.7, 0.3, 31.3, 1),

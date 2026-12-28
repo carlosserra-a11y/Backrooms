@@ -95,9 +95,11 @@ function luzes(scene: THREE.Scene, hora: LuzDaHora) {
   const ceu = new THREE.HemisphereLight('#d6d8f4', '#8f8068', 0.5);
   scene.add(sol, sol.target, rebatida, ceu);
   const nevoa = scene.fog as THREE.Fog;
-  return (x: number, z: number): void => {
+  return (x: number, z: number, tempo: number): void => {
     sol.color.copy(hora.astro);
-    sol.intensity = hora.forca;
+    // Nuvens passam na frente do sol: a vila inteira escurece e clareia devagar.
+    const nuvem = 0.5 + 0.5 * Math.sin(tempo * 0.11) * Math.sin(tempo * 0.047 + 1);
+    sol.intensity = hora.forca * (1 - 0.32 * nuvem * nuvem);
     ceu.color.copy(hora.ceuEmbaixo);
     ceu.groundColor.copy(hora.chao);
     ceu.intensity = hora.ambiente;
@@ -121,7 +123,7 @@ export function* montarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje:
   yield;
   const recados = criarRecados();
   yield;
-  const protagonista = comCorpo ? criarProtagonista(traje) : semVestir(() => criarProtagonista(traje));
+  const protagonista = comCorpo ? criarProtagonista(traje) : semVestir(() => criarProtagonista());
   yield;
   const vizinho = criarVizinho();
   yield;
@@ -149,7 +151,7 @@ export function* montarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje:
       mostrarLugar();
       mundo.atualizar(dt, tempo, camera, andar);
       // O menu tem a noite dele, montada em `anoitecer`.
-      if (!andar.noite) seguirSombra(andar.jogador.pos.x, andar.jogador.pos.z);
+      if (!andar.noite) seguirSombra(andar.jogador.pos.x, andar.jogador.pos.z, tempo);
       casas.atualizar(dt, tempo, andar, camera);
       fundos.atualizar(tempo);
       recados.atualizar(tempo, andar);

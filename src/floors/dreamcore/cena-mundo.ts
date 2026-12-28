@@ -173,8 +173,8 @@ export function* criarMundo() {
     reflexo: ceu.reflexo,
     luz: ceu.luz,
     atualizar(dt: number, tempo: number, camera: THREE.Camera, estado: EstadoDoCeu): void {
-      planta.atualizar(tempo, camera);
       ceu.atualizar(dt, tempo, camera, estado);
+      planta.atualizar(tempo, camera, ceu.luz.noite, ceu.luz.astro);
       sonho.atualizar(dt, tempo, camera, ceu.luz.noite, ceu.luz.astro);
     },
   };

@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { criarRng } from '../../core/rng';
-import { criarObra } from '../../render/obra';
-import { ramo } from '../../render/superficies';
-import { ARVORES, terrenoLivre } from './layout';
+import { VENTO } from '../../render/arvore';
+import { criarJardim } from './cena-jardim';
+import { terrenoLivre } from './layout';
 
 /** Lado do quadrado de grama que acompanha a câmera, em metros. */
 const TAPETE = 26;
@@ -11,16 +11,12 @@ const MEIO_MAPA = 40;
 /** Mudas do nível baixo ao ultra. */
 const MUDAS = [2400, 4500, 7500, 12000] as const;
 
-const VENTO = /* glsl */ `
-  float vento(vec2 p, float t) { return sin(t * 1.6 + p.x * 0.55 + p.y * 0.4) * 0.6 + sin(t * 3.7 + p.x * 1.9 - p.y * 1.3) * 0.25; }
-`;
-
 /** Mapa de onde a grama pode crescer: branco = livre, preto = casa ou trilha. */
-function mascaraDoTerreno(): THREE.DataTexture {
+function mascaraDoTerreno(podeCrescer: (p: { x: number; z: number }) => boolean): THREE.DataTexture {
   const lado = 256;
   const dados = new Uint8Array(lado * lado);
   const metro = (i: number): number => ((i + 0.5) / lado) * MEIO_MAPA * 2 - MEIO_MAPA;
-  const livre = (i: number, j: number): number => (terrenoLivre({ x: metro(i), z: metro(j) }) ? 255 : 0);
+  const livre = (i: number, j: number): number => (podeCrescer({ x: metro(i), z: metro(j) }) ? 255 : 0);
   // Casas e trilhas são bem maiores que um bloco: com os quatro cantos iguais, o miolo é igual.
   const passo = 4;
   const n = lado / passo + 1;
@@ -68,12 +64,12 @@ export function tufo(): THREE.BufferGeometry {
 }
 
 /** Face de trás iluminada como a da frente (folhas finas deixam a luz passar). */
-const semVerso = (fragmento: string): string =>
+export const semVerso = (fragmento: string): string =>
   fragmento.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);\nnonPerturbedNormal = normal;');
 
 /** Grama densa só em volta da câmera: a mesma muda reaparece do outro lado quando você anda. */
-function relva() {
-  const u = { tempo: { value: 0 }, centro: { value: new THREE.Vector2() }, mascara: { value: mascaraDoTerreno() } };
+export function relva(podeCrescer: (p: { x: number; z: number }) => boolean, verdes: readonly string[] = ['#6f9443', '#5b8439', '#7f9f4a', '#668d40', '#8f9850'], altura = 1, mudas: readonly number[] = MUDAS) {
+  const u = { tempo: { value: 0 }, centro: { value: new THREE.Vector2() }, mascara: { value: mascaraDoTerreno(podeCrescer) } };
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: THREE.DoubleSide, envMapIntensity: 0.8 });
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, u);
@@ -106,13 +102,12 @@ function relva() {
       );
     shader.fragmentShader = semVerso(shader.fragmentShader);
   };
-  const total = MUDAS[3];
+  const total = mudas[3]!;
   const malha = new THREE.InstancedMesh(tufo(), material, total);
   const rng = criarRng(61);
   const [matriz, cor, giro, eixo] = [new THREE.Matrix4(), new THREE.Color(), new THREE.Quaternion(), new THREE.Vector3(0, 1, 0)];
-  const verdes = ['#6f9443', '#5b8439', '#7f9f4a', '#668d40', '#8f9850'];
   for (let i = 0; i < total; i++) {
-    const tamanho = 0.7 + rng() * 0.75;
+    const tamanho = (0.7 + rng() * 0.75) * altura;
     giro.setFromAxisAngle(eixo, rng() * Math.PI * 2);
     matriz.compose(new THREE.Vector3(rng() * TAPETE, 0, rng() * TAPETE), giro, new THREE.Vector3(tamanho, tamanho * (0.8 + rng() * 0.5), tamanho));
     malha.setMatrixAt(i, matriz);
@@ -120,7 +115,7 @@ function relva() {
   }
   malha.frustumCulled = false;
   malha.receiveShadow = true;
-  malha.userData.porQualidade = MUDAS;
+  malha.userData.porQualidade = mudas;
   return {
     malha,
     atualizar(tempo: number, camera: THREE.Camera): void {
@@ -144,10 +139,10 @@ function flores(): THREE.InstancedMesh {
   };
   pecas.push(tingir(new THREE.CylinderGeometry(0.004, 0.006, 0.2, 3, 1, true).translate(0, 0.1, 0), '#4d7a35'));
   for (let i = 0; i < 6; i++) {
-    const petala = new THREE.CircleGeometry(0.024, 5).scale(1.5, 0.75, 1).translate(0.034, 0, 0).rotateX(-Math.PI / 2).rotateZ(0.3);
+    const petala = new THREE.CircleGeometry(0.024, 4).scale(1.5, 0.75, 1).translate(0.034, 0, 0).rotateX(-Math.PI / 2).rotateZ(0.3);
     pecas.push(tingir(petala.rotateY((i / 6) * Math.PI * 2).translate(0, 0.2, 0), '#ffffff'));
   }
-  pecas.push(tingir(new THREE.SphereGeometry(0.016, 5, 3).scale(1, 0.6, 1).translate(0, 0.205, 0), '#e8b030'));
+  pecas.push(tingir(new THREE.OctahedronGeometry(0.016).scale(1, 0.6, 1).translate(0, 0.205, 0), '#e8b030'));
   const geometria = mergeGeometries(pecas);
   pecas.forEach((g) => g.dispose());
 
@@ -173,109 +168,18 @@ function flores(): THREE.InstancedMesh {
   return malha;
 }
 
-/**
- * Árvores floridas (cerejeira, jacarandá, bordo): tronco com galhos e a copa
- * feita de ramos de folhas, com luz redonda como a de uma copa inteira.
- */
-function arvores() {
-  const rng = criarRng(31);
-  const copas = [
-    ['#e8a3b8', '#f3c3d0', '#d98ba6'],
-    ['#b3a0cc', '#c9b8de', '#a08cbc'],
-    ['#7d9c5a', '#93ad68', '#6a8a4e'],
-    ['#d99a5e', '#e6b377', '#c4804a'],
-  ];
-  const obra = criarObra();
-  const cartas: { matriz: THREE.Matrix4; cor: THREE.Color; normal: THREE.Vector3 }[] = [];
-  const cima = new THREE.Vector3(0, 0, 1);
-  for (const { x, z, tamanho } of ARVORES) {
-    const c = obra.em(x, z);
-    const inicio = rng() * Math.PI * 2;
-    const tons = copas[Math.floor(rng() * copas.length)]!;
-    const forquilha = 1.9 + rng() * 0.5;
-    c.cil(0.13 * tamanho, 0.23 * tamanho, forquilha, '#b7a596', 0, forquilha / 2, 0, 'casca');
-    c.cil(0.22 * tamanho, 0.36 * tamanho, 0.28, '#a39284', 0, 0.12, 0, 'casca');
-    const blocos: THREE.Vector4[] = [];
-    const galhos = 5;
-    for (let g = 0; g < galhos; g++) {
-      const volta = inicio + (g / galhos) * Math.PI * 2 + rng() * 0.7;
-      const [abre, longo] = [0.42 + rng() * 0.35, (1.5 + rng() * 0.6) * tamanho];
-      const direcao = new THREE.Vector3(Math.cos(volta) * Math.sin(abre), Math.cos(abre), Math.sin(volta) * Math.sin(abre));
-      const euler = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), direcao));
-      const meio = direcao.clone().multiplyScalar(longo / 2);
-      c.cil(0.035 * tamanho, 0.09 * tamanho, longo, '#a89788', meio.x, forquilha - 0.1 + meio.y, meio.z, 'casca', [euler.x, euler.y, euler.z]);
-      const ponta = direcao.multiplyScalar(longo);
-      blocos.push(new THREE.Vector4(ponta.x, forquilha + ponta.y + 0.35 * tamanho, ponta.z, (0.85 + rng() * 0.3) * tamanho));
-    }
-    blocos.push(new THREE.Vector4(0, forquilha + 2.25 * tamanho, 0, 1.05 * tamanho));
-    const centro = new THREE.Vector3(0, forquilha + 1.2 * tamanho, 0);
-    for (const b of blocos) {
-      for (let i = 0; i < 38; i++) {
-        const d = new THREE.Vector3(rng() - 0.5, (rng() - 0.42) * 0.85, rng() - 0.5).normalize();
-        const p = d.clone().multiplyScalar(b.w * (0.45 + rng() * 0.55)).add(new THREE.Vector3(b.x, b.y, b.z));
-        const giro = new THREE.Quaternion()
-          .setFromUnitVectors(cima, d.clone().add(new THREE.Vector3(rng() - 0.5, rng() - 0.5, rng() - 0.5)).normalize())
-          .multiply(new THREE.Quaternion().setFromAxisAngle(cima, rng() * 6.28));
-        const lado = (0.6 + rng() * 0.35) * tamanho;
-        const normal = p.clone().sub(centro).normalize().lerp(d, 0.45).normalize();
-        // Miolo e parte de baixo mais escuros: é a sombra da própria copa.
-        const fundo = THREE.MathUtils.clamp(p.distanceTo(new THREE.Vector3(b.x, b.y, b.z)) / b.w, 0.4, 1);
-        const cor = new THREE.Color(tons[Math.floor(rng() * tons.length)]!).multiplyScalar((0.6 + 0.4 * fundo) * (0.86 + 0.22 * normal.y) * (0.92 + rng() * 0.16));
-        const mundo = p.clone().add(new THREE.Vector3(x, 0, z));
-        cartas.push({ matriz: new THREE.Matrix4().compose(mundo, giro, new THREE.Vector3(lado, lado, lado)), cor, normal });
-      }
-    }
-  }
-
-  // Embaralhadas: nas qualidades baixas todas as copas perdem folhas por igual.
-  for (let i = cartas.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [cartas[i], cartas[j]] = [cartas[j]!, cartas[i]!];
-  }
-  const tempo = { value: 0 };
-  const material = new THREE.MeshStandardMaterial({ map: ramo(), alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.85, envMapIntensity: 1.1 });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.tempo = tempo;
-    shader.vertexShader = `uniform float tempo;\nattribute vec3 normalDaCopa;\n${VENTO}\n${shader.vertexShader}`
-      .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal = normalMatrix * normalDaCopa;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.xy += vec2(0.05, 0.035) * vento(instanceMatrix[3].xz + position.xy, tempo);');
-    // Carta vista de perfil vira fiapo: some antes disso.
-    shader.fragmentShader = semVerso(shader.fragmentShader).replace(
-      '#include <alphatest_fragment>',
-      `#include <alphatest_fragment>
-      vec3 rumo = normalize(vViewPosition);
-      if (abs(dot(rumo, normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))))) < 0.22) discard;`,
-    );
-  };
-  const folhagem = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), material, cartas.length);
-  const normais = new Float32Array(cartas.length * 3);
-  cartas.forEach(({ matriz, cor, normal }, i) => {
-    folhagem.setMatrixAt(i, matriz);
-    folhagem.setColorAt(i, cor);
-    normal.toArray(normais, i * 3);
-  });
-  folhagem.geometry.setAttribute('normalDaCopa', new THREE.InstancedBufferAttribute(normais, 3));
-  folhagem.userData.porQualidade = [0.55, 0.75, 1, 1].map((parte) => Math.floor(cartas.length * parte));
-  folhagem.castShadow = true;
-  folhagem.receiveShadow = true;
-  folhagem.frustumCulled = false;
-  const grupo = new THREE.Group();
-  grupo.add(obra.construir(), folhagem);
-  return { grupo, atualizar: (t: number) => void (tempo.value = t) };
-}
-
 export function* criarVegetacao() {
-  const grama = relva();
+  const grama = relva(terrenoLivre);
   yield;
-  const copas = arvores();
+  const jardim = yield* criarJardim(tufo());
   yield;
   const grupo = new THREE.Group();
-  grupo.add(grama.malha, flores(), copas.grupo);
+  grupo.add(grama.malha, flores(), jardim.grupo);
   return {
     grupo,
-    atualizar(tempo: number, camera: THREE.Camera): void {
+    atualizar(tempo: number, camera: THREE.Camera, noite: number, astro: THREE.Color): void {
       grama.atualizar(tempo, camera);
-      copas.atualizar(tempo);
+      jardim.atualizar(tempo, camera, noite, astro);
     },
   };
 }

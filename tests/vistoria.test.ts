@@ -122,6 +122,7 @@ vi.mock('../src/render/renderizador', () => ({
     desenhar = desenhar;
     usarCena(): void {}
     definirQualidade(): void {}
+    definirNitidez(): void {}
     definirFov(): void {}
     fotografar = (): Promise<null> => Promise.resolve(null);
   },
@@ -251,19 +252,30 @@ describe('passagem de andar', () => {
     expect(jogo.salvo()).toMatchObject({ concluidos: [...antes, 'liminal'], andar: { id: 'kidcore' } });
   });
 
-  test('vencer o último andar que existe mostra o fim e não trava', async () => {
+  test('vencer o andar 5 leva ao 6, e o 6 ao 7', async () => {
     const antes = ['dreamcore', 'backroom', 'poolroom', 'liminal'];
-    const jogo = await ligarJogo({ ...savePadrao(), concluidos: antes, andar: { id: 'kidcore', estado: VENCIDO } });
+    for (const [id, seguinte] of [['kidcore', 'nostalgia'], ['nostalgia', 'surreal']] as const) {
+      const jogo = await ligarJogo({ ...savePadrao(), concluidos: [...antes], andar: { id, estado: VENCIDO } });
+      jogo.clicar('Continuar');
+      sairDoAndar(jogo);
+      expect(jogo.sim().id).toBe(seguinte);
+      antes.push(id);
+    }
+  });
+
+  test('vencer o último andar que existe mostra o fim e não trava', async () => {
+    const antes = ['dreamcore', 'backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia'];
+    const jogo = await ligarJogo({ ...savePadrao(), concluidos: antes, andar: { id: 'surreal', estado: VENCIDO } });
     jogo.clicar('Continuar');
     sairDoAndar(jogo);
     expect(jogo.estado()).toBe('fim');
-    expect(jogo.salvo()).toMatchObject({ concluidos: [...antes, 'kidcore'], andar: null });
+    expect(jogo.salvo()).toMatchObject({ concluidos: [...antes, 'surreal'], andar: null });
     jogo.clicar('Voltar ao menu');
     expect(jogo.estado()).toBe('menu');
   });
 
   test('save apontando para um andar que ainda não existe não quebra', async () => {
-    const save = { ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'nostalgia', estado: {} } };
+    const save = { ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'softdream', estado: {} } };
     expect(resumoDoArquivo(save).titulo).toContain('Andar 2');
     const jogo = await ligarJogo(save);
     jogo.clicar('Continuar');

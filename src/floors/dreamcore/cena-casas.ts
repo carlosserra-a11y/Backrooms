@@ -227,7 +227,7 @@ function interior(c: Canto, ambiente: Ambiente, { largura, fundo, espessura, vao
 }
 
 /** Madeira ganha veio e tecido ganha trama, sem cada móvel precisar pedir. */
-function comMaterialDeVerdade(c: Canto, { madeira: pau, tecido: pano }: Paleta): Canto {
+export function comMaterialDeVerdade(c: Canto, { madeira: pau, tecido: pano }: Paleta): Canto {
   const balde = (cor: THREE.ColorRepresentation, pedido?: Balde): Balde | undefined =>
     pedido ?? (cor === pau ? 'madeira' : cor === pano ? 'estofado' : undefined);
   return {

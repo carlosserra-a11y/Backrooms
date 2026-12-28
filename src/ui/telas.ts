@@ -1,11 +1,11 @@
-import { CORES_DO_TRAJE, hexDoTraje } from '../core/traje';
+import { APARENCIAS_DE_CHEFE, CORES_DO_TRAJE, hexDoTraje, nomeDoTraje, type CorDoTraje } from '../core/traje';
 import { ARQUIVOS, type Arquivo, type Opcoes } from '../core/save';
 import { ANDARES, andarPorId, numeroDoAndar } from '../floors/registro';
 import type { PaginaDoDiario } from '../floors/tipos';
 import { FICHAS } from '../app/galeria';
 import { limparCodigo, TAMANHO_DO_CODIGO } from '../rede/ligacao';
 import { botao, el, vizinhoNaGrade } from './dom';
-import { painelDeOpcoes } from './opcoes';
+import { ABA_DE_CONTROLES, painelDeOpcoes } from './opcoes';
 import { confirmaApagar, type Resumo } from './resumo';
 
 export interface AcoesDeMenu {
@@ -24,8 +24,12 @@ export interface AcoesDeMenu {
   verEntidade(indice: number): void;
   opcoes(): Opcoes;
   mudarOpcoes(o: Opcoes): void;
+  /** Abre o modo de arrastar os botões da tela; ao terminar, volta para onde estava. */
+  arrumarBotoes(aoTerminar: () => void): void;
   /** O navegador recusou gravar: o progresso não fica. */
   semSave(): boolean;
+  /** Andares já vencidos em qualquer arquivo deste aparelho: cada um libera a aparência do seu chefe. */
+  vencidos(): ReadonlySet<string>;
   /** Os botões na tela estão ligados (celular). */
   toque(): boolean;
   /** Este navegador sabe se ligar a outro. */
@@ -218,8 +222,6 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     ]);
   }
 
-  const corAtual = () => CORES_DO_TRAJE.find((c) => c.id === acoes.opcoes().traje)!;
-
   /** Escolher a cor do traje, com o personagem no palco. `depois` abre outra tela por cima do menu ao voltar. */
   function personagem(depois?: () => void): void {
     const nome = el('p', 'cor-atual');
@@ -238,13 +240,22 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       });
       return b;
     });
+    const vencidos = acoes.vencidos();
+    const chefes = APARENCIAS_DE_CHEFE.map((c) => {
+      const livre = vencidos.has(c.andar);
+      const n = numeroDoAndar(c.andar);
+      const b = botao(livre ? c.nome : `??? · vença o andar ${n}`, () => vestir(c.id), 'botao chefe');
+      b.disabled = !livre;
+      return b;
+    });
     const marcar = (): void => {
-      const atual = corAtual();
-      nome.textContent = `Traje: ${atual.nome}`;
-      bolas.forEach((b, i) => b.setAttribute('aria-pressed', String(CORES_DO_TRAJE[i]!.id === atual.id)));
+      const atual = acoes.opcoes().traje;
+      nome.textContent = `Usando: ${nomeDoTraje(atual)}`;
+      bolas.forEach((b, i) => b.setAttribute('aria-pressed', String(CORES_DO_TRAJE[i]!.id === atual)));
+      chefes.forEach((b, i) => b.setAttribute('aria-pressed', String(APARENCIAS_DE_CHEFE[i]!.id === atual)));
     };
-    function escolher(i: number): void {
-      const { id } = CORES_DO_TRAJE[i]!;
+    const escolher = (i: number): void => vestir(CORES_DO_TRAJE[i]!.id);
+    function vestir(id: CorDoTraje): void {
       if (id === acoes.opcoes().traje) return;
       acoes.mudarOpcoes({ ...acoes.opcoes(), traje: id });
       acoes.verEntidade(0);
@@ -261,13 +272,16 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
         titulo('Personagem'),
         nota('Escolha a cor do traje de proteção.'),
         grade,
+        secao('Chefes vencidos'),
+        nota('Venceu a entidade e passou de andar? A aparência dela é sua. Aparece na 3ª pessoa e para quem joga em dupla com você.'),
+        el('div', 'chefes', chefes),
         nome,
         botao('Voltar', () => {
           acoes.sair();
           depois?.();
         }),
       ],
-      '.cor[aria-pressed="true"]',
+      '[aria-pressed="true"]',
     );
   }
 
@@ -277,8 +291,8 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     amostra.style.backgroundColor = hexDoTraje(acoes.opcoes().traje);
     return el('div', 'fileira', [
       secao('Seu traje'),
-      el('span', 'traje-atual', [amostra, corAtual().nome]),
-      botao('Trocar cor', () => personagem(voltar), 'botao trocar-cor'),
+      el('span', 'traje-atual', [amostra, nomeDoTraje(acoes.opcoes().traje)]),
+      botao('Trocar', () => personagem(voltar), 'botao trocar-cor'),
     ]);
   }
 
@@ -388,8 +402,9 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     ]);
   }
 
-  function opcoes(voltar: () => void): void {
-    abrir('menu', [titulo('Configurações'), painelDeOpcoes(acoes.opcoes(), (o) => acoes.mudarOpcoes(o)), botao('Voltar', voltar)]);
+  function opcoes(voltar: () => void, aba = 0): void {
+    const arrumar = (): void => acoes.arrumarBotoes(() => opcoes(voltar, ABA_DE_CONTROLES));
+    abrir('menu', [titulo('Configurações'), painelDeOpcoes(acoes.opcoes(), (o) => acoes.mudarOpcoes(o), arrumar, aba), botao('Voltar', voltar)]);
   }
 
   let reiniciarArmadoEm = 0;
@@ -411,7 +426,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       titulo('Pausa'),
       nota(
         acoes.toque()
-          ? 'Joystick à esquerda anda (passando da borda, corre) · arraste à direita para olhar · botão Correr: o personagem corre sozinho e você só guia arrastando · toque de novo para parar'
+          ? 'Joystick anda (passando da borda, corre) · arraste do outro lado para olhar · botão Correr: corre sozinho, e o joystick escolhe a direção · toque de novo para parar · botões, sensibilidade e qualidade: em Configurações'
           : 'WASD anda · Shift corre · R corre sozinho · Espaço pula · C agacha · E interage · F luz da câmera · V troca a visão · Tab diário · botão direito + clique fotografa',
       ),
       el('nav', 'lista', [
@@ -456,7 +471,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   }
 
   /** Venceu o último andar que existe. */
-  function fim(vencido: string): void {
+  function fim(vencido: string, premio = ''): void {
     const trancado = ANDARES.find((a) => !a.disponivel);
     abrir('menu', [
       titulo(`${vencido} vencido`),
@@ -465,6 +480,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
           ? `A porta do andar ${numeroDoAndar(trancado.id)}, ${trancado.nome}, ainda está trancada. Ela abre numa próxima atualização.`
           : 'Não há mais portas. Por enquanto.',
       ),
+      ...(premio ? [nota(premio)] : []),
       nota('Seu progresso está guardado. Para jogar um andar de novo, use "Escolher andar".'),
       botao('Voltar ao menu', () => acoes.sair()),
     ]);

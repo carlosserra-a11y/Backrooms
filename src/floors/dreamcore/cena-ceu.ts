@@ -15,7 +15,7 @@ import { aberturaDoOlho, aproximarOlho, olhinhosAbertos } from './olho-regras';
 const LADO = 256;
 
 /** R: ruído suave. G: bolotas de nuvem. B: fiapos finos. Repete sem emenda. */
-function* tecido(): EmFatias<THREE.DataTexture> {
+export function* tecido(): EmFatias<THREE.DataTexture> {
   const suave = yield* camadasEmFatias(LADO, 4, 4, 6, 911);
   const grandes = yield* pedrasEmFatias(LADO, 7, 37);
   const medias = yield* pedrasEmFatias(LADO, 15, 53);
@@ -71,7 +71,7 @@ const DA_HORA = /* glsl */ `
   float acaso(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 `;
 
-function domo(luz: LuzDaHora, ruido: THREE.Texture) {
+export function domo(luz: LuzDaHora, ruido: THREE.Texture) {
   const uniforms: Uniformes = { ...uniformesDaHora(luz, ruido), tempo: { value: 0 }, noite: { value: 0 }, arco: { value: 0 } };
   const material = new THREE.ShaderMaterial({
     side: THREE.BackSide,

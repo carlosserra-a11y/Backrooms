@@ -724,6 +724,17 @@ body {
   font: 700 1rem/1.5rem var(--fita);
 }
 
+.chefes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 0.35rem 1rem;
+  width: min(34rem, calc(88 * var(--vw)));
+}
+
+.botao.chefe[aria-pressed='true']::before {
+  content: '✓ ';
+}
+
 .cor-atual {
   font: italic 1.4rem var(--serifa);
 }
@@ -802,8 +813,8 @@ body {
 
 .joy-base {
   position: absolute;
-  left: var(--x, calc(var(--seg-esq) + calc(25 * var(--vw))));
-  top: var(--y, calc(100% - calc(27 * var(--vh))));
+  left: var(--x, var(--rx, calc(var(--seg-esq) + calc(25 * var(--vw)))));
+  top: var(--y, var(--ry, calc(100% - calc(27 * var(--vh)))));
   width: calc(108px * var(--escala));
   height: calc(108px * var(--escala));
   border: 1.5px solid rgba(255, 255, 255, 0.35);
@@ -830,6 +841,54 @@ body {
   border-radius: 50%;
   background: radial-gradient(circle at 40% 32%, rgba(255, 255, 255, 0.7), rgba(200, 196, 184, 0.45));
   box-shadow: 0 2px 0.6rem rgba(0, 0, 0, 0.55);
+}
+
+/* Arrumar os botões: a tela escurece e cada controle ganha um contorno de "pode puxar". */
+.toque.arrumando {
+  z-index: 60;
+  display: block;
+  background: rgba(14, 10, 6, 0.9);
+}
+
+.arrumando .joy-base {
+  opacity: 0.9;
+  pointer-events: auto;
+}
+
+.arrumando .joy-base,
+.arrumando .toque-botao,
+.arrumando .toque-topo {
+  outline: 2px dashed var(--papel);
+  outline-offset: 5px;
+  cursor: grab;
+}
+
+.arrumando .toque-topo .toque-botao {
+  outline: none;
+}
+
+.arrumando .movendo {
+  outline-style: solid;
+  cursor: grabbing;
+}
+
+.arrumar-barra {
+  position: absolute;
+  top: calc(var(--seg-cima) + calc(30 * var(--vh)));
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  width: min(24rem, calc(44 * var(--vw)));
+  transform: translateX(-50%);
+  color: var(--papel);
+  font: 1rem/1.4 var(--fita);
+  text-align: center;
+  pointer-events: none;
+}
+
+.arrumar-barra .botao {
+  pointer-events: auto;
 }
 
 /* Vidro escuro, desenho claro: lê bem no céu claro e no corredor escuro. */

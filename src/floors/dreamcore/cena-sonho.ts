@@ -135,9 +135,9 @@ function baloes() {
 
 /** Rodas de cogumelos vermelhos de pinta branca, do tamanho de um palmo até o joelho. */
 function cogumelos(): THREE.InstancedMesh {
-  const chapeu = new THREE.SphereGeometry(0.2, 20, 9, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(1, 0.78, 1).translate(0, 0.27, 0);
+  const chapeu = new THREE.SphereGeometry(0.2, 16, 6, 0, Math.PI * 2, 0, Math.PI * 0.52).scale(1, 0.78, 1).translate(0, 0.27, 0);
   const pecas = [
-    pintada(new THREE.CylinderGeometry(0.035, 0.062, 0.29, 10, 2, true).translate(0, 0.145, 0), '#f1e6d2'),
+    pintada(new THREE.CylinderGeometry(0.035, 0.062, 0.29, 8, 1, true).translate(0, 0.145, 0), '#f1e6d2'),
     pintada(chapeu, '#c22a2f'),
     pintada(new THREE.CircleGeometry(0.197, 20).rotateX(Math.PI / 2).translate(0, 0.262, 0), '#e6d3b8'),
     pintada(new THREE.ConeGeometry(0.075, 0.05, 12, 1, true).translate(0, 0.2, 0), '#f6eddc'),
@@ -146,7 +146,7 @@ function cogumelos(): THREE.InstancedMesh {
   for (let i = 0; i < 11; i++) {
     const [volta, abre] = [i * 2.4, 0.18 + (i / 11) * 1.12];
     const n = new THREE.Vector3(Math.sin(abre) * Math.cos(volta), Math.cos(abre), Math.sin(abre) * Math.sin(volta));
-    const pinta = new THREE.SphereGeometry(0.018 + sorte() * 0.014, 7, 4).scale(1, 0.4, 1);
+    const pinta = new THREE.OctahedronGeometry(0.018 + sorte() * 0.014, 1).scale(1, 0.4, 1);
     pinta.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n));
     pecas.push(pintada(pinta.translate(n.x * 0.2, 0.27 + n.y * 0.156, n.z * 0.2), '#fff6e6'));
   }

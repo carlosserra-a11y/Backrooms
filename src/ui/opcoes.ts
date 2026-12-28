@@ -8,18 +8,21 @@ type Escolha = 'qualidade' | 'vista' | 'toque';
 type Item =
   | { tipo: 'faixa'; chave: Numerica; rotulo: string; min: number; max: number; passo: number }
   | { tipo: 'chave'; chave: Logica; rotulo: string }
+  | { tipo: 'acao'; rotulo: string; nome: string }
   | { tipo: 'lista'; chave: Escolha; rotulo: string; valores: readonly (readonly [string, string])[] };
 
 const faixa = (chave: Numerica, rotulo: string, min = 0, max = 1, passo = 0.05): Item => ({ tipo: 'faixa', chave, rotulo, min, max, passo });
 const chave = (nome: Logica, rotulo: string): Item => ({ tipo: 'chave', chave: nome, rotulo });
 
-const NOMES_DE_QUALIDADE = { auto: 'Automática', baixo: 'Baixa', medio: 'Média', alto: 'Alta', ultra: 'Ultra' } as const;
+const NOMES_DE_QUALIDADE = { auto: 'Automática', minimo: 'Mínima (celular fraco)', baixo: 'Baixa (mais leve)', medio: 'Média', alto: 'Alta', ultra: 'Ultra (computador forte)' } as const;
 
 const ABAS: readonly { nome: string; itens: readonly Item[] }[] = [
   {
     nome: 'Vídeo',
     itens: [
       { tipo: 'lista', chave: 'qualidade', rotulo: 'Qualidade gráfica', valores: QUALIDADES.map((q) => [q, NOMES_DE_QUALIDADE[q]]) },
+      faixa('nitidez', 'Nitidez da imagem (menos = mais rápido)', 0.5, 1, 0.05),
+      chave('trintaQuadros', 'Travar em 30 quadros (esquenta menos)'),
       { tipo: 'lista', chave: 'vista', rotulo: 'Visão', valores: [['primeira', '1ª pessoa'], ['terceira', '3ª pessoa']] },
       faixa('fov', 'Campo de visão', 60, 100, 1),
     ],
@@ -38,7 +41,9 @@ const ABAS: readonly { nome: string; itens: readonly Item[] }[] = [
     itens: [
       { tipo: 'lista', chave: 'toque', rotulo: 'Botões na tela', valores: [['auto', 'Automático'], ['sim', 'Sempre'], ['nao', 'Nunca']] },
       faixa('tamanhoToque', 'Tamanho dos botões', 0.7, 1.5, 0.05),
-      faixa('sensibilidade', 'Sensibilidade (mouse e toque)', 0.2, 3, 0.1),
+      { tipo: 'acao', rotulo: 'Lugar dos botões na tela', nome: 'Arrumar' },
+      faixa('sensibilidadeToque', 'Sensibilidade do dedo na tela', 0.2, 3, 0.1),
+      faixa('sensibilidade', 'Sensibilidade do mouse', 0.2, 3, 0.1),
       chave('inverterY', 'Inverter eixo Y'),
     ],
   },
@@ -54,9 +59,13 @@ const ABAS: readonly { nome: string; itens: readonly Item[] }[] = [
   },
 ];
 
+/** Posição da aba de controles na lista acima. */
+export const ABA_DE_CONTROLES = ABAS.findIndex((a) => a.nome === 'Controles');
+
 const linha = (rotulo: string, controle: HTMLElement): HTMLElement => el('label', 'opcao', [el('span', '', rotulo), controle]);
 
-function controle(item: Item, atual: Opcoes, aplicar: (parte: Partial<Opcoes>) => void): HTMLElement {
+function controle(item: Item, atual: Opcoes, aplicar: (parte: Partial<Opcoes>) => void, arrumar: () => void): HTMLElement {
+  if (item.tipo === 'acao') return el('div', 'opcao', [el('span', '', item.rotulo), botao(item.nome, arrumar, 'botao pequeno')]);
   if (item.tipo === 'lista') {
     const lista = el('select');
     for (const [valor, nome] of item.valores) lista.add(new Option(nome, valor));
@@ -76,7 +85,7 @@ function controle(item: Item, atual: Opcoes, aplicar: (parte: Partial<Opcoes>) =
   return linha(item.rotulo, campo);
 }
 
-export function painelDeOpcoes(inicial: Opcoes, mudar: (o: Opcoes) => void): HTMLElement {
+export function painelDeOpcoes(inicial: Opcoes, mudar: (o: Opcoes) => void, arrumarBotoes: () => void = () => {}, aba = 0): HTMLElement {
   let atual = { ...inicial };
   const aplicar = (parte: Partial<Opcoes>): void => {
     atual = { ...atual, ...parte };
@@ -87,9 +96,9 @@ export function painelDeOpcoes(inicial: Opcoes, mudar: (o: Opcoes) => void): HTM
   const botoes = ABAS.map((aba, i) => botao(aba.nome, () => mostrar(i), 'aba'));
   function mostrar(indice: number): void {
     botoes.forEach((b, i) => b.setAttribute('aria-pressed', String(i === indice)));
-    corpo.replaceChildren(...ABAS[indice]!.itens.map((item) => controle(item, atual, aplicar)));
+    corpo.replaceChildren(...ABAS[indice]!.itens.map((item) => controle(item, atual, aplicar, arrumarBotoes)));
   }
-  mostrar(0);
+  mostrar(aba);
 
   const telaCheia = botao('Tela cheia', () => {
     if (document.fullscreenElement) void document.exitFullscreen();

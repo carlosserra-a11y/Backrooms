@@ -1,5 +1,7 @@
 import type { Comando, Entrada } from '../core/entrada';
 import { medidas, noPalco } from '../core/palco';
+import { LUGAR_MOVEL, type LugaresDosBotoes, type NomeDoBotao } from '../core/save';
+import { limitar } from '../core/math';
 import { vetorDoJoystick } from '../core/toque';
 import { el } from './dom';
 
@@ -60,7 +62,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
   const lanterna = botao('luz', 'Lanterna', 'toque-lanterna', ordem('lanterna'));
   const vista = botao('olho', 'Trocar visão', 'toque-vista', ordem('vista'));
   const agachar = botao('agachar', 'Agachar', 'toque-agachar', () => mudarAgachar(!agachado), 'Agachar');
-  /** Um toque e o personagem corre sozinho; a tela inteira passa a guiar. Outro toque, ou o joystick para trás, para. */
+  /** Um toque e o personagem corre sozinho; a visão e o joystick continuam guiando. Outro toque para. */
   const correr = botao('correr', 'Correr sozinho', 'toque-correr', () => entrada.soltarCorrida(!entrada.corridaSolta), 'Correr');
   function mudarAgachar(novo: boolean): void {
     agachado = novo;
@@ -96,6 +98,65 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
   const painel = el('div', 'toque', [zona, base, correr, interagir, lanterna, foto, agachar, pular, topo]);
   raiz.append(painel);
 
+  /** O que a pessoa pode pôr em outro lugar da tela. */
+  const moveis: Record<NomeDoBotao, HTMLElement> = { joystick: base, correr, pular, agachar, foto, lanterna, interagir, topo };
+  let lugares: LugaresDosBotoes = {};
+  let sensibilidade = 1;
+  let editando = false;
+  let movendo: { nome: NomeDoBotao; dedo: number } | null = null;
+
+  function colocar(): void {
+    for (const nome of LUGAR_MOVEL) {
+      const { style } = moveis[nome];
+      const lugar = lugares[nome];
+      const [x, y] = lugar ? lugar.map((n) => `${(n * 100).toFixed(2)}%`) : ['', ''];
+      if (nome === 'joystick') {
+        if (lugar) {
+          style.setProperty('--rx', x!);
+          style.setProperty('--ry', y!);
+        } else {
+          style.removeProperty('--rx');
+          style.removeProperty('--ry');
+        }
+        continue;
+      }
+      Object.assign(style, { left: x, top: y, right: lugar ? 'auto' : '', bottom: lugar ? 'auto' : '', translate: lugar ? '-50% -50%' : '' });
+    }
+  }
+
+  // No modo de arrumar, o painel ouve antes de todos: nenhum botão age, só muda de lugar.
+  painel.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!editando) return;
+      const alvo = e.target as HTMLElement;
+      const nome = LUGAR_MOVEL.find((n) => moveis[n].contains(alvo));
+      if (!nome) return;
+      e.preventDefault();
+      e.stopPropagation();
+      movendo = { nome, dedo: e.pointerId };
+      painel.setPointerCapture(e.pointerId);
+      moveis[nome].classList.add('movendo');
+    },
+    true,
+  );
+  painel.addEventListener('pointermove', (e) => {
+    if (!movendo || movendo.dedo !== e.pointerId) return;
+    const { x, y } = noPalco(e);
+    const { largura, altura } = medidas();
+    const caixa = moveis[movendo.nome];
+    // offset*: as medidas de dentro do palco, que não mudam com ele virado.
+    const [mx, my] = [Math.min(0.45, caixa.offsetWidth / 2 / largura), Math.min(0.45, caixa.offsetHeight / 2 / altura)];
+    lugares = { ...lugares, [movendo.nome]: [limitar(x / largura, mx, 1 - mx), limitar(y / altura, my, 1 - my)] };
+    colocar();
+  });
+  const largar = (e: PointerEvent): void => {
+    if (!movendo || movendo.dedo !== e.pointerId) return;
+    moveis[movendo.nome].classList.remove('movendo');
+    movendo = null;
+  };
+  painel.addEventListener('pointerup', largar);
+  painel.addEventListener('pointercancel', largar);
   const raio = (): number => RAIO * tamanho;
 
   function posicionarJoystick(x: number, y: number): void {
@@ -124,13 +185,15 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
 
   zona.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (editando) return;
     zona.setPointerCapture(e.pointerId);
     const joystickLivre = ![...dedos.values()].some((d) => d.tipo === 'joystick');
     const { x, y } = noPalco(e);
-    // Correndo sozinho não há o que fazer com o joystick: qualquer dedo guia.
-    const naEsquerda = x < medidas().largura * DIVISAO && !entrada.corridaSolta;
+    // O joystick vale do lado em que ele descansa: canhoto pode levá-lo para a direita.
+    const { largura } = medidas();
+    const doJoystick = (lugares.joystick?.[0] ?? 0) < 0.5 ? x < largura * DIVISAO : x > largura * (1 - DIVISAO);
     const dedo: Dedo = {
-      tipo: naEsquerda && joystickLivre ? 'joystick' : 'olhar',
+      tipo: doJoystick && joystickLivre ? 'joystick' : 'olhar',
       x,
       y,
       origemX: x,
@@ -148,7 +211,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
     if (!dedo) return;
     e.preventDefault();
     const { x, y } = noPalco(e);
-    if (dedo.tipo === 'olhar') entrada.girar((x - dedo.x) * GIRO_DO_DEDO, (y - dedo.y) * GIRO_DO_DEDO);
+    if (dedo.tipo === 'olhar') entrada.girar((x - dedo.x) * GIRO_DO_DEDO * sensibilidade, (y - dedo.y) * GIRO_DO_DEDO * sensibilidade);
     dedo.x = x;
     dedo.y = y;
     if (dedo.tipo === 'joystick') moverJoystick(dedo);
@@ -182,12 +245,55 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
       painel.classList.toggle('visivel', ver);
       if (!ver) soltarTudo();
     },
+    /** Quanto a visão vira por arrastada, em relação ao mouse. */
+    definirSensibilidade: (n: number) => void (sensibilidade = n),
+    definirLugares(novos: LugaresDosBotoes): void {
+      if (editando) return;
+      lugares = novos;
+      colocar();
+    },
+    /** Mostra todos os botões soltos na tela para arrastar. `aoTerminar` recebe os lugares novos. */
+    arrumar(aoTerminar: (novos: LugaresDosBotoes) => void): void {
+      if (editando) return;
+      soltarTudo();
+      editando = true;
+      const eram = [interagir.hidden, foto.hidden] as const;
+      interagir.hidden = foto.hidden = false;
+      rotuloDaAcao.textContent = 'Usar';
+      const acao = (texto: string, fazer: () => void, classe = 'botao'): HTMLElement => {
+        const b = el('button', classe, texto);
+        b.type = 'button';
+        b.addEventListener('click', fazer);
+        return b;
+      };
+      const fim = (): void => {
+        editando = false;
+        movendo = null;
+        painel.classList.remove('arrumando');
+        barra.remove();
+        [interagir.hidden, foto.hidden] = eram;
+        aoTerminar(lugares);
+      };
+      const barra = el('div', 'arrumar-barra', [
+        el('p', '', 'Arraste cada botão para onde quiser. O analógico também: do lado em que ele ficar, ele vale.'),
+        el('div', 'fileira', [
+          acao('Pronto', fim, 'botao destaque'),
+          acao('Voltar ao padrão', () => {
+            lugares = {};
+            colocar();
+          }),
+        ]),
+      ]);
+      painel.append(barra);
+      painel.classList.add('arrumando');
+    },
     /** 0,7 a 1,5: escala dos botões e do joystick. */
     definirTamanho(escala: number): void {
       tamanho = escala;
       painel.style.setProperty('--escala', String(escala));
     },
     atualizar(estado: EstadoDoToque): void {
+      if (editando) return;
       interagir.hidden = estado.acao === null;
       if (estado.acao !== null) rotuloDaAcao.textContent = estado.acao;
       foto.hidden = !estado.temCamera;

@@ -25,7 +25,7 @@ export interface LuzDaHora {
 }
 
 type Cor = readonly [number, number, number];
-interface Paleta {
+export interface PaletaDoCeu {
   horizonte: Cor;
   meio: Cor;
   topo: Cor;
@@ -40,7 +40,8 @@ interface Paleta {
   reflexo: number;
 }
 
-const PALETAS: readonly [Paleta, Paleta, Paleta] = [
+export type Dia = readonly [PaletaDoCeu, PaletaDoCeu, PaletaDoCeu];
+const PALETAS: Dia = [
   {
     horizonte: [0.8, 0.6, 0.62], meio: [0.36, 0.54, 0.86], topo: [0.09, 0.24, 0.62],
     nuvemClara: [0.98, 0.86, 0.84], nuvemSombra: [0.36, 0.38, 0.62], nevoa: [0.62, 0.53, 0.6],
@@ -70,10 +71,11 @@ export function criarLuzDaHora(): LuzDaHora {
   return { ...nova, forca: 0, ambiente: 0, reflexo: 0, noite: 0, direcao: new THREE.Vector3() };
 }
 
-export function acertarHora(luz: LuzDaHora, ceu: number): LuzDaHora {
+/** Sem `rumo`, o sol faz o arco da vila. `rumo` recebe a hora do céu e aponta para o sol. */
+export function acertarHora(luz: LuzDaHora, ceu: number, PALETAS_DO_DIA: Dia = PALETAS, rumo?: (ceu: number, para: THREE.Vector3) => void): LuzDaHora {
   const i = ceu >= 1 ? 1 : 0;
   const t = limitar(ceu - i, 0, 1);
-  const [a, b] = [PALETAS[i]!, PALETAS[i + 1]!];
+  const [a, b] = [PALETAS_DO_DIA[i]!, PALETAS_DO_DIA[i + 1]!];
   const entre = (x: number, y: number): number => x + (y - x) * t;
   for (const c of CORES) luz[c].setRGB(entre(a[c][0], b[c][0]), entre(a[c][1], b[c][1]), entre(a[c][2], b[c][2]));
   luz.ambiente = entre(a.ambiente, b.ambiente);
@@ -81,8 +83,9 @@ export function acertarHora(luz: LuzDaHora, ceu: number): LuzDaHora {
   luz.noite = limitar(ceu - 1, 0, 1);
   const deNoite = ceu > CREPUSCULO;
   // Sol e lua são a mesma luz: ela só troca de lado quando está apagada.
-  luz.forca = ceu <= 1 ? entre(a.forca, b.forca) : deNoite ? (PALETAS[2].forca * (ceu - CREPUSCULO)) / 0.5 : (PALETAS[1].forca * (CREPUSCULO - ceu)) / 0.5;
+  luz.forca = ceu <= 1 ? entre(a.forca, b.forca) : deNoite ? (PALETAS_DO_DIA[2].forca * (ceu - CREPUSCULO)) / 0.5 : (PALETAS_DO_DIA[1].forca * (CREPUSCULO - ceu)) / 0.5;
   if (deNoite) luz.direcao.copy(LUA);
+  else if (rumo) rumo(ceu, luz.direcao);
   else {
     const arco = THREE.MathUtils.degToRad(42 + 116 * Math.min(1, ceu) + 24 * Math.max(0, ceu - 1));
     luz.direcao.set(Math.cos(arco), Math.max(0.06, Math.sin(arco)), 0.46).normalize();

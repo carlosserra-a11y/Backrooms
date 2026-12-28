@@ -105,7 +105,7 @@ Referência de velocidade: jogador anda a 2,5 m/s e corre a 4,5 m/s (com fôlego
 Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 
 ### Andar 1: Dream Core (`dreamcore`)
-- **Visual:** colinas verdes, casinhas pastel repetidas, caminho rosa sinuoso, nuvens rosa volumosas, arco-íris de manhã, estrelas e lua à noite, o Olho no céu (com pálpebras, cílios, íris de fibras e veias), casa rosa de porta vermelha, escada que sobe até um alçapão no céu, cerca branca, placa de PARE sozinha. Um parquinho vazio em que o balanço se mexe só, balões de rosto sorridente que se viram para você, rodas de cogumelos, postes que acendem à noite, pólen de dia e vaga-lumes no escuro.
+- **Visual:** colinas verdes, casinhas pastel repetidas, caminho rosa sinuoso, nuvens rosa volumosas, arco-íris de manhã, estrelas e lua à noite, o Olho no céu (com pálpebras, cílios, íris de fibras e veias), casa rosa de porta vermelha, escada que sobe até um alçapão no céu, cerca branca, placa de PARE sozinha. Árvores crescidas galho por galho (raiz, tronco torto, pernadas, ramos e folhas de verdade, que balançam com o vento), de várias espécies; relva em tufos, musgo e casca com relevo. Um parquinho vazio em que o balanço se mexe só, balões de rosto sorridente que se viram para você, rodas de cogumelos, postes que acendem à noite, pólen de dia e vaga-lumes no escuro.
 - **Objetivo na tela:** como nos outros andares, sempre diz o próximo passo e aponta o lugar.
 - **Música:** caixinha de música lenta com fita desafinando, 70 BPM.
 - **Entidade: O Vizinho.** Alto, com uma casa torta no lugar da cabeça. Rondando, a porta fica encostada e às vezes alguém espia; caçando, ela se abre e sai um rosto de olhos sem pálpebra e sorriso largo demais. Ao ver você ele para, grita e só então corre.
@@ -178,16 +178,22 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **O Olho:** no lugar do olho da girafa pintada na parede da piscina. Só a câmera o enxerga.
 
 ### Andar 6: Nostalgia Core (`nostalgia`)
-- **Visual:** casa de família em fim de tarde, rua de subúrbio, cadeira de plástico no quintal, TV de tubo, papel de parede florido, brinquedos esquecidos, avião cruzando o céu.
+- **Visual:** rua de subúrbio em que todas as casas são a mesma casa, sempre em fim de tarde (a noite é azul, de poste aceso). Dentro da sua: sala com TV de tubo chiando, papel de parede florido, mesa posta para dois, quarto de criança, corredor de retratos sem rosto e garagem. Quintal com varal, balanço e cadeira de plástico; ônibus escolar parado; avião cruzando o céu.
 - **Música:** piano abafado como fita cassete velha, 58 BPM.
-- **Entidade: Quem Chama Para o Jantar.** Uma silhueta que chama por você com voz distante e quer que você fique.
-- **Como vencer (reconstruir a memória):** colocar 4 objetos nos lugares certos usando uma foto antiga como guia. Quando a cena fica igual, ela se senta à mesa e descansa. Sem violência.
+- **Entidade: Quem Chama Para o Jantar.** Uma mãe alta demais, de vestido florido e avental, cabelo sobre o rosto e boca que abre além do possível. Começa na pia, de costas. Chama por você com voz distante e quer que você fique.
+- **Como vencer (reconstruir a memória):** olhar a foto antiga na parede da sala e pôr 4 objetos (ursinho, rádio, vaso, despertador) nos lugares da foto. Só cabe um na mão; os esconderijos e os lugares são sorteados. A cada objeto certo ela para, lembrando. No quarto, senta-se à mesa e descansa, e a porta da rua abre. Sem violência.
+- **Ajudas:** o objetivo aponta a foto, o próximo objeto e o lugar dele; recados nas paredes; telefone vermelho no corredor; porta amarela na garagem.
+- **Lembrança:** um aviãozinho de papel. **O Olho:** na janela do sótão, só na foto.
 
 ### Andar 7: Surreal Core (`surreal`)
-- **Visual:** céu azul-violeta, casa isolada no campo, olho gigante, galhos brancos secos, portas flutuando, nuvens dentro de salas, móveis no teto, escadas impossíveis, parede coberta de olhos.
+- **Visual:** um campo que termina numa **moldura dourada** do tamanho de um muro. Céu azul-violeta, sol rente ao chão, sombras compridas e muito vazio. Casa isolada de telhado alto demais, a mesma casa de cabeça para baixo no céu, olho do tamanho do horizonte que acompanha você, galhos brancos secos, portas e pedras flutuando, cadeiras do tamanho de casas, relógio mole, escadas que sobem para nada, caminho de xadrez que se solta do chão. Dentro da casa: móveis no teto e lustre no chão, sala de nuvens e parede coberta de olhos que piscam e seguem você.
 - **Música:** vozes sintéticas e instrumentos tocados ao contrário, 63 BPM.
-- **Entidade: O Olho que Caminha.** Um olho sobre pernas finas e compridas. O olhar dele paralisa por 1,5 s.
-- **Como vencer (luz e espelhos):** girar 3 espelhos para devolver o olhar para ele. Fique fora do cone de visão, que é desenhado no chão.
+- **Entidade: O Olho que Caminha.** Um olho úmido, de pálpebras e cílios, sobre quatro pernas finas de osso com três metros. Dorme em pé atrás da casa, de pálpebra fechada, como um poste. Quando caça, a pupila se abre e tem dentes.
+- **O olhar:** desenhado no chão, com beira riscada e ondas (não depende da cor), cortado por paredes e árvores. Quem fica 0,4 s nele é preso por 1,5 s. Enquanto encara ele também para, por 1 s, e depois o olhar descansa 6 s: a distância sempre dá para fugir.
+- **Como vencer (luz e espelhos):** a luz entra por uma janela sem parede, a oeste. Girar 3 espelhos, um oitavo de volta por vez, até o raio deitar sobre a seta riscada na pedra. Certo, o espelho trava e o clarão chama o Olho. No terceiro, a luz dá a volta na casa e cai no círculo de pedra: ele se vê, caminha até lá, fecha a pálpebra e se dobra. A porta que flutuava desce e abre.
+- **Esconder-se:** agachado embaixo das cadeiras gigantes ele não vê; dentro da casa ele não cabe (mas o olhar entra pelas janelas).
+- **Ajudas:** objetivo com seta e distância, telas em cavaletes ao lado de cada espelho, recados na casa, telefone vermelho na sala dos olhos, porta amarela sozinha no campo, a leste.
+- **Lembrança:** uma chave com a etiqueta "isto não é uma chave". **O Olho:** atrás da porta que flutua a leste, só na foto.
 
 ### Andar 8: Soft Dream Core (`softdream`)
 - **Visual:** corredor com campo de flores azuis no chão, luz estourada, névoa rosa, quartos sem teto, campo de nuvens, tudo suave e claro demais.
@@ -225,6 +231,7 @@ Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenh
 
 - Protagonista original: um **cientista de traje de proteção genérico**, sem rosto à mostra e sem logotipo, sigla ou nome, com visor largo e escuro, máscara, luvas e botas de borracha, estojo e cilindro de ar nas costas, de onde pende uma **etiqueta de pano** que treme quando a entidade está perto. A **lanterna** vem no coldre desde o início.
 - **Cor do traje:** 10 opções (amarelo, preto, verde, azul, laranja, branco, vermelho, roxo, rosa e cinza; `src/core/traje.ts`), escolhidas na tela **Personagem** do menu. O amarelo é o padrão. A cor tem nome escrito, fica gravada nas opções e não muda nada nas regras.
+- **Aparência de chefe:** vencer um andar libera, para sempre naquele arquivo, jogar com o corpo do chefe dele. Escolhe-se na mesma tela Personagem; vale em 3ª pessoa e para o parceiro da dupla. Também não muda as regras.
 - **Primeira pessoa** (padrão): altura dos olhos 1,65 m, campo de visão 75° (ajustável de 60° a 100°), mãos visíveis, balanço de cabeça leve (pode desligar).
 - **Terceira pessoa:** por cima do ombro, 2,6 m, com braço de mola que nunca atravessa parede; o boneco fica transparente se a câmera encostar nele.
 - **Trocar:** tecla V, com transição de 0,25 s, a qualquer momento. Fotos sempre são tiradas em primeira pessoa.
@@ -249,11 +256,13 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 
 ### 8.1 Celular (toque)
 - **Detecção:** liga sozinho em aparelho cujo ponteiro principal é o dedo (`pointer: coarse`); em Opções > Controles dá para forçar "Sempre" ou "Nunca". `?toque=1` no endereço força, para testar no computador.
-- **Joystick flutuante** na metade esquerda da tela (aparece onde o dedo toca; empurrar até a borda corre). **Arrastar na metade direita** olha ao redor. Dois dedos funcionam ao mesmo tempo.
-- **Botões:** interagir (aparece só quando há o que fazer, com o nome da ação), foto (só com a câmera), lanterna, trocar visão, pular, agachar (liga e desliga; pular também levanta), diário e pausa. Tamanho ajustável de 70% a 150%.
-- **Correr sozinho:** um toque em Correr e o personagem corre para a frente; você só guia arrastando a tela. Outro toque, ou puxar o joystick para trás, para. No teclado é a tecla R.
+- **Joystick flutuante** na metade esquerda da tela (aparece onde o dedo toca; empurrar até a borda corre, para qualquer lado, sem precisar da tela). **Arrastar na metade direita** olha ao redor. Dois dedos funcionam ao mesmo tempo.
+- **Botões:** interagir (aparece só quando há o que fazer, com o nome da ação), foto (só com a câmera), lanterna, trocar visão, pular, agachar (liga e desliga; pular também levanta), diário e pausa. Tamanho ajustável de 70% a 150%. Em Opções > Controles > **Lugar dos botões na tela**, cada um é arrastado para onde a pessoa quiser.
+- **Correr:** um toque em Correr e o personagem corre para a frente; dá para guiar arrastando a tela **ou pelo joystick**, que continua funcionando. Outro toque, ou puxar o joystick para trás, para. No teclado é a tecla R.
 - **Sempre deitado:** com o aparelho em pé, o jogo gira a própria imagem (`src/core/palco.ts`).
 - **Tela cheia:** no Android, no primeiro toque. No iPhone o Safari não permite a nenhuma página; ao começar a fase o jogo pede um arrastar que recolhe as barras, e o menu ensina a abrir pelo ícone na Tela de Início, que não tem barra nenhuma (`src/ui/telacheia.ts`).
+- **Sensibilidade:** a do dedo na tela é separada da do mouse.
+- **Celular fraco:** qualidade **Mínima** (menos pixels, sem sombra, relevo nem brilho), ajuste de **nitidez** e trava opcional de 30 quadros.
 - **Desempenho:** celular começa na qualidade média, desenha em no máximo 1,25 pixel por ponto, usa MSAA 2x; o modo automático ainda baixa se passar de lento.
 - **Instalável (PWA):** manifesto, ícone original e cache offline depois da primeira visita.
 
@@ -289,7 +298,7 @@ Cooperativo, cada um no seu aparelho (celular ou computador). Um cria a sala e r
 - Pós-processamento por andar: tabela de cor (LUT), bloom, vinheta, grão, névoa; VHS só no `analog`.
 - Água com reflexo e refração no `poolroom`.
 - Entidades desenhadas como **silhuetas e formas fortes**, que ficam boas sem precisar de modelo realista.
-- **Presets:** Baixo, Médio, Alto, Ultra, com escolha automática no primeiro início.
+- **Presets:** Mínimo, Baixo, Médio, Alto, Ultra, com escolha automática no primeiro início.
 - **Metas:** 60 fps em 1080p no Alto em uma RX 570 4 GB; 30 fps no Baixo em vídeo integrado.
 - **Sem travadas:** o próximo andar é montado e compilado **antes** de o jogador atravessar a porta, e a câmera instantânea tira a foto sem congelar a imagem.
 - **Orçamento por andar:** até 300 draw calls, 500 mil triângulos visíveis, 40 MB de download, 3 s de carregamento.
@@ -300,11 +309,11 @@ Cooperativo, cada um no seu aparelho (celular ou computador). Um cria a sala e r
 
 - **Bote na captura:** o chefe encosta o rosto na câmera por cerca de 1 s antes de tudo escurecer. Some com a opção de sustos desligada; não treme com "reduzir flashes".
 - **Entrada:** o jogo abre **direto no menu**, sem tela da porta antes. Ao fundo, a vila de noite: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
-- **Personagem:** tela para escolher a cor do traje, com o boneco à vista.
+- **Personagem:** tela para escolher a cor do traje ou a aparência de um chefe já vencido, com o boneco à vista.
 - **Galeria:** mostra o seu personagem e as 11 entidades em 3D, se mexendo.
 - Menu: Continuar, Jogar, Jogar em dupla, Escolher andar (liberados), Personagem, Galeria, Opções, Créditos.
 - **Antes de entrar:** escolher a visão (1ª ou 3ª pessoa, gravada nas opções) e um dos **3 arquivos de save**, com andar, luzes, desenhos e tempo jogado. Apagar pede confirmação.
-- Configurações em abas: Vídeo (qualidade, visão, campo de visão, tela cheia), Áudio, Controles (botões na tela, tamanho dos botões, sensibilidade) e Conforto.
+- Configurações em abas: Vídeo (qualidade, nitidez, trava de 30 quadros, visão, campo de visão, tela cheia), Áudio, Controles (botões na tela, tamanho e lugar dos botões, sensibilidade do dedo e do mouse) e Conforto.
 - **Aviso de fotossensibilidade** no rodapé do menu e opção **Reduzir flashes e distorção**.
 - Opções de conforto: tremor de câmera, balanço de cabeça, efeitos psicodélicos (0 a 100%), sensibilidade, inverter Y, campo de visão.
 - Legendas para falas e sons importantes, com a direção ("respiração à esquerda").
@@ -373,8 +382,8 @@ Regras:
 | 1 | Menu, Sala Zero, porta, corredor de transição, salvamento | Começo o jogo e atravesso a porta sem tela de carregamento |
 | 2 | **Andar 1 completo**: entidade, medo, música, Sala dos Fundos, pistas, diário, câmera instantânea | Jogo do começo ao fim sem erro e **sinto apreensão** |
 | 3 | Andares 2 e 3 | Os dois terminam, com salvamento |
-| 4 | Andares 4, 5 e 6. **Em andamento:** andares 4 e 5 prontos; o 5 aguarda o teste do dono | Idem |
-| 5 | Andares 7, 8 e 9 | Idem |
+| 4 | Andares 4, 5 e 6. **Prontos**; o 6 aguarda o teste do dono | Idem |
+| 5 | Andares 7, 8 e 9. **Em andamento:** o 7 foi feito junto com o 6, a pedido do dono, e aguarda o teste | Idem |
 | 6 | Andares 10 e 11, finais | Jogo inteiro do começo ao fim |
 | 7 | Controle, acessibilidade, presets, desempenho, polimento | Passa toda a docs/VISTORIA.md |
 | 8 | Publicação e página do jogo | Link público funcionando |
