@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Só carrega o que é do próprio jogo. data:/blob: são as fotos da câmera. -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss://0.peerjs.com; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#100c07" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -14,11 +14,13 @@
     <link rel="apple-touch-icon" href="/Backrooms/icones/apple-touch-icon.png" />
     <title>Backroom</title>
     <link rel="icon" type="image/png" href="/Backrooms/icones/icone-192.png" />
-    <script type="module" crossorigin src="/Backrooms/assets/index-BmpIikW6.js"></script>
-    <link rel="stylesheet" crossorigin href="/Backrooms/assets/index-C26iTeay.css">
+    <script type="module" crossorigin src="/Backrooms/assets/index-C5tARtSh.js"></script>
+    <link rel="stylesheet" crossorigin href="/Backrooms/assets/index-GCpFnk7x.css">
   </head>
   <body>
-    <canvas id="tela"></canvas>
-    <div id="ui"></div>
+    <div id="palco">
+      <canvas id="tela"></canvas>
+      <div id="ui"></div>
+    </div>
   </body>
 </html>
