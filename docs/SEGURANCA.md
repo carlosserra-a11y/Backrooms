@@ -9,10 +9,18 @@ O jogo é uma página parada: não tem servidor, conta, senha nem banco de dados
 - **Privacidade:** o código do jogo não coleta nem envia nada. Não há anúncios, contador de visitas nem arquivos vindos de outros sites. As fotos do jogo ficam só na memória e somem ao fechar. O GitHub, que hospeda a página, pode registrar acessos por conta própria, como qualquer hospedagem.
 - **Permissões:** não pede câmera, microfone, localização nem avisos. Usa só tela cheia, tela deitada, captura do mouse e som.
 - **Textos na tela:** entram sempre como texto, nunca como código.
-- **Endereço da página:** só aceita `?toque=1`, que liga os botões de celular.
+- **Endereço da página:** aceita `?toque=1` (botões de celular), `?iphone=1` (teste) e `?sala=` (convite; só passam letras e números do código).
 - **Ferramentas de teste:** não aparecem na versão montada que estava na pasta `dist`.
 - **Senhas e dados pessoais:** a busca por padrões conhecidos não achou nada nos arquivos nem no histórico. O e-mail dos envios é o endereço anônimo do GitHub.
 - **Peças de terceiros:** `npm audit` não apontou falha conhecida. As versões estão travadas em `package-lock.json`.
+
+## Modo de dois jogadores (27/12/2026)
+- **Só liga quando alguém cria ou entra numa sala.** Quem joga sozinho não fala com ninguém.
+- **O que sai do aparelho:** um código ao acaso, a cor do traje, a posição no andar e o progresso daquele andar. Nenhum nome, e-mail ou conta.
+- **Terceiros:** o PeerServer (gratuito, de outra equipe) apresenta os aparelhos, e um servidor do Google informa o endereço de rede. Os dois, e o outro jogador, ficam sabendo o endereço de internet (IP) de quem entra. Jogue só com quem você conhece.
+- **Depois de ligados,** o jogo vai direto de um aparelho para o outro, criptografado pelo navegador.
+- **Tudo que chega é conferido:** tamanho, tipo e limites (`src/rede/`). Mensagens inventadas não estragam o andar nem o arquivo salvo; há teste para isso.
+- **O que sobra:** se o serviço gratuito sair do ar, o modo em dupla para até voltar; jogar sozinho não muda. Um parceiro com o jogo adulterado pode trapacear naquela partida.
 
 ## Riscos
 | Gravidade | Risco | Situação |
@@ -49,6 +57,6 @@ Passaria a precisar para:
 |---|---|---|
 | Save na nuvem | Conta ou código secreto, banco de dados, cópias | Médio: proteger login e dados pessoais, cumprir a LGPD, permitir apagar a conta |
 | Ranking | Servidor que recebe e confere resultados | Médio: o navegador pode mentir, então é preciso conferir, limitar envios e moderar nomes |
-| Multijogador | Servidor ligado o tempo todo, que decide o que é verdade | Alto: trapaça, ataques para derrubar, abuso entre jogadores e manutenção constante |
+| Multijogador com desconhecidos ou muita gente | Servidor ligado o tempo todo, que decide o que é verdade | Alto: trapaça, ataques para derrubar, abuso entre jogadores e manutenção constante |
 
 Um meio-termo sem servidor é um botão para **baixar o save em arquivo e carregar em outro aparelho**. A leitura já confere os dados, então o risco é baixo.

@@ -23,7 +23,9 @@ export function criarPassageiro() {
       if (!grupo.visible) return;
       // Vencido, o terno murcha no lugar e fica.
       fim = vencida ? (surgindo ? 1 : Math.min(1, fim + dt * 0.7)) : 0;
-      if (andar.visto && !vencida && !surgindo) return;
+      // Em dupla ele pode mudar de lugar à vista: parado só vale se o corpo está onde deveria.
+      const fora = Math.hypot(e.pos.x - grupo.position.x, e.pos.z - grupo.position.z) > 0.5;
+      if (andar.visto && !vencida && !surgindo && !fora) return;
       grupo.position.set(e.pos.x, 0, e.pos.z);
       grupo.rotation.y = e.yaw;
       const perto = 1 - Math.min(1, Math.max(0, (dist(e.pos, andar.jogador.pos) - ALCANCA) / (COMECA - ALCANCA)));

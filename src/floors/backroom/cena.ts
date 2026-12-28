@@ -42,6 +42,7 @@ export function* montarCenaBackroom(andar: Andar2, traje: CorDoTraje): EmFatias<
     scene,
     reflexo,
     terceira: (ver) => (protagonista.grupo.visible = ver),
+    iluminar: (g) => iluminarGrupo(g, arquitetura.luz),
     bote: objetos.bote,
     atualizar(dt, tempo) {
       const tom = acertarLampadas(ceuDaHora(andar.hora));

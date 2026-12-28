@@ -24,7 +24,12 @@ export function criarHud(raiz: HTMLElement) {
   const periodo = el('span', 'hud-hora-nome');
   const falta = el('span', 'hud-hora-falta');
   const hora = el('div', 'hud-hora', [periodo, falta]);
-  const objetivo = el('div', 'hud-objetivo', [hora, tituloDoObjetivo, linhasDoObjetivo]);
+  const setaDele = el('span', 'hud-objetivo-seta', '↑');
+  const nomeDele = el('span');
+  const metrosDele = el('span', 'hud-objetivo-metros');
+  const linhaDele = el('div', 'hud-objetivo-linha hud-parceiro', [setaDele, nomeDele, metrosDele]);
+  linhaDele.hidden = true;
+  const objetivo = el('div', 'hud-objetivo', [hora, tituloDoObjetivo, linhasDoObjetivo, linhaDele]);
   const semLuz = el('div', 'hud-sem-luz');
   const miraDica = mira.querySelector('.hud-mira-dica')!;
   const painel = el('div', 'hud', [
@@ -119,6 +124,16 @@ export function criarHud(raiz: HTMLElement) {
       periodo.textContent = pouco ? 'Ele está mais forte' : nome;
       falta.textContent = resta;
       hora.classList.toggle('pouco', pouco);
+    },
+    /** Em dupla: para que lado está o outro jogador. */
+    parceiro(r: (Rumo & { parado: boolean }) | null): void {
+      linhaDele.hidden = r === null;
+      if (!r) return;
+      setaDele.style.transform = `rotate(${Math.round((r.giro * 180) / Math.PI)}deg)`;
+      const nome = r.parado ? 'Seu parceiro (parado)' : 'Seu parceiro';
+      if (nomeDele.textContent !== nome) nomeDele.textContent = nome;
+      const metros = `${Math.round(r.metros)} m`;
+      if (metrosDele.textContent !== metros) metrosDele.textContent = metros;
     },
     /** Lembrete de quem apagou a luz no escuro. */
     semLuz(ver: boolean): void {

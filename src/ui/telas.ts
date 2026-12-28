@@ -3,6 +3,7 @@ import { ARQUIVOS, type Arquivo, type Opcoes } from '../core/save';
 import { ANDARES, andarPorId, numeroDoAndar } from '../floors/registro';
 import type { PaginaDoDiario } from '../floors/tipos';
 import { FICHAS } from '../app/galeria';
+import { limparCodigo, TAMANHO_DO_CODIGO } from '../rede/ligacao';
 import { botao, el, vizinhoNaGrade } from './dom';
 import { painelDeOpcoes } from './opcoes';
 import { confirmaApagar, type Resumo } from './resumo';
@@ -27,6 +28,12 @@ export interface AcoesDeMenu {
   semSave(): boolean;
   /** Os botões na tela estão ligados (celular). */
   toque(): boolean;
+  /** Este navegador sabe se ligar a outro. */
+  podeDupla(): boolean;
+  abrirSala(): void;
+  entrarNaSala(codigo: string): void;
+  sairDaSala(): void;
+  comecarDupla(id: string): void;
   /** iPhone aberto no Safari: vale ensinar o ícone na Tela de Início. */
   ensinarIcone(): boolean;
 }
@@ -97,6 +104,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       el('nav', 'lista', [
         ...continuar,
         botao('Jogar', () => entrada(n), resumo.vazio ? 'botao destaque' : 'botao'),
+        ...(acoes.podeDupla() ? [botao('Jogar em dupla', () => dupla())] : []),
         botao('Personagem', () => personagem()),
         botao('Escolher andar', () => andares()),
         botao('Galeria', () => galeria(0)),
@@ -107,6 +115,93 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       nota('Cores fortes, imagem ondulando e sons que sobem de repente. Sensível a luzes? Ative "Reduzir flashes" nas opções.'),
       ...(acoes.semSave() ? [nota('Seu navegador bloqueou o armazenamento: o progresso vale só até fechar a página.')] : []),
     ]);
+  }
+
+  /** Dois aparelhos, uma partida: criar a sala ou entrar com o código. */
+  function dupla(aviso?: string, codigo = ''): void {
+    const campo = el('input', 'codigo-campo');
+    campo.type = 'text';
+    campo.value = codigo;
+    campo.maxLength = 12;
+    campo.autocomplete = 'off';
+    campo.spellcheck = false;
+    campo.placeholder = 'CÓDIGO';
+    campo.setAttribute('aria-label', 'Código da sala');
+    campo.setAttribute('autocapitalize', 'characters');
+    const dica = nota(aviso ?? 'Cada um joga no seu aparelho, celular ou computador. Um cria a sala, o outro digita o código. Melhor com os dois no mesmo Wi-Fi.');
+    dica.setAttribute('role', 'status');
+    const entrar = (): void => {
+      const limpo = limparCodigo(campo.value);
+      if (limpo.length < TAMANHO_DO_CODIGO) {
+        dica.textContent = `O código tem ${TAMANHO_DO_CODIGO} letras ou números.`;
+        return campo.focus();
+      }
+      abrir('menu', [titulo('Entrando na sala'), el('p', 'codigo', limpo), nota('Procurando o outro aparelho…'), botao('Cancelar', sairDaDupla)]);
+      acoes.entrarNaSala(limpo);
+    };
+    campo.addEventListener('keydown', (e) => e.key === 'Enter' && entrar());
+    abrir(
+      'menu',
+      [
+        titulo('Jogar em dupla'),
+        dica,
+        el('nav', 'fileira', [
+          botao('Criar sala', () => {
+            abrir('menu', [titulo('Sua sala'), nota('Abrindo a sala…'), botao('Cancelar', sairDaDupla)]);
+            acoes.abrirSala();
+          }, codigo ? 'botao' : 'botao destaque'),
+        ]),
+        secao('Já tenho um código'),
+        el('div', 'fileira', [campo, botao('Entrar', entrar, codigo ? 'botao destaque entrar-na-sala' : 'botao entrar-na-sala')]),
+        nota('Os dois precisam de internet para se encontrar. Um serviço gratuito (PeerServer) só apresenta os aparelhos; o jogo vai direto de um para o outro.'),
+        botao('Voltar', () => principal()),
+      ],
+      codigo ? '.entrar-na-sala' : 'button',
+    );
+  }
+
+  function sairDaDupla(): void {
+    acoes.sairDaSala();
+    dupla();
+  }
+
+  /** A sala está aberta: mostra o código e espera. */
+  function sala(codigo: string): void {
+    const convite = `${location.origin}${location.pathname}?sala=${codigo}`;
+    const dica = nota('Esperando o outro jogador entrar. Deixe esta tela aberta.');
+    dica.setAttribute('role', 'status');
+    const mandar = async (): Promise<void> => {
+      try {
+        if (navigator.share) await navigator.share({ title: NOME_DO_JOGO, text: `Entra na minha sala do Backroom. Código: ${codigo}`, url: convite });
+        else {
+          await navigator.clipboard.writeText(convite);
+          dica.textContent = 'Convite copiado. Cole numa conversa com o outro jogador e deixe esta tela aberta.';
+        }
+      } catch {
+        dica.textContent = `Diga o código ${codigo} ao outro jogador. Esperando ele entrar.`;
+      }
+    };
+    abrir('menu', [
+      titulo('Sua sala'),
+      nota('No outro aparelho: abra o jogo, toque em "Jogar em dupla" e digite este código.'),
+      el('p', 'codigo', codigo),
+      dica,
+      el('nav', 'fileira', [botao('Mandar convite', () => void mandar(), 'botao destaque'), botao('Cancelar', sairDaDupla)]),
+    ]);
+  }
+
+  /** Os dois se acharam: quem criou a sala escolhe o andar. */
+  function duplaPronta(anfitriao: boolean, emAndamento: string | null): void {
+    if (!anfitriao) {
+      return abrir('menu', [
+        titulo('Vocês estão ligados'),
+        nota('Quem criou a sala está escolhendo o andar. O jogo abre sozinho aqui.'),
+        ...(acoes.toque() ? [] : [nota('Quando começar, clique na tela para olhar com o mouse.')]),
+        botao('Sair da sala', sairDaDupla),
+      ]);
+    }
+    const itens = ANDARES.filter((a) => a.disponivel).map((a) => botao(`${numeroDoAndar(a.id)}. ${a.nome}${a.id === emAndamento ? ' · continuar' : ''}`, () => acoes.comecarDupla(a.id)));
+    abrir('menu', [titulo('Vocês estão ligados'), nota('Escolha o andar. O outro jogador entra junto.'), el('nav', 'lista duas-colunas', itens), botao('Sair da sala', sairDaDupla)]);
   }
 
   /** O Safari do iPhone não deixa página nenhuma ocupar a tela inteira; o ícone deixa. */
@@ -299,13 +394,14 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
 
   let reiniciarArmadoEm = 0;
 
-  function pausa(noAndar: boolean, confirmando = false): void {
+  /** `convidado`: o andar é de quem criou a sala, só ele recomeça. */
+  function pausa(noAndar: boolean, convidado = false, confirmando = false): void {
     const reiniciar = botao(
       confirmando ? 'Perder o que fez no andar? Clique de novo' : 'Reiniciar andar',
       () => {
         if (!confirmando) {
           reiniciarArmadoEm = performance.now();
-          return pausa(noAndar, true);
+          return pausa(noAndar, convidado, true);
         }
         if (confirmaApagar(reiniciarArmadoEm, performance.now())) acoes.reiniciar();
       },
@@ -320,8 +416,8 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       ),
       el('nav', 'lista', [
         botao('Continuar', () => acoes.retomar()),
-        botao('Configurações', () => opcoes(() => pausa(noAndar))),
-        ...(noAndar ? [botao('Destravar (volta à entrada)', () => acoes.destravar()), reiniciar] : []),
+        botao('Configurações', () => opcoes(() => pausa(noAndar, convidado))),
+        ...(noAndar ? [botao('Destravar (volta à entrada)', () => acoes.destravar()), ...(convidado ? [] : [reiniciar])] : []),
         botao('Sair para o menu', () => acoes.sair()),
       ]),
     ];
@@ -376,6 +472,9 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
 
   return {
     principal,
+    dupla,
+    sala,
+    duplaPronta,
     pausa,
     diario,
     fim,

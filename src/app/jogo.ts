@@ -1,6 +1,7 @@
 import { Efeitos } from '../audio/efeitos';
 import { Motor } from '../audio/motor';
 import { Musica } from '../audio/musica';
+import { moverComColisao } from '../core/colisao';
 import { JOGADOR } from '../core/config';
 import { criarEntrada, type Comando } from '../core/entrada';
 import { diferencaAngular, dist, limitar, yawPara, type Vec2 } from '../core/math';
@@ -26,6 +27,8 @@ import { resumoDoArquivo } from '../ui/resumo';
 import { criarTelas } from '../ui/telas';
 import { criarGaleria, type Galeria } from './galeria';
 import { criarLanterna } from './lanterna';
+import { criarParceria } from './parceria';
+import { limparCodigo, podeLigar } from '../rede/ligacao';
 import { criarAntessala, criarVazio, type Destino, type Nivel } from './nivel';
 import { criarSensacoes } from './sensacoes';
 
@@ -73,6 +76,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
 
   let estado: Estado = 'menu';
   let nivel: Nivel = criarVazio();
+  /** Esta partida não é do arquivo de quem joga: o ponto salvo dele fica como estava. */
+  let visita = false;
+  /** O tempo acabou aqui e o anfitrião ainda não reabriu o andar. */
+  let esperandoAndar = false;
   const antessala = criarAntessala(render, [figura.malha], sobraMemoria(aparelho));
   /** O que fazer quando o nível esperado ficar pronto; null = ninguém está esperando. */
   let chegada: (() => void) | null = null;
@@ -122,7 +129,43 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     if (toqueLigado && estado !== 'jogando') telaCheia.pedir();
   }
 
+  const parceria = criarParceria({
+    traje: () => opcoes.traje,
+    sala: (codigo) => estado === 'menu' && telas.sala(codigo),
+    ligou: (anfitriao) => {
+      if (estado === 'menu') telas.duplaPronta(anfitriao, save.andar?.id ?? null);
+    },
+    caiu(motivo) {
+      if (estado === 'menu') return telas.dupla(QUEDAS[motivo]);
+      hud.parceiro(null);
+      hud.mensagem('Seu parceiro saiu. Você continua sozinho.');
+      if (esperandoAndar) recomecarPeloTempo();
+    },
+    carregar(id, salvo, hora, mensagem) {
+      visita = true;
+      carregarAndar(id, salvo, mensagem, hora);
+    },
+    preparar: (id, salvo) => !chegada && antessala.planejar({ tipo: 'andar', id, salvo }, opcoes.traje),
+    concluiu: (id) => andarAtual()?.id === id && !chegada && concluirAndar(true),
+    esgotou: (id) => {
+      const andar = andarAtual();
+      if (andar?.id === id && !chegada && !bote && !andar.resolvido && andar.hora > 60) recomecarPeloTempo();
+    },
+    eventos: (eventos) => tratar(eventos),
+  });
+
   const telas = criarTelas(raiz, {
+    podeDupla: podeLigar,
+    abrirSala: () => parceria.abrir(),
+    entrarNaSala: (codigo) => parceria.entrar(codigo),
+    sairDaSala: () => parceria.encerrar(),
+    comecarDupla(id) {
+      const guardado = save.andar;
+      // Jogar outro andar em dupla não apaga a partida que já estava no arquivo.
+      visita = guardado !== null && guardado.id !== id;
+      if (guardado?.id === id) carregarAndar(id, guardado.estado, undefined, guardado.hora);
+      else carregarAndar(id);
+    },
     toque: () => toqueLigado,
     ensinarIcone: () => telaCheia.ensinarIcone,
     semSave: () => !deposito.persistente,
@@ -228,7 +271,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const proximo = andar?.resolvido ? proximoAndar(andar.id) : null;
     if (nivel.id === 'menu') antessala.planejar(destinoDaPartida(), opcoes.traje);
     else if (nivel.id === 'salazero') antessala.planejar({ tipo: 'andar', id: 'dreamcore' }, opcoes.traje);
-    else if (proximo) antessala.planejar({ tipo: 'andar', id: proximo.id }, opcoes.traje);
+    else if (proximo) {
+      const salvo = parceria.estadoDe(proximo.id);
+      if (!parceria.convidado || salvo) antessala.planejar({ tipo: 'andar', id: proximo.id, salvo }, opcoes.traje);
+    }
   }
 
   /** Vai para um nível: na hora, se já está pronto; senão escurece e espera sem congelar. */
@@ -282,7 +328,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   function guardarTempo(): void {
     if (jogado < 1 || (!save.andar && !save.concluidos.length)) return;
     const andar = andarAtual();
-    if (save.andar && andar?.id === save.andar.id) save = { ...save, andar: { ...save.andar, hora: andar.hora } };
+    if (!visita && save.andar && andar?.id === save.andar.id) save = { ...save, andar: { ...save.andar, hora: andar.hora } };
     save = { ...save, tempo: (save.tempo ?? 0) + jogado };
     jogado = 0;
     gravarJa();
@@ -340,6 +386,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
 
   function abrirMenu(aviso?: string): void {
     parar('menu');
+    parceria.encerrar();
+    hud.parceiro(null);
+    visita = esperandoAndar = false;
     jogado = 0;
     chegada = null;
     if (nivel.id === 'menu') adiantar();
@@ -353,7 +402,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     if (estado !== 'jogando') return;
     parar('pausado');
     motor.suspender();
-    telas.pausa(nivel.id === 'andar');
+    telas.pausa(nivel.id === 'andar', parceria.convidado);
   }
 
   function comecarSalaZero(): void {
@@ -361,9 +410,19 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   }
 
   function carregarAndar(id: string, salvo?: unknown, mensagem?: string, hora = 0): void {
+    if (!parceria.convidado && parceria.ativa) {
+      salvo ??= parceria.estadoDe(id);
+      parceria.abrirAndar(id, salvo, hora, mensagem);
+    }
     ir({ tipo: 'andar', id, salvo }, () => {
       const novo = andarAtual();
-      if (novo) novo.hora = hora;
+      esperandoAndar = false;
+      if (novo) {
+        novo.hora = hora;
+        // Os dois nascem no mesmo ponto: o convidado dá um passo para o lado.
+        if (parceria.convidado) novo.jogador = { ...novo.jogador, pos: moverComColisao(novo.jogador.pos, { x: 0.8, z: 0 }, JOGADOR.raio, novo.caixas()) };
+        parceria.chegou(novo, nivel.cena);
+      }
       persistir();
       jogar();
       if (mensagem) hud.mensagem(mensagem);
@@ -376,7 +435,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const { id } = andar;
     save = {
       ...save,
-      andar: { id, estado: andar.salvar(), hora: andar.hora },
+      andar: visita ? save.andar : { id, estado: andar.salvar(), hora: andar.hora },
       lembrancas: andar.lembranca ? [...new Set([...save.lembrancas, id])] : save.lembrancas,
       olhos: andar.olho ? [...new Set([...save.olhos, id])] : save.olhos,
     };
@@ -407,13 +466,21 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     sim.entidade = { ...sim.entidade, pos, yaw: yawPara(pos, { x: c.position.x, z: c.position.z }) };
   }
 
-  function concluirAndar(): void {
+  /** `junto`: foi o parceiro quem abriu a porta. */
+  function concluirAndar(junto = false): void {
     const andar = andarAtual();
-    if (!andar) return;
+    if (!andar || esperandoAndar) return;
+    if (!junto) parceria.avisar('concluiu');
     persistir();
-    save = { ...save, andar: null, concluidos: [...new Set([...save.concluidos, andar.id])] };
+    save = { ...save, andar: visita ? save.andar : null, concluidos: [...new Set([...save.concluidos, andar.id])] };
     gravarJa();
     const proximo = proximoAndar(andar.id);
+    // Quem abre o próximo andar é o aparelho do anfitrião; este vai atrás.
+    if (proximo && parceria.convidado) {
+      esperandoAndar = true;
+      escuro = 2;
+      return hud.mensagem('Abrindo o próximo andar para os dois…');
+    }
     if (proximo) return carregarAndar(proximo.id, undefined, `Andar ${numeroDoAndar(proximo.id)}. ${proximo.nome}.`);
     parar('fim');
     telas.fim(`Andar ${numeroDoAndar(andar.id)}`);
@@ -456,9 +523,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   /** O dia do andar anda junto com o jogo e para quando o chefe é vencido. */
   function contarAHora(dt: number): void {
     const andar = andarAtual();
-    if (!andar || andar.resolvido || estado !== 'jogando') return;
+    if (!andar || andar.resolvido || estado !== 'jogando' || esperandoAndar) return;
     const antes = andar.hora;
-    andar.hora = Math.min(LIMITE_DO_ANDAR, antes + dt);
+    // Em dupla o dia é um só: vale o relógio mais adiantado.
+    andar.hora = Math.min(LIMITE_DO_ANDAR, Math.max(antes + dt, parceria.hora));
     for (const texto of avisosEntre(antes, andar.hora)) hud.mensagem(texto);
     if (andar.hora >= LIMITE_DO_ANDAR) esgotar(andar);
   }
@@ -473,11 +541,23 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     hud.visivel(false);
   }
 
-  const recomecarPeloTempo = (): void => carregarAndar(andarAtual()!.id, undefined, TEMPO_ESGOTADO);
+  function recomecarPeloTempo(): void {
+    if (!parceria.convidado) return carregarAndar(andarAtual()!.id, undefined, TEMPO_ESGOTADO);
+    esperandoAndar = true;
+    escuro = 2;
+    parceria.avisar('esgotou');
+  }
 
   const tratar = (eventos: Evento[]): void => {
     for (const e of eventos) (reacoes[e.tipo] as (evento: Evento) => void)(e);
   };
+
+  const QUEDAS = {
+    sala: 'Não achei essa sala. Confira o código e veja se a sala ainda está aberta no outro aparelho.',
+    rede: 'Os dois aparelhos não conseguiram se ligar. Ponha os dois no mesmo Wi-Fi e tente de novo.',
+    saiu: 'O outro jogador saiu da sala.',
+    versao: 'Um dos aparelhos está com o jogo antigo. Feche e abra o jogo nos dois e tente de novo.',
+  } as const;
 
   /** Objetivo na tela, com o rumo de cada lugar em relação a para onde se olha. */
   function guiar(andar: AndarSim | null): void {
@@ -485,6 +565,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const { pos, yaw } = nivel.sim.jogador;
     hud.objetivo(objetivo, (objetivo?.linhas ?? []).map(({ alvo }) => alvo ? { giro: -diferencaAngular(yawPara(pos, alvo), yaw), metros: dist(pos, alvo) } : null));
     if (andar) hud.hora(NOME_DO_PERIODO[periodoDe(andar.hora)], quantoFalta(andar.hora), andar.hora >= FURIA_EM && !andar.resolvido);
+    const dele = parceria.parceiro;
+    hud.parceiro(dele && { giro: -diferencaAngular(yawPara(pos, dele.jogador.pos), yaw), metros: dist(pos, dele.jogador.pos), parado: dele.parado });
     hud.semLuz(Boolean(andar?.noBreu) && !lanterna.ligada());
   }
 
@@ -492,7 +574,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const andar = andarAtual();
     if (!andar?.temCamera || tempo < proximaFoto || bote) return;
     proximaFoto = tempo + 0.6; // Segura o clarão abaixo de 3 piscadas por segundo.
+    const [antes, progresso] = [andar.entidade, JSON.stringify(andar.salvar())];
     const { aviso } = andar.fotografar();
+    if (JSON.stringify(andar.salvar()) !== progresso) parceria.agiu(antes, [...(aviso ? [{ tipo: 'mensagem', texto: aviso } as const] : []), { tipo: 'salvar' }]);
     camera.primeiraPessoa(render.camera, andar.jogador);
     nivel.cena.terceira(false);
     void revelar(render.fotografar());
@@ -530,7 +614,13 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       return telas.diario({ ...andar.diario(), fotos, olho: andar.olho });
     }
     if (estado !== 'jogando') return;
-    if (c === 'interagir') tratar(sim.interagir());
+    if (c === 'interagir') {
+      const andar = andarAtual();
+      const antes = andar?.entidade;
+      const eventos = sim.interagir();
+      if (antes) parceria.agiu(antes, eventos);
+      tratar(eventos);
+    }
     if (c === 'vista') {
       terceira = !terceira;
       opcoes = { ...opcoes, vista: terceira ? 'terceira' : 'primeira' };
@@ -573,7 +663,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       acumulado -= PASSO;
       const andar = andarAtual();
       if (andar) antesDoPasso = { ...andar.jogador, yaw: yawPara(andar.jogador.pos, andar.entidade.pos), pitch: 0 };
-      tratar(nivel.sim.atualizar(PASSO, entrada.intencao()));
+      const antes = andar?.entidade;
+      const eventos = nivel.sim.atualizar(PASSO, entrada.intencao());
+      if (antes) parceria.depois(PASSO, antes, eventos);
+      tratar(eventos);
       if (nivel === atual && !bote) contarAHora(PASSO);
       if (nivel === atual) assombrar(PASSO);
     }
@@ -656,6 +749,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   }
 
   function quadro(dt: number): void {
+    parceria.quadro(dt, tempo, estado !== 'jogando' || bote !== null || esperandoAndar);
     for (const c of entrada.consumirComandos()) comando(c);
     // Perder a captura do mouse (Esc) pausa o jogo.
     // Só vale durante o jogo: soltar o mouse é assíncrono e ainda aparece preso no quadro em que o diário abre.
@@ -701,6 +795,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     render.usarCena(nivel.cena.scene, nivel.cena.reflexo);
     render.definirQualidade(opcoes.qualidade);
     abrirMenu();
+    // Convite recebido: abre direto na tela de entrar, com o código pronto.
+    const convite = limparCodigo(new URLSearchParams(globalThis.location?.search ?? '').get('sala') ?? '');
+    if (convite) telas.dupla(undefined, convite);
     // O navegador só libera som depois do primeiro gesto do jogador.
     const acordar = (): void => {
       motor.iniciar(opcoes);
@@ -740,6 +837,8 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     interno: {
       render,
       nivel: () => nivel,
+      parceria,
+      telas,
       vulto: () => vultos.vulto,
       estado: () => estado,
       /** Tempo de cada etapa do preparo dos níveis, em ms (o atual e os últimos dez). */

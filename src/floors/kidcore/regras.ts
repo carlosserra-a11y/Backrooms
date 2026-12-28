@@ -2,6 +2,7 @@ import { temLinhaDeVisao, type Caixa } from '../../core/colisao';
 import { ENTIDADE, PARTIDA } from '../../core/config';
 import { faro, pressa } from '../../core/dia';
 import { diferencaAngular, dist, v, yawPara, type Vec2 } from '../../core/math';
+import { unir } from '../../core/uniao';
 import { acharCaminho, comprimentoCaminho, criarGrade, pontoLivreAleatorio, type Grade } from '../../core/nav';
 import { capturou, criarEntidade, passoEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
@@ -47,6 +48,7 @@ export class Andar5 implements AndarSim {
   entidade: Entidade = criarEntidade(PONTOS.trono);
   medo = 0;
   hora = 0;
+  parceiro: { pos: Vec2; vendo: boolean } | null = null;
   estado: EstadoAndar5;
   zona: 'fora' | 'fundos' = 'fora';
   /** Segundos que ele ainda passa se contorcendo. */
@@ -93,6 +95,18 @@ export class Andar5 implements AndarSim {
   get escondido(): boolean {
     const j = this.jogador;
     return !this.aSalvo && j.agachado && j.altura < -0.3 && naPiscina(j.pos) && dist(j.pos, this.entidade.pos) > TOCA;
+  }
+
+  juntar(remoto: unknown): void {
+    const [e, r] = [this.estado, lerEstado5(remoto)];
+    const venceu = this.resolvido;
+    this.estado = { ...e, pistas: unir(e.pistas, r.pistas), lembranca: e.lembranca || r.lembranca, olho: e.olho || r.olho, viuDesenho: e.viuDesenho || r.viuDesenho, estourados: Math.max(e.estourados, r.estourados) };
+    if (this.resolvido && !venceu) this.entidade = { ...this.entidade, modo: 'vencida', alvo: null, caminho: [] };
+    // O balão que o parceiro estourou se desfaz aqui também.
+    if (this.estado.estourados > e.estourados) {
+      const cor = this.estado.ordem[this.estado.estourados - 1]!;
+      this.estouro = { cor, pos: LUGARES[this.estado.lugares[cor]!]!.pos, idade: 0 };
+    }
   }
 
   caixas(): readonly Caixa[] { return CAIXAS_FIXAS; }

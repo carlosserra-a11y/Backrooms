@@ -60,6 +60,7 @@ export function* montarCenaPoolroom(andar: Andar3, traje: CorDoTraje): EmFatias<
     scene,
     reflexo,
     terceira: (ver) => (protagonista.grupo.visible = ver),
+    iluminar: (g) => iluminarGrupo(g, arquitetura.luz, AJUSTE),
     bote(camera, ...resto) {
       arquitetura.assustar(camera.position);
       banhista.bote(camera, ...resto);

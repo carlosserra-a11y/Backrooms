@@ -2,6 +2,7 @@ import { temLinhaDeVisao, type Caixa } from '../../core/colisao';
 import { PARTIDA } from '../../core/config';
 import { faro, pressa } from '../../core/dia';
 import { diferencaAngular, dist, frenteDe, v, yawPara, type Vec2 } from '../../core/math';
+import { unir } from '../../core/uniao';
 import { acharCaminho, criarGrade, type Grade } from '../../core/nav';
 import { criarEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
@@ -41,6 +42,7 @@ export class Andar3 implements AndarSim {
   entidade: Entidade = criarEntidade(PONTOS.toca);
   medo = 0;
   hora = 0;
+  parceiro: { pos: Vec2; vendo: boolean } | null = null;
   estado: EstadoAndar3;
   zona: 'fora' | 'fundos' = 'fora';
   /** Boia flutuando: a cena a desenha e O Banhista vai até ela. */
@@ -98,6 +100,15 @@ export class Andar3 implements AndarSim {
       this.nivel = { chave, secos, margens: beira, agua: criarGrade(LIMITES, beira), caixas, grade: criarGrade(LIMITES, caixas) };
     }
     return this.nivel;
+  }
+
+  juntar(remoto: unknown): void {
+    const [e, r] = [this.estado, lerEstado3(remoto)];
+    const venceu = this.resolvido;
+    this.estado = { ...e, valvulas: unir(e.valvulas, r.valvulas), pistas: unir(e.pistas, r.pistas), lembranca: e.lembranca || r.lembranca, olho: e.olho || r.olho };
+    if (this.resolvido && !venceu) this.entidade = { ...this.entidade, modo: 'vencida', alvo: null, caminho: [] };
+    else if (this.entidade.modo !== 'ausente' && !this.resolvido && !temAgua(this.entidade.pos, this.secos)) this.entidade = { ...this.entidade, pos: this.toca, alvo: null, caminho: [] };
+    if (this.resolvido || (this.boia && !temAgua(this.boia, this.secos))) this.boia = this.isca = null;
   }
 
   caixas(): readonly Caixa[] { return this.agua().caixas; }

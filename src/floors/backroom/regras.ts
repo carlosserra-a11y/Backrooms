@@ -2,6 +2,7 @@ import { caixa, temLinhaDeVisao, type Caixa } from '../../core/colisao';
 import { PARTIDA } from '../../core/config';
 import { faro, pressa } from '../../core/dia';
 import { diferencaAngular, dist, limitar, v, yawPara, type Vec2 } from '../../core/math';
+import { unir } from '../../core/uniao';
 import { acharCaminho, comprimentoCaminho, criarGrade, type Grade } from '../../core/nav';
 import { capturou, criarEntidade, passoEntidade, type ContextoEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
@@ -48,6 +49,7 @@ export class Andar2 implements AndarSim {
   entidade: Entidade = criarEntidade(PONTOS.surgimentos[0]);
   medo = 0;
   hora = 0;
+  parceiro: { pos: Vec2; vendo: boolean } | null = null;
   /** Segundos de andar: a mesma conta para a luz da cena e das regras. */
   relogio = 0;
   /** 0 a 1: o quanto O Zumbido existe agora (só onde a luz falha). */
@@ -112,6 +114,16 @@ export class Andar2 implements AndarSim {
   private get protegido(): boolean {
     return this.aSalvo || this.graca > 0 || this.noEscuro(this.jogador.pos);
   }
+
+  juntar(remoto: unknown): void {
+    const [e, r] = [this.estado, lerEstado2(remoto)];
+    const venceu = this.resolvido;
+    this.estado = { ...e, relogios: unir(e.relogios, r.relogios), pistas: unir(e.pistas, r.pistas), recados: unir(e.recados, r.recados), lembranca: e.lembranca || r.lembranca, olho: e.olho || r.olho, viuMonitor: e.viuMonitor || r.viuMonitor, resolvido: e.resolvido || r.resolvido, desligados: r.resolvido ? 3 : e.desligados };
+    if (this.resolvido && !venceu) this.entidade = { ...this.entidade, modo: 'vencida', alvo: null, caminho: [] };
+  }
+  /** Errar um disjuntor zera a conta: não dá para somar, vale a mais nova. */
+  vivo(): unknown { return this.estado.desligados; }
+  porVivo(remoto: unknown): void { this.estado.desligados = lerEstado2({ ordem: this.estado.ordem, desligados: remoto }).desligados; }
 
   caixas(): readonly Caixa[] { return CAIXAS_FIXAS; }
   mirar(yaw: number, pitch: number): void { this.jogador = mirarJogador(this.jogador, yaw, pitch); }

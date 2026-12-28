@@ -2,6 +2,7 @@ import type { Caixa } from '../../core/colisao';
 import { PARTIDA } from '../../core/config';
 import { faro, pressa } from '../../core/dia';
 import { dist, v, type Vec2 } from '../../core/math';
+import { unir } from '../../core/uniao';
 import { acharCaminho, comprimentoCaminho, criarGrade, type Grade } from '../../core/nav';
 import { capturou, criarEntidade, passoEntidade, type ContextoEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
@@ -29,6 +30,7 @@ export class Andar1 implements AndarSim {
   entidade: Entidade = criarEntidade(PONTOS.surgimentos[0]);
   medo = 0;
   hora = 0;
+  parceiro: { pos: Vec2; vendo: boolean } | null = null;
   zona: Zona = 'fora';
   temCamera: boolean;
   luzes: boolean[];
@@ -132,6 +134,31 @@ export class Andar1 implements AndarSim {
       desenhos: [...this.desenhos],
       recados: [...this.recados],
     };
+  }
+
+  juntar(remoto: unknown): void {
+    const r = lerEstado(remoto);
+    this.temCamera ||= r.temCamera;
+    this.luzes = this.luzes.map((acesa, i) => acesa || r.luzes[i] === true);
+    this.pistas = unir(this.pistas, r.pistas);
+    this.desenhos = unir(this.desenhos, r.desenhos);
+    this.recados = RECADOS.map((x) => x.id).filter((id) => this.recados.includes(id) || r.recados.includes(id));
+    this.lembranca ||= r.lembranca;
+    this.olho ||= r.olho;
+    if (r.resolvido && !this.resolvido) this.manterVitoria();
+  }
+
+  vivo(): unknown {
+    return { casa: this.portaAberta, portas: this.portas };
+  }
+
+  /** Porta fechada pelo parceiro não prende quem está na soleira: fica aberta aqui e lá. */
+  porVivo(remoto: unknown): void {
+    const o = (remoto && typeof remoto === 'object' ? remoto : {}) as { casa?: unknown; portas?: unknown };
+    if (typeof o.casa === 'boolean' && (o.casa || !naPorta(this.jogador.pos))) this.portaAberta = o.casa;
+    if (!Array.isArray(o.portas)) return;
+    const portas = o.portas as unknown[];
+    this.portas = this.portas.map((aberta, i) => (portas[i] === true || (portas[i] === false && !naSoleira(CASAS[i]!, this.jogador.pos)) ? portas[i] === true : aberta));
   }
 
   caixas(): readonly Caixa[] {
@@ -249,7 +276,7 @@ export class Andar1 implements AndarSim {
       const e = this.entidade;
       const elaAli = e.modo !== 'ausente' && e.modo !== 'vencida' && (dentroDe(casa, e.pos) || naSoleira(casa, e.pos));
       if (elaAli) return [{ tipo: 'mensagem', texto: TEXTOS.algoSegura }];
-      if (naSoleira(casa, this.jogador.pos)) return [{ tipo: 'mensagem', texto: TEXTOS.saiaDaSoleira }];
+      if (naSoleira(casa, this.jogador.pos) || (this.parceiro && naSoleira(casa, this.parceiro.pos))) return [{ tipo: 'mensagem', texto: TEXTOS.saiaDaSoleira }];
     }
     this.portas = this.portas.map((aberta, i) => (i === indice ? !aberta : aberta));
     return [som];
@@ -342,14 +369,14 @@ export class Andar1 implements AndarSim {
     }
     const elaDentro = this.entidade.modo !== 'ausente' && dentroDaCasa(this.entidade.pos);
     if (elaDentro) return this.fecharComElaDentro();
-    const noVao = [this.jogador.pos, this.entidade.pos].some((p) => naPorta(p));
+    const noVao = [this.jogador.pos, this.entidade.pos, ...(this.parceiro ? [this.parceiro.pos] : [])].some((p) => naPorta(p));
     if (noVao) return [{ tipo: 'mensagem', texto: TEXTOS.vaoOcupado }];
     this.portaAberta = false;
     return [som];
   }
 
   private fecharComElaDentro(): Evento[] {
-    const voceDentro = dentroDaCasa(this.jogador.pos) || naPorta(this.jogador.pos);
+    const voceDentro = [this.jogador.pos, ...(this.parceiro ? [this.parceiro.pos] : [])].some((p) => dentroDaCasa(p) || naPorta(p));
     if (!this.luzes.every(Boolean) || voceDentro) {
       return [
         { tipo: 'som', nome: 'estrondo', pos: PONTOS.portaCasaCentro },

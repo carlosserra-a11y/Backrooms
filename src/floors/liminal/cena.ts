@@ -64,6 +64,7 @@ export function* montarCenaLiminal(andar: Andar4, traje: CorDoTraje): EmFatias<C
     scene,
     reflexo,
     terceira: (ver) => (protagonista.grupo.visible = ver),
+    iluminar: (g) => iluminarGrupo(g, arquitetura.luz, AJUSTE_4),
     bote(camera, ...resto) {
       arquitetura.assustar(camera.position);
       passageiro.bote(camera, ...resto);

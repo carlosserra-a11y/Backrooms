@@ -130,6 +130,12 @@ describe('telas do menu', () => {
       resumo: () => resumoDoArquivo(save),
       semSave: () => false,
       ensinarIcone: () => false,
+      podeDupla: () => true,
+      toque: () => false,
+      abrirSala: () => void chamadas.push('abrir sala'),
+      entrarNaSala: (codigo) => void chamadas.push(`entrar ${codigo}`),
+      sairDaSala: () => void chamadas.push('sair da sala'),
+      comecarDupla: (id) => void chamadas.push(`dupla ${id}`),
       opcoes: () => opcoes,
       mudarOpcoes: (o) => void (opcoes = o),
       verEntidade: (i) => void chamadas.push(`ver ${i} ${opcoes.traje}`),
@@ -149,6 +155,34 @@ describe('telas do menu', () => {
     };
     return { telas, texto, clicar, chamadas, opcoes: () => opcoes, cores: () => raiz.todos().filter((n) => n.className === 'cor') };
   }
+
+  test('jogar em dupla: criar a sala, ver o código e escolher o andar', () => {
+    const m = montar();
+    m.clicar('Jogar em dupla');
+    m.clicar('Criar sala');
+    expect(m.chamadas).toEqual(['abrir sala']);
+    vi.stubGlobal('location', { origin: 'https://exemplo', pathname: '/jogo/' });
+    m.telas.sala('ABC23');
+    expect(m.texto()).toContain('ABC23');
+    m.telas.duplaPronta(true, 'backroom');
+    expect(m.texto()).toContain('2. Backroom · continuar');
+    m.clicar('3. Pool Room');
+    expect(m.chamadas).toEqual(['abrir sala', 'dupla poolroom']);
+  });
+
+  test('entrar na sala: convite pronto, código curto não passa, cancelar desliga', () => {
+    const m = montar();
+    m.telas.dupla(undefined, 'ABC');
+    m.clicar('Entrar');
+    expect(m.chamadas).toEqual([]);
+    expect(m.texto()).toContain('5 letras');
+    m.telas.dupla(undefined, 'abc-23');
+    m.clicar('Entrar');
+    m.clicar('Cancelar');
+    expect(m.chamadas).toEqual(['entrar ABC23', 'sair da sala']);
+    m.telas.duplaPronta(false, null);
+    expect(m.texto()).toContain('Quem criou a sala está escolhendo');
+  });
 
   test('escolher a cor grava, atualiza o palco e marca só um botão', () => {
     const m = montar();

@@ -71,3 +71,11 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **O barulho chama:** estourar leva o chefe até o lugar do estouro, mesmo com você escondido. É o que obriga a sair de perto.
 - **Bolinhas de verdade só perto:** 1.936 bolinhas acompanham o jogador; longe, o chão é uma textura com as mesmas cores.
 - **O chefe tem duas formas no rosto:** balão liso e rosto humano empurrando por dentro. A passagem de uma à outra é o susto; não há sangue.
+
+## Dia, celular e dupla
+- **Tempo esgotado recomeça o andar,** com o relógio de novo na manhã. Foi a leitura de "limite de 15 minutos"; dá para trocar por só deixar o chefe mais forte.
+- **O chefe fica só um pouco mais forte** (até 28% mais rápido), para o andar continuar vencível.
+- **Wi-Fi/internet em vez de Bluetooth:** o iPhone não tem Bluetooth no navegador.
+- **Sem servidor de repasse:** em algumas redes (4G de certas operadoras, Wi-Fi de empresa) dois aparelhos podem não se achar. O jogo avisa e sugere o mesmo Wi-Fi.
+- **Cada aparelho simula o seu jogador** e só um manda no chefe por vez: ninguém sente atraso ao andar.
+- **Pele dos chefes por conta, não por imagem:** não repete, não baixa nada e serve para os cinco.

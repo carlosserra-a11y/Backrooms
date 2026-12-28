@@ -4,6 +4,7 @@
 - **Ícone do atalho e papel de parede:** desenhados por código em `arte/gerar.mjs` (original).
 - **Música e efeitos sonoros:** sintetizados na hora com Web Audio. As melodias do andar 1 e do menu são originais.
 - **Bibliotecas:** [Three.js](https://threejs.org) (MIT). Ferramentas de desenvolvimento: Vite (MIT), Vitest (MIT), TypeScript (Apache-2.0).
+- **Serviço usado no modo de dois jogadores:** [PeerServer](https://peerjs.com/peerserver.html), público e gratuito, só para apresentar os aparelhos. O código da ligação é próprio. O endereço de rede é descoberto pelo servidor STUN público do Google.
 - **Ideia e direção:** dono do repositório. Construído em parceria com o Claude.
 
 As imagens de referência enviadas serviram só de inspiração de estilo e não fazem parte do jogo. O mesmo vale para os links de `docs/REFERENCIAS.md`.

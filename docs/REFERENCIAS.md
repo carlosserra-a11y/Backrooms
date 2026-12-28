@@ -88,7 +88,8 @@ Tudo nesta parte é **inferência** nossa.
 
 ## Andar 1: Dream Core
 - Mais claro e nostálgico que o weirdcore, que é de baixa qualidade e errado de propósito ([Science Insights](https://scienceinsights.org/what-is-dreamcore-the-surreal-internet-aesthetic/), [Wikipedia: Weirdcore](https://en.wikipedia.org/wiki/Weirdcore_aesthetic)). Playground vazio ao sol e olhos gigantes no céu são motivos comuns ([Towson](https://tigerweb.towson.edu/cshad1/project_2/about.html)).
-- **No jogo:** cenário crível com luz de fim de tarde; o errado fica só no Olho, na escada e na repetição das casas.
+- Nostalgia de infância, cores suaves, nuvens, arco-íris, cogumelos, balões e lugares vazios que parecem conhecidos ([Adobe](https://adobe.com/uk/express/learn/blog/what-is-dreamcore), [Nylon](https://www.nylon.com/fashion/dreamcore-aesthetic-weirdcore)).
+- **No jogo:** cenário crível, com luz de manhã, tarde e noite; o errado fica no Olho, na escada, na repetição das casas, no balanço que se mexe só e nos balões que se viram.
 
 ## Andar 3: Pool Room
 - **Level 37:** salas ligadas de azulejo branco, água morna que nunca para de ondular, luz de ângulos irregulares e trechos totalmente escuros ([Fandom](https://backrooms.fandom.com/wiki/Level_37), [Pantheon](https://backrooms-pantheon.wikidot.com/level-37)).

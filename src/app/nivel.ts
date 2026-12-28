@@ -33,26 +33,37 @@ export interface Nivel {
 
 type Fabrica = (camera: THREE.Camera, traje: CorDoTraje, salvo: unknown) => EmFatias<{ sim: AndarSim; cena: CenaDeFase }>;
 
-/** Andar novo = uma linha aqui e `disponivel: true` em `floors/registro.ts`. */
+const REGRAS = {
+  dreamcore: (salvo: unknown) => new Andar1(criarRng(Date.now()), salvo),
+  backroom: (salvo: unknown) => new Andar2(criarRng(Date.now()), salvo),
+  poolroom: (salvo: unknown) => new Andar3(criarRng(Date.now()), salvo),
+  liminal: (salvo: unknown) => new Andar4(criarRng(Date.now()), salvo),
+  kidcore: (salvo: unknown) => new Andar5(criarRng(Date.now()), salvo),
+};
+
+/** O estado de um andar recém-começado, já com os sorteios: em dupla os dois precisam do mesmo. */
+export const estadoNovo = (id: string): unknown => (Object.hasOwn(REGRAS, id) ? REGRAS[id as keyof typeof REGRAS](undefined).salvar() : undefined);
+
+/** Andar novo = uma linha em REGRAS, uma aqui e `disponivel: true` em `floors/registro.ts`. */
 const FABRICAS: Record<string, Fabrica> = {
   *dreamcore(camera, traje, salvo) {
-    const sim = new Andar1(criarRng(Date.now()), salvo);
+    const sim = REGRAS.dreamcore(salvo);
     return { sim, cena: yield* montarCenaDreamcore(sim, camera, traje) };
   },
   *backroom(_camera, traje, salvo) {
-    const sim = new Andar2(criarRng(Date.now()), salvo);
+    const sim = REGRAS.backroom(salvo);
     return { sim, cena: yield* montarCenaBackroom(sim, traje) };
   },
   *poolroom(_camera, traje, salvo) {
-    const sim = new Andar3(criarRng(Date.now()), salvo);
+    const sim = REGRAS.poolroom(salvo);
     return { sim, cena: yield* montarCenaPoolroom(sim, traje) };
   },
   *liminal(_camera, traje, salvo) {
-    const sim = new Andar4(criarRng(Date.now()), salvo);
+    const sim = REGRAS.liminal(salvo);
     return { sim, cena: yield* montarCenaLiminal(sim, traje) };
   },
   *kidcore(_camera, traje, salvo) {
-    const sim = new Andar5(criarRng(Date.now()), salvo);
+    const sim = REGRAS.kidcore(salvo);
     return { sim, cena: yield* montarCenaKidcore(sim, traje) };
   },
 };

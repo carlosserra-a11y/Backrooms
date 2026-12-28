@@ -146,6 +146,16 @@ Itens novos, ainda sem conferir.
 - [x] Instalar na tela inicial e abrir sem internet (segunda visita).
 - [ ] Fones Bluetooth: som não atrasa a ponto de atrapalhar os sustos.
 
+## Dia do andar
+- [x] Relógio, avisos e recomeço aos 15 minutos (teste automático).
+- [x] Os cinco andares mudam de manhã para noite.
+
+## Dois jogadores
+- [x] Criar sala, entrar com código e jogar juntos, com dois navegadores e o serviço de verdade.
+- [x] Progresso dos cinco andares soma; o chefe fica no mesmo lugar nos dois (teste automático).
+- [ ] Em dois aparelhos de verdade, no mesmo Wi-Fi e em redes diferentes.
+- [ ] iPhone: mandar o convite por outro aplicativo e voltar sem perder a sala.
+
 ## Conforto
 - [ ] Nada pisca mais de 3 vezes por segundo, mesmo com efeitos no máximo (atenção ao andar 2, que tem lâmpadas piscando).
 - [ ] "Reduzir flashes e distorção" funciona em todos os andares.

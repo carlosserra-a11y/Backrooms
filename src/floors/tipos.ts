@@ -1,4 +1,4 @@
-import type { Camera } from 'three';
+import type { Camera, Object3D } from 'three';
 import type { Tema } from '../audio/musica';
 import type { Caixa } from '../core/colisao';
 import type { Vec2 } from '../core/math';
@@ -116,6 +116,15 @@ export interface AndarSim extends FaseSim {
   readonly aSalvo: boolean;
   salvar(): unknown;
   destravar(): Evento[];
+  /** Em dupla: soma o progresso que o parceiro mandou (vem da rede: cada andar valida). */
+  juntar(remoto: unknown): void;
+  /** Em dupla: o que vai e volta, como portas. Vale o mais novo, e não a soma. */
+  vivo?(): unknown;
+  porVivo?(remoto: unknown): void;
+  /** Onde o parceiro está, e se ele vê a entidade agora. */
+  parceiro?: { pos: Vec2; vendo: boolean } | null;
+  /** A entidade está na tela deste jogador. */
+  readonly vendo?: boolean;
   fotografar(): FotoTirada;
   diario(): PaginaDoDiario;
 }
@@ -125,6 +134,8 @@ export const ehAndar = (sim: FaseSim): sim is AndarSim => 'salvar' in sim;
 export interface CenaDeFase extends Cena {
   /** Mostra ou esconde o corpo do jogador. */
   terceira(ver: boolean): void;
+  /** Dá a luz deste andar a um corpo que chegou depois, como o do parceiro. */
+  iluminar?(grupo: Object3D): void;
   /** O bote da captura: o chefe encosta o rosto na câmera. `t` vai de 0 a 1. */
   bote?(camera: Camera, tempo: number, t: number, tremer: boolean): void;
 }

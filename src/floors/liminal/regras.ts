@@ -3,6 +3,7 @@ import { caixa, temLinhaDeVisao, type Caixa } from '../../core/colisao';
 import { ENTIDADE, PARTIDA } from '../../core/config';
 import { faro, pressa } from '../../core/dia';
 import { diferencaAngular, dist, v, yawPara, type Vec2 } from '../../core/math';
+import { unir } from '../../core/uniao';
 import { acharCaminho, comprimentoCaminho, criarGrade, estaLivre, pontoLivreAleatorio, type Grade } from '../../core/nav';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
 import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
@@ -45,10 +46,13 @@ export class Andar4 implements AndarSim {
   entidade: Entidade = criarEntidade(PONTOS.partida);
   medo = 0;
   hora = 0;
+  parceiro: { pos: Vec2; vendo: boolean } | null = null;
   estado: EstadoAndar4;
   zona: 'fora' | 'fundos' = 'fora';
   /** Ele está na sua tela agora: não mexe um dedo. */
   visto = false;
+  /** Quem o vê é este jogador, e não o parceiro. */
+  vendo = false;
   /** Segundos de luz caída que ainda faltam. */
   apagado = 0;
   /** As lâmpadas estão falhando: vão cair. */
@@ -92,6 +96,15 @@ export class Andar4 implements AndarSim {
     if (!this.ativa || dist(pos, this.jogador.pos) < 0.8) return CAIXAS_FIXAS;
     if (this.comCorpo?.pos !== pos) this.comCorpo = { pos, lista: [...CAIXAS_FIXAS, caixa(pos.x - CORPO, pos.z - CORPO, pos.x + CORPO, pos.z + CORPO, 1.5)] };
     return this.comCorpo.lista;
+  }
+  /** Cada foto de um lado novo conta, seja de quem for. */
+  juntar(remoto: unknown): void {
+    const [e, r] = [this.estado, lerEstado4(remoto)];
+    const venceu = this.resolvido;
+    this.estado = { ...e, lados: lerEstado4({ lados: [...e.lados, ...r.lados] }).lados, pistas: unir(e.pistas, r.pistas), lembranca: e.lembranca || r.lembranca, olho: e.olho || r.olho };
+    if (!this.resolvido || venceu) return;
+    this.entidade = { ...this.entidade, modo: 'vencida', alvo: null, caminho: [] };
+    this.falhando = this.visto = this.vendo = false;
   }
   chaoEm(p: Vec2): number { return chaoEm(p); }
   tetoEm(p: Vec2): number { return tetoEm(p) - 0.3; }
@@ -162,7 +175,7 @@ export class Andar4 implements AndarSim {
       return;
     }
     if (this.apagado > 0 || this.quedaEm !== null) return;
-    const encara = this.visto && this.graca <= 0 && dist(this.entidade.pos, this.jogador.pos) < LUZ.longe;
+    const encara = this.vendo && this.graca <= 0 && dist(this.entidade.pos, this.jogador.pos) < LUZ.longe;
     this.encarado = Math.max(0, this.encarado + (encara ? dt : -dt * 2));
     // Perto do fim as lâmpadas cansam mais cedo.
     const aguenta = LUZ.aguenta / faro(this.hora);
@@ -182,7 +195,9 @@ export class Andar4 implements AndarSim {
   }
 
   private moverEntidade(dt: number, eventos: Evento[]): void {
-    this.visto = this.ativa && !this.aSalvo && this.apagado <= 0 && estaVisto(this.olharAgora(), this.entidade.pos, CAIXAS_FIXAS);
+    this.vendo = this.ativa && !this.aSalvo && this.apagado <= 0 && estaVisto(this.olharAgora(), this.entidade.pos, CAIXAS_FIXAS);
+    // Basta um dos dois olhar para ele ficar parado.
+    this.visto = this.vendo || (this.ativa && this.parceiro?.vendo === true);
     if (!this.ativa || this.aSalvo || this.visto) return;
     const { pos } = this.jogador;
     if (this.graca > 0 && dist(this.entidade.pos, pos) < RESPEITO) return;

@@ -30,7 +30,7 @@ Um jogo 3D de **suspense psicológico**, em primeira e terceira pessoa, em que v
 4. **Fácil de vencer, difícil de relaxar.** Nenhuma entidade exige reflexo preciso. Exige atenção.
 
 ### Fora do escopo da versão 1
-Multijogador, combate com armas, inventário complexo, mundo aberto, microtransações.
+Multijogador com mais de 2 pessoas, combate com armas, inventário complexo, mundo aberto, microtransações.
 
 ## 3. A história (contada sem textão)
 
@@ -62,6 +62,12 @@ Em **todo andar** há uma porta amarela escondida que leva a uma **Sala dos Fund
 ### 4.3 Ser capturado
 Se a entidade te alcança (menos de 1,2 m e com linha de visão): a tela escurece em 1,5 s, o som some e você acorda na Sala dos Fundos do andar (ou na entrada, se ainda não a achou). **Nada do progresso se perde.** Ao voltar, há 8 s de carência e a entidade reaparece longe.
 Depois de 3 capturas no mesmo andar, o telefone toca com uma dica direta e a entidade fica 15% mais lenta.
+
+### 4.3.1 O dia de cada andar
+Cada andar dura no máximo **15 minutos**: 5 de manhã, 5 de tarde e 5 de noite. A luz, o céu e a cor da imagem acompanham, e o relógio fica acima do objetivo na tela.
+- Nos **3 últimos minutos** o chefe fica mais rápido e vê e ouve de mais longe, aos poucos. A tela avisa por escrito ("Ele está mais forte").
+- Aos 15 minutos ele acha você onde estiver, grita, e o andar **recomeça**. Conquistas já guardadas ficam.
+- A hora é salva junto com o andar. Com o chefe vencido, o relógio para. Pausa também para o relógio. Regras em `src/core/dia.ts`.
 
 ### 4.4 Vencer
 Completado o ritual, a entidade se desfaz, a música fica calma e a porta de saída se abre. Atravessá-la salva o andar como concluído e **leva direto ao próximo**, sem voltar ao menu. Só o último andar pronto termina em uma tela de fim. Andares concluídos podem ser rejogados em "Escolher andar".
@@ -99,7 +105,8 @@ Referência de velocidade: jogador anda a 2,5 m/s e corre a 4,5 m/s (com fôlego
 Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 
 ### Andar 1: Dream Core (`dreamcore`)
-- **Visual:** colinas verdes listradas, casinhas pastel repetidas, caminho rosa sinuoso, nuvens rosa enormes, o Olho no céu, casa rosa de porta vermelha, escada que sobe até um alçapão no céu, cerca branca, placa de PARE sozinha.
+- **Visual:** colinas verdes, casinhas pastel repetidas, caminho rosa sinuoso, nuvens rosa volumosas, arco-íris de manhã, estrelas e lua à noite, o Olho no céu (com pálpebras, cílios, íris de fibras e veias), casa rosa de porta vermelha, escada que sobe até um alçapão no céu, cerca branca, placa de PARE sozinha. Um parquinho vazio em que o balanço se mexe só, balões de rosto sorridente que se viram para você, rodas de cogumelos, postes que acendem à noite, pólen de dia e vaga-lumes no escuro.
+- **Objetivo na tela:** como nos outros andares, sempre diz o próximo passo e aponta o lugar.
 - **Música:** caixinha de música lenta com fita desafinando, 70 BPM.
 - **Entidade: O Vizinho.** Alto, com uma casa torta no lugar da cabeça. Rondando, a porta fica encostada e às vezes alguém espia; caçando, ela se abre e sai um rosto de olhos sem pálpebra e sorriso largo demais. Ao ver você ele para, grita e só então corre.
 - **Como vencer (atrair e trancar):** achar a única casa com a porta aberta, acender as 3 luzes dela, deixá-lo entrar, sair pela janela e fechar a porta.
@@ -244,9 +251,22 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 - **Detecção:** liga sozinho em aparelho cujo ponteiro principal é o dedo (`pointer: coarse`); em Opções > Controles dá para forçar "Sempre" ou "Nunca". `?toque=1` no endereço força, para testar no computador.
 - **Joystick flutuante** na metade esquerda da tela (aparece onde o dedo toca; empurrar até a borda corre). **Arrastar na metade direita** olha ao redor. Dois dedos funcionam ao mesmo tempo.
 - **Botões:** interagir (aparece só quando há o que fazer, com o nome da ação), foto (só com a câmera), lanterna, trocar visão, pular, agachar (liga e desliga; pular também levanta), diário e pausa. Tamanho ajustável de 70% a 150%.
-- **Conforto:** tela cheia e deitado no primeiro toque (quando o navegador deixa); em pé o jogo funciona com o campo de visão alargado.
+- **Correr sozinho:** um toque em Correr e o personagem corre para a frente; você só guia arrastando a tela. Outro toque, ou puxar o joystick para trás, para. No teclado é a tecla R.
+- **Sempre deitado:** com o aparelho em pé, o jogo gira a própria imagem (`src/core/palco.ts`).
+- **Tela cheia:** no Android, no primeiro toque. No iPhone o Safari não permite a nenhuma página; ao começar a fase o jogo pede um arrastar que recolhe as barras, e o menu ensina a abrir pelo ícone na Tela de Início, que não tem barra nenhuma (`src/ui/telacheia.ts`).
 - **Desempenho:** celular começa na qualidade média, desenha em no máximo 1,25 pixel por ponto, usa MSAA 2x; o modo automático ainda baixa se passar de lento.
 - **Instalável (PWA):** manifesto, ícone original e cache offline depois da primeira visita.
+
+### 8.2 Dois jogadores
+Cooperativo, cada um no seu aparelho (celular ou computador). Um cria a sala e recebe um **código de 5 letras**; o outro digita o código ou abre o convite.
+- **Ligação:** direta entre os aparelhos (WebRTC), pelo Wi-Fi ou pela internet. Um serviço gratuito só apresenta os dois. **Bluetooth não dá:** o navegador do iPhone não tem, e nos outros ele não liga dois navegadores.
+- **Quem criou a sala** escolhe e reinicia o andar. Chegar à saída leva os dois ao próximo.
+- **O progresso se soma:** luzes, drenos, balões, fotos e pistas valem para os dois. Portas e disjuntores seguem a mudança mais nova.
+- **O chefe é um só** e vai atrás de quem estiver mais perto. Quem é pego acorda na entrada e o chefe fica com o outro. Ninguém é pego em pausa.
+- **O dia é um só:** vale o relógio mais adiantado.
+- Uma linha na tela mostra para que lado está o parceiro e a quantos metros.
+- Se um sai, o outro continua sozinho. O arquivo de quem entrou como convidado não perde o ponto salvo.
+- Código em `src/rede/` e `src/app/parceria.ts`; cada andar diz como somar o progresso em `juntar`.
 
 ## 9. Interatividade (o algo a mais)
 
@@ -261,7 +281,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 9. **Modo Foto** e **Modo Pesadelo** (sem Sala dos Fundos segura), liberados depois de zerar.
 
 ## 10. Imagem
-**Realismo:** cada superfície tem cor, relevo e aspereza próprios (`src/render/superficies.ts`), com cantos escurecidos, umidade e escorridos (`src/render/desgaste.ts`). O reflexo ambiente vem da própria cena (céu ou sala), as luminárias são embutidas no forro, móveis têm quina chanfrada, a grama acompanha a câmera e as copas são feitas de folhas. Sombra de contato sob quem está em pé, acabamento de cor de filme (nitidez, contraste, sombra fria e luz quente). O protagonista usa o traje da cor escolhida e é articulado (quadril, coluna, ombros, cotovelos, joelhos, tornozelos), com passada, corrida, agachar, respiração e piscar suavizados. As entidades têm silhueta de filme de terror, com desenho original: nenhuma copia personagem existente.
+**Realismo:** cada superfície tem cor, relevo e aspereza próprios (`src/render/superficies.ts`), com cantos escurecidos, umidade e escorridos (`src/render/desgaste.ts`). O reflexo ambiente vem da própria cena (céu ou sala), as luminárias são embutidas no forro, móveis têm quina chanfrada, a grama acompanha a câmera e as copas são feitas de folhas. Sombra de contato sob quem está em pé, acabamento de cor de filme (nitidez, contraste, sombra fria e luz quente). O protagonista usa o traje da cor escolhida e é articulado (quadril, coluna, ombros, cotovelos, joelhos, tornozelos), com passada, corrida, agachar, respiração e piscar suavizados. A pele, o pano e os dentes das entidades têm poros, veias, manchas e umidade calculados ponto a ponto, e os olhos têm íris e veias (`src/render/pele.ts`); no bote, uma luz fria de baixo revela o rosto mesmo no escuro. As entidades têm silhueta de filme de terror, com desenho original: nenhuma copia personagem existente.
 
 - Objetivo: aparência de render de sonho/liminal, com luz macia, névoa, reflexos e cor forte.
 - Materiais PBR, poucas luzes dinâmicas (cada uma custa em todos os pixels, mesmo longe), sombras só onde importam.
@@ -282,7 +302,7 @@ Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agach
 - **Entrada:** o jogo abre **direto no menu**, sem tela da porta antes. Ao fundo, a vila de noite: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
 - **Personagem:** tela para escolher a cor do traje, com o boneco à vista.
 - **Galeria:** mostra o seu personagem e as 11 entidades em 3D, se mexendo.
-- Menu: Continuar, Jogar, Escolher andar (liberados), Personagem, Galeria, Opções, Créditos.
+- Menu: Continuar, Jogar, Jogar em dupla, Escolher andar (liberados), Personagem, Galeria, Opções, Créditos.
 - **Antes de entrar:** escolher a visão (1ª ou 3ª pessoa, gravada nas opções) e um dos **3 arquivos de save**, com andar, luzes, desenhos e tempo jogado. Apagar pede confirmação.
 - Configurações em abas: Vídeo (qualidade, visão, campo de visão, tela cheia), Áudio, Controles (botões na tela, tamanho dos botões, sensibilidade) e Conforto.
 - **Aviso de fotossensibilidade** no rodapé do menu e opção **Reduzir flashes e distorção**.

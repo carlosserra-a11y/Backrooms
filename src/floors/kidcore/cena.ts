@@ -64,6 +64,7 @@ export function* montarCenaKidcore(andar: Andar5, traje: CorDoTraje): EmFatias<C
     scene,
     reflexo,
     terceira: (ver) => (protagonista.grupo.visible = ver),
+    iluminar: (g) => iluminarGrupo(g, arquitetura.luz, AJUSTE_5),
     bote(camera, ...resto) {
       arquitetura.assustar(camera.position);
       animador.bote(camera, ...resto);
