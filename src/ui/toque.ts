@@ -1,4 +1,5 @@
 import type { Comando, Entrada } from '../core/entrada';
+import { medidas, noPalco } from '../core/palco';
 import { vetorDoJoystick } from '../core/toque';
 import { el } from './dom';
 
@@ -6,7 +7,7 @@ import { el } from './dom';
 const RAIO = 54;
 /** O dedo anda menos que o mouse: a mesma arrastada vira mais. */
 const GIRO_DO_DEDO = 1.9;
-/** A metade esquerda da tela é do joystick; a direita, da visão. */
+/** A parte esquerda da tela é do joystick; a direita, da visão. */
 const DIVISAO = 0.45;
 
 export interface EstadoDoToque {
@@ -26,21 +27,23 @@ interface Dedo {
 
 /**
  * Controles na tela para celular: joystick flutuante à esquerda, arrastar à
- * direita para olhar, e botões pequenos. Tudo vira as mesmas ordens do teclado.
+ * direita para olhar, corrida solta, e os botões no arco do polegar. Tudo vira as mesmas ordens do teclado.
  */
 export function criarToque(raiz: HTMLElement, entrada: Entrada) {
   const zona = el('div', 'toque-zona');
   const base = el('div', 'joy-base', [el('div', 'joy-botao')]);
   const botaoJoy = base.firstElementChild as HTMLElement;
   const rotuloDaAcao = el('span', 'toque-rotulo');
-  const interagir = el('button', 'toque-botao toque-interagir', [rotuloDaAcao]);
+  const interagir = el('button', 'toque-botao toque-interagir', [el('span', 'toque-icone icone-mao'), rotuloDaAcao]);
 
   const dedos = new Map<number, Dedo>();
   let agachado = false;
+  let corria = false;
   let tamanho = 1;
 
-  function botao(rotulo: string, nome: string, classe: string, aoTocar: () => void): HTMLButtonElement {
-    const b = el('button', `toque-botao ${classe}`, [el('span', 'toque-icone', rotulo)]);
+  /** `icone`: um dos desenhos `.icone-*` do CSS. `legenda`: a palavra embaixo, só nos botões grandes. */
+  function botao(icone: string, nome: string, classe: string, aoTocar: () => void, legenda = ''): HTMLButtonElement {
+    const b = el('button', `toque-botao ${classe}`, [el('span', `toque-icone icone-${icone}`), ...(legenda ? [el('span', 'toque-legenda', legenda)] : [])]);
     b.type = 'button';
     b.setAttribute('aria-label', nome);
     // pointerdown responde na hora; "click" espera o atraso do toque.
@@ -53,28 +56,34 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
   }
   const ordem = (c: Comando) => () => entrada.comandar(c);
 
-  const foto = botao('◉', 'Fotografar', 'toque-foto', ordem('foto'));
-  const lanterna = botao('✦', 'Lanterna', 'toque-lanterna', ordem('lanterna'));
-  const vista = botao('◐', 'Trocar visão', 'toque-vista', ordem('vista'));
-  const agachar = botao('Agachar', 'Agachar', 'toque-agachar', () => {
-    mudarAgachar(!agachado);
-  });
+  const foto = botao('foto', 'Fotografar', 'toque-foto', ordem('foto'));
+  const lanterna = botao('luz', 'Lanterna', 'toque-lanterna', ordem('lanterna'));
+  const vista = botao('olho', 'Trocar visão', 'toque-vista', ordem('vista'));
+  const agachar = botao('agachar', 'Agachar', 'toque-agachar', () => mudarAgachar(!agachado), 'Agachar');
+  /** Um toque e o personagem corre sozinho; a tela inteira passa a guiar. Outro toque, ou o joystick para trás, para. */
+  const correr = botao('correr', 'Correr sozinho', 'toque-correr', () => entrada.soltarCorrida(!entrada.corridaSolta), 'Correr');
   function mudarAgachar(novo: boolean): void {
     agachado = novo;
     entrada.definirAgachar(novo);
     agachar.setAttribute('aria-pressed', String(novo));
   }
   // Agachado, o pulo primeiro levanta: um toque só resolve.
-  const pular = botao('Pular', 'Pular', 'toque-pular', () => {
-    if (agachado) mudarAgachar(false);
-    entrada.definirPular(true);
-  });
+  const pular = botao(
+    'pular',
+    'Pular',
+    'toque-pular',
+    () => {
+      if (agachado) mudarAgachar(false);
+      entrada.definirPular(true);
+    },
+    'Pular',
+  );
   for (const fim of ['pointerup', 'pointercancel', 'pointerleave'] as const) pular.addEventListener(fim, () => entrada.definirPular(false));
   // Ao perder o foco a entrada solta tudo: o botão precisa acompanhar.
   window.addEventListener('blur', () => mudarAgachar(false));
   agachar.setAttribute('aria-pressed', 'false');
-  const diario = botao('☰', 'Diário', 'toque-diario', ordem('diario'));
-  const pausa = botao('Ⅱ', 'Pausar', 'toque-pausa', ordem('pausa'));
+  const diario = botao('diario', 'Diário', 'toque-diario', ordem('diario'));
+  const pausa = botao('pausa', 'Pausar', 'toque-pausa', ordem('pausa'));
   interagir.type = 'button';
   interagir.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -83,10 +92,8 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
   });
   interagir.hidden = true;
 
-  const lateral = el('div', 'toque-lateral', [vista, lanterna, foto, agachar, pular]);
-  const topo = el('div', 'toque-topo', [diario, pausa]);
-  const aviso = el('p', 'toque-gire', 'Gire o celular para jogar melhor');
-  const painel = el('div', 'toque', [zona, base, interagir, lateral, topo, aviso]);
+  const topo = el('div', 'toque-topo', [vista, diario, pausa]);
+  const painel = el('div', 'toque', [zona, base, correr, interagir, lanterna, foto, agachar, pular, topo]);
   raiz.append(painel);
 
   const raio = (): number => RAIO * tamanho;
@@ -119,17 +126,19 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
     e.preventDefault();
     zona.setPointerCapture(e.pointerId);
     const joystickLivre = ![...dedos.values()].some((d) => d.tipo === 'joystick');
-    const naEsquerda = e.clientX < window.innerWidth * DIVISAO;
+    const { x, y } = noPalco(e);
+    // Correndo sozinho não há o que fazer com o joystick: qualquer dedo guia.
+    const naEsquerda = x < medidas().largura * DIVISAO && !entrada.corridaSolta;
     const dedo: Dedo = {
       tipo: naEsquerda && joystickLivre ? 'joystick' : 'olhar',
-      x: e.clientX,
-      y: e.clientY,
-      origemX: e.clientX,
-      origemY: e.clientY,
+      x,
+      y,
+      origemX: x,
+      origemY: y,
     };
     dedos.set(e.pointerId, dedo);
     if (dedo.tipo === 'joystick') {
-      posicionarJoystick(e.clientX, e.clientY);
+      posicionarJoystick(x, y);
       base.classList.add('ativo');
     }
   });
@@ -138,9 +147,10 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
     const dedo = dedos.get(e.pointerId);
     if (!dedo) return;
     e.preventDefault();
-    if (dedo.tipo === 'olhar') entrada.girar((e.clientX - dedo.x) * GIRO_DO_DEDO, (e.clientY - dedo.y) * GIRO_DO_DEDO);
-    dedo.x = e.clientX;
-    dedo.y = e.clientY;
+    const { x, y } = noPalco(e);
+    if (dedo.tipo === 'olhar') entrada.girar((x - dedo.x) * GIRO_DO_DEDO, (y - dedo.y) * GIRO_DO_DEDO);
+    dedo.x = x;
+    dedo.y = y;
     if (dedo.tipo === 'joystick') moverJoystick(dedo);
   });
 
@@ -161,6 +171,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
     dedos.clear();
     soltarJoystick();
     agachado = false;
+    entrada.soltarCorrida(false);
     entrada.definirAgachar(false);
     entrada.definirPular(false);
     agachar.setAttribute('aria-pressed', 'false');
@@ -180,6 +191,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
       interagir.hidden = estado.acao === null;
       if (estado.acao !== null) rotuloDaAcao.textContent = estado.acao;
       foto.hidden = !estado.temCamera;
+      if (corria !== entrada.corridaSolta) correr.setAttribute('aria-pressed', String((corria = entrada.corridaSolta)));
       lanterna.classList.toggle('ligada', estado.lanterna);
       vista.classList.toggle('ligada', estado.terceira);
     },

@@ -1,5 +1,6 @@
 import { caixa, temLinhaDeVisao, type Caixa } from '../../core/colisao';
 import { PARTIDA } from '../../core/config';
+import { faro, pressa } from '../../core/dia';
 import { diferencaAngular, dist, limitar, v, yawPara, type Vec2 } from '../../core/math';
 import { acharCaminho, comprimentoCaminho, criarGrade, type Grade } from '../../core/nav';
 import { capturou, criarEntidade, passoEntidade, type ContextoEntidade, type Entidade } from '../../entity/entidade';
@@ -46,6 +47,7 @@ export class Andar2 implements AndarSim {
   jogador: Jogador;
   entidade: Entidade = criarEntidade(PONTOS.surgimentos[0]);
   medo = 0;
+  hora = 0;
   /** Segundos de andar: a mesma conta para a luz da cena e das regras. */
   relogio = 0;
   /** 0 a 1: o quanto O Zumbido existe agora (só onde a luz falha). */
@@ -204,7 +206,8 @@ export class Andar2 implements AndarSim {
       // Quem não existe não vê nem ouve: só vagueia.
       protegido: this.protegido || !existe,
       isca: ponto ? { ponto, area: caixa(ponto.x - 1, ponto.z - 1, ponto.x + 1, ponto.z + 1) } : null,
-      fatorVelocidade: this.encarando > 0 ? 0.02 : (existe || ponto ? 1 : LENTO) * cansada,
+      fatorVelocidade: this.encarando > 0 ? 0.02 : (existe || ponto ? 1 : LENTO) * cansada * pressa(this.hora),
+      faro: faro(this.hora),
     };
   }
 

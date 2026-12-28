@@ -8,6 +8,7 @@ import { portaDeMadeira } from '../../render/fluorescente';
 import { acabado } from '../../render/superficies';
 import { criarCasas } from './cena-casas';
 import { criarFundos } from './cena-fundos';
+import type { LuzDaHora } from './hora';
 import { criarMundo } from './cena-mundo';
 import { PONTOS } from './layout';
 import type { CorDoTraje } from '../../core/traje';
@@ -81,10 +82,8 @@ function dividirMateriais(grupos: readonly THREE.Object3D[]): void {
   }
 }
 
-const DIRECAO_DO_SOL = new THREE.Vector3(30, 27, 20);
-
 /** A sombra acompanha o jogador: mais nítida perto, sem cobrir o mapa inteiro. */
-function luzes(scene: THREE.Scene) {
+function luzes(scene: THREE.Scene, hora: LuzDaHora) {
   const sol = new THREE.DirectionalLight('#ffd3a0', 3.4);
   sol.castShadow = true;
   Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, far: 110 });
@@ -93,10 +92,20 @@ function luzes(scene: THREE.Scene) {
   sol.shadow.radius = 3;
   const rebatida = new THREE.DirectionalLight('#a9b8ff', 0.25);
   rebatida.position.set(-20, 18, -25);
-  scene.add(sol, sol.target, rebatida, new THREE.HemisphereLight('#d6d8f4', '#8f8068', 0.5));
+  const ceu = new THREE.HemisphereLight('#d6d8f4', '#8f8068', 0.5);
+  scene.add(sol, sol.target, rebatida, ceu);
+  const nevoa = scene.fog as THREE.Fog;
   return (x: number, z: number): void => {
+    sol.color.copy(hora.astro);
+    sol.intensity = hora.forca;
+    ceu.color.copy(hora.ceuEmbaixo);
+    ceu.groundColor.copy(hora.chao);
+    ceu.intensity = hora.ambiente;
+    rebatida.intensity = 0.25 * (1 - hora.noite * 0.6);
+    nevoa.color.copy(hora.nevoa);
+    scene.environmentIntensity = hora.reflexo;
     sol.target.position.set(x, 0, z);
-    sol.position.copy(sol.target.position).add(DIRECAO_DO_SOL);
+    sol.position.copy(sol.target.position).addScaledVector(hora.direcao, 45);
   };
 }
 
@@ -116,7 +125,7 @@ export function* montarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje:
   yield;
   const vizinho = criarVizinho();
   yield;
-  const seguirSombra = luzes(scene);
+  const seguirSombra = luzes(scene, mundo.luz);
   const coisas = objetos(scene);
   scene.add(mundo.grupo, casas.grupo, casas.luzes, fundos.grupo, fundos.luz, recados.grupo, protagonista.grupo, vizinho.grupo);
   protagonista.grupo.visible = false;
@@ -139,7 +148,8 @@ export function* montarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje:
     atualizar(dt, tempo) {
       mostrarLugar();
       mundo.atualizar(dt, tempo, camera, andar);
-      seguirSombra(andar.jogador.pos.x, andar.jogador.pos.z);
+      // O menu tem a noite dele, montada em `anoitecer`.
+      if (!andar.noite) seguirSombra(andar.jogador.pos.x, andar.jogador.pos.z);
       casas.atualizar(dt, tempo, andar, camera);
       fundos.atualizar(tempo);
       recados.atualizar(tempo, andar);

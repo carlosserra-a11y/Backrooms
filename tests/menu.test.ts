@@ -129,6 +129,7 @@ describe('telas do menu', () => {
       arquivoAtual: () => 1,
       resumo: () => resumoDoArquivo(save),
       semSave: () => false,
+      ensinarIcone: () => false,
       opcoes: () => opcoes,
       mudarOpcoes: (o) => void (opcoes = o),
       verEntidade: (i) => void chamadas.push(`ver ${i} ${opcoes.traje}`),

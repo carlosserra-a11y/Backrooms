@@ -5,6 +5,7 @@ import { cone, enrugar, esfera, grupoEm, osso, torneado } from './anatomia';
 import type { Modelo } from './entidades';
 import { bloco, fosco, malha } from './malhas';
 import { braco, dentes, espasmo, farrapos, garra } from './partes';
+import { acenderSusto, encarnado, globo, olhoVivo } from './pele';
 
 /**
  * Os dois primeiros chefes. O medo vem do rosto humano demais no corpo errado: desenhos
@@ -80,7 +81,7 @@ export function esculpirRosto({ medidas: [l, a, f], pele, boca, tipo }: Rosto): 
       const face = Math.min(1, frente * 2.2);
       const sorri = tipo === 'sorriso';
       const inchado = tipo === 'afogado';
-      const olhos = sorri || inchado ? cova(x, y, -0.36, 0.18, 0.25, 0.23) + cova(x, y, 0.38, 0.15, 0.25, 0.26) : 0.42 * (cova(x, y, -0.36, 0.2, 0.3, 0.2) + cova(x, y, 0.36, 0.2, 0.3, 0.2));
+      const olhos = sorri || inchado ? cova(x, y, -0.36, 0.18, 0.25, 0.23) + cova(x, y, 0.38, 0.15, 0.25, 0.26) : 0.82 * (cova(x, y, -0.38, 0.2, 0.25, 0.2) + cova(x, y, 0.36, 0.17, 0.27, 0.24));
       const labio = inchado
         ? cova(x, y, 0, curvaInvertida(x) - abertura * 0.1, 0.56, 0.05 + abertura * 0.24)
         : sorri
@@ -102,7 +103,7 @@ export function esculpirRosto({ medidas: [l, a, f], pele, boca, tipo }: Rosto): 
       if (!pintar) continue;
       // A boca do afogado é negra já do tamanho do grito.
       const buraco = inchado ? cova(x, y, 0, curvaInvertida(x) - 0.1, 0.55, 0.29) * 1.2 : labio;
-      const breu = Math.min(1, face * (olhos * (sorri ? 1.1 : inchado ? 1.3 : 0.85) + buraco * 1.35 + nariz * 0.5));
+      const breu = Math.min(1, face * (olhos * (sorri ? 1.1 : inchado ? 1.3 : 1.05) + buraco * 1.35 + nariz * 0.5));
       const veia = Math.max(0, Math.sin(x * 19 + y * 13 + Math.sin(y * 9) * 2) - 0.86) * 2.2;
       cor.copy(clara).multiplyScalar((1 - breu) * (1 - face * bochecha * (inchado ? 0.1 : 0.4) - veia * 0.5) * (0.82 + 0.18 * y));
       cores.set([Math.max(0.002, cor.r), Math.max(0.002, cor.g), Math.max(0.002, cor.b)], i * 3);
@@ -128,9 +129,9 @@ export function esculpirRosto({ medidas: [l, a, f], pele, boca, tipo }: Rosto): 
 
 /** Olhos sem pálpebra: globos inteiros à mostra, com a pupila encolhida. */
 function olhosArregalados(l: number, y: number, z: number, raio: number): THREE.Object3D {
-  const branco = fosco('#e9e2cf', { roughness: 0.12, emissive: '#4a4436' });
-  const preto = fosco('#030203', { roughness: 0.1 });
-  return fundir(grupoEm(0, 0, 0, ...[-1, 1].flatMap((s) => [esfera(raio, branco, s * l, y, z), esfera(raio * 0.36, preto, s * l * 0.97, y, z - raio * 0.74)])));
+  const vivo = olhoVivo('#5d7f86', 0.11);
+  // Um olha para você; o outro, um pouco para o lado.
+  return fundir(grupoEm(0, 0, 0, globo(raio, vivo, -l, y, z, 0.05), globo(raio * 0.92, vivo, l * 1.04, y - 0.006, z, -0.3)));
 }
 
 /** Dentes de gente, retos e apertados, seguindo a curva do sorriso. */
@@ -204,8 +205,8 @@ export function vizinho(): Modelo {
   const portinha = bloco(0.36, 0.48, 0.028, fosco('#3d1218', { roughness: 0.7 }), 0.18, 0, 0);
   const porta = grupoEm(-0.18, 0.01, -0.255, fundir(grupoEm(0, 0, 0, portinha, bloco(0.24, 0.15, 0.01, breu, 0.18, 0.11, -0.016), bloco(0.24, 0.15, 0.01, breu, 0.18, -0.12, -0.016), esfera(0.016, marfim, 0.32, 0, -0.03))));
 
-  const cara = esculpirRosto({ medidas: [0.15, 0.205, 0.17], pele: '#b39a8e', boca: 0.35, tipo: 'sorriso' });
-  const rosto = grupoEm(0, 0.02, 0, cara, dentadura(0.15, 0.205, -0.125, fosco('#d9cda6', { roughness: 0.25 })), olhosArregalados(0.054, 0.034, -0.108, 0.029));
+  const cara = esculpirRosto({ medidas: [0.15, 0.205, 0.17], pele: '#a58c80', boca: 0.35, tipo: 'sorriso' });
+  const rosto = grupoEm(0, 0.02, 0, cara, dentadura(0.15, 0.205, -0.125, fosco('#d9cda6', { roughness: 0.25 })), olhosArregalados(0.054, 0.034, -0.1, 0.0265));
   const pescocoLongo = malha(new THREE.CylinderGeometry(0.045, 0.06, 0.42, 14).rotateX(Math.PI / 2).translate(0, -0.05, 0.24), pele);
   rosto.add(pescocoLongo);
   const cabeca = grupoEm(0, 1.16, -0.06, fundir(casa), porta, rosto);
@@ -219,7 +220,7 @@ export function vizinho(): Modelo {
   let abertura = 0;
   let antes = 0;
 
-  return {
+  return encarnado<Modelo>({
     grupo,
     rosto,
     animar(tempo, agitacao) {
@@ -262,7 +263,7 @@ export function vizinho(): Modelo {
       bracos[1]!.ombro.rotation.x = 1.45 + (fase < 1.1 ? Math.abs(Math.sin(fase * 8.5)) * 0.35 : 0);
       bracos[1]!.antebraco.rotation.x = 0.35;
     },
-  };
+  });
 }
 
 type Ponto3 = readonly [number, number, number];
@@ -322,6 +323,9 @@ export function zumbido(): Modelo {
     return fio([[x * 0.5, 0.2, z * 0.6], [x * 1.25, 0.12, z * 1.2], [x * 1.45 + torto(0.04), -0.1, z * 1.5], [x * 1.3 + torto(0.08), -0.36 - rng() * 0.3, z * 1.6]], 0.004 + rng() * 0.004, cabo);
   });
   const cabeca = grupoEm(0, 0.2, -0.05, cara, tubo, fundirSolto(dentesDeCima), dentadaDeBaixo, fundir(grupoEm(0, 0, 0, ...cabelo)));
+  // O bote mira entre as órbitas e a goela: as duas cabem na tela.
+  const mira = grupoEm(0, -0.1, 0);
+  cabeca.add(mira);
   const pescoco = grupoEm(0, 0.86, 0, osso(0.3, 0.036, 0.048, pele).translateY(0.24), cabeca);
   quadril.add(peito, ...bracos.map((b) => b.ombro), pescoco, ...pernas.map((p) => p.coxa));
   const grupo = grupoEm(0, 0, 0, quadril);
@@ -333,9 +337,9 @@ export function zumbido(): Modelo {
   });
   for (const m of materiais) m.transparent = true;
 
-  return {
+  return encarnado<Modelo>({
     grupo,
-    rosto: cabeca,
+    rosto: mira,
     presenca(valor) {
       for (const m of materiais) m.opacity = valor;
     },
@@ -364,7 +368,7 @@ export function zumbido(): Modelo {
       // Brilho que respira devagar: nada pisca acima de 3 vezes por segundo.
       garganta.color.setRGB(1, 0.92, 0.66).multiplyScalar(0.5 + agitacao * 1.3 + 0.25 * Math.sin(tempo * 4.1));
     },
-  };
+  });
 }
 
 const LONGE = 1.7;
@@ -382,6 +386,7 @@ export function darBote(modelo: Modelo, camera: THREE.Camera, tempo: number, t: 
   modelo.presenca?.(1);
   modelo.escancarar?.();
   modelo.animar(tempo, 1);
+  acenderSusto();
   camera.getWorldDirection(FRENTE);
   grupo.rotation.y = camera.rotation.y + Math.PI;
   grupo.position.set(0, 0, 0);

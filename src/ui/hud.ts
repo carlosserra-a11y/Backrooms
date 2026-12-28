@@ -21,7 +21,10 @@ export function criarHud(raiz: HTMLElement) {
   const atalhos = el('div', 'hud-atalhos', 'Espaço pula · C agacha · Tab diário · V visão · F luz · Esc pausa');
   const tituloDoObjetivo = el('div', 'hud-objetivo-titulo');
   const linhasDoObjetivo = el('div');
-  const objetivo = el('div', 'hud-objetivo', [tituloDoObjetivo, linhasDoObjetivo]);
+  const periodo = el('span', 'hud-hora-nome');
+  const falta = el('span', 'hud-hora-falta');
+  const hora = el('div', 'hud-hora', [periodo, falta]);
+  const objetivo = el('div', 'hud-objetivo', [hora, tituloDoObjetivo, linhasDoObjetivo]);
   const semLuz = el('div', 'hud-sem-luz');
   const miraDica = mira.querySelector('.hud-mira-dica')!;
   const painel = el('div', 'hud', [
@@ -42,7 +45,7 @@ export function criarHud(raiz: HTMLElement) {
   const carregando = el('div');
   carregando.setAttribute('role', 'status');
   carregando.style.cssText =
-    'position:fixed;left:0;right:0;bottom:14vh;text-align:center;letter-spacing:0.12em;pointer-events:none;opacity:0;transition:opacity 400ms';
+    'position:fixed;left:0;right:0;bottom:calc(14 * var(--vh));text-align:center;letter-spacing:0.12em;pointer-events:none;opacity:0;transition:opacity 400ms';
   const pulso = carregando.animate?.([{ opacity: 0.35 }, { opacity: 0.9 }], { duration: 1100, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
   pulso?.cancel();
   raiz.append(painel, carregando);
@@ -56,6 +59,7 @@ export function criarHud(raiz: HTMLElement) {
   let textoDaAcao = '';
   let larguraDoFolego = '';
   let textoDoObjetivo = '';
+  let textoDaHora = '';
   let setas: { seta: HTMLElement; metros: HTMLElement }[] = [];
 
   const mostrar = (no: HTMLElement, visivel: boolean): void => void no.classList.toggle('visivel', visivel);
@@ -107,9 +111,18 @@ export function criarHud(raiz: HTMLElement) {
         if (linha.metros.textContent !== metros) linha.metros.textContent = metros;
       });
     },
+    /** O relógio do andar: o período do dia e quanto falta. `pouco`: a reta final. */
+    hora(nome: string, resta: string, pouco: boolean): void {
+      const texto = `${nome}|${resta}`;
+      if (texto === textoDaHora) return;
+      textoDaHora = texto;
+      periodo.textContent = pouco ? 'Ele está mais forte' : nome;
+      falta.textContent = resta;
+      hora.classList.toggle('pouco', pouco);
+    },
     /** Lembrete de quem apagou a luz no escuro. */
     semLuz(ver: boolean): void {
-      if (ver) semLuz.textContent = toque ? 'Toque em ✦ para acender a luz da câmera' : '[F] Acender a luz da câmera';
+      if (ver) semLuz.textContent = toque ? 'Toque na lanterna para acender a luz da câmera' : '[F] Acender a luz da câmera';
       mostrar(semLuz, ver);
     },
     carregando(ver: boolean): void {

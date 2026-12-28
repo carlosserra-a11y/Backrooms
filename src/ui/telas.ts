@@ -27,6 +27,8 @@ export interface AcoesDeMenu {
   semSave(): boolean;
   /** Os botões na tela estão ligados (celular). */
   toque(): boolean;
+  /** iPhone aberto no Safari: vale ensinar o ícone na Tela de Início. */
+  ensinarIcone(): boolean;
 }
 
 export interface Diario extends PaginaDoDiario {
@@ -100,9 +102,24 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
         botao('Galeria', () => galeria(0)),
         botao('Opções', () => opcoes(() => principal())),
         botao('Créditos', () => creditos()),
+        ...(acoes.ensinarIcone() ? [botao('Tela cheia no iPhone', () => icone())] : []),
       ]),
       nota('Cores fortes, imagem ondulando e sons que sobem de repente. Sensível a luzes? Ative "Reduzir flashes" nas opções.'),
       ...(acoes.semSave() ? [nota('Seu navegador bloqueou o armazenamento: o progresso vale só até fechar a página.')] : []),
+    ]);
+  }
+
+  /** O Safari do iPhone não deixa página nenhuma ocupar a tela inteira; o ícone deixa. */
+  function icone(): void {
+    abrir('menu', [
+      titulo('Tela cheia no iPhone'),
+      el('ol', 'nota passos', [
+        el('li', '', 'No Safari, toque em Compartilhar (o quadrado com a seta para cima). Em alguns iPhones ele fica dentro dos três pontinhos.'),
+        el('li', '', 'Escolha "Adicionar à Tela de Início" e confirme.'),
+        el('li', '', 'Abra o Backroom pelo ícone novo: ele abre sem barra nenhuma.'),
+      ]),
+      nota('O jogo do ícone guarda o progresso separado do Safari.'),
+      botao('Voltar', () => principal()),
     ]);
   }
 
@@ -298,8 +315,8 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       titulo('Pausa'),
       nota(
         acoes.toque()
-          ? 'Joystick à esquerda anda (passando da borda, corre) · arraste à direita para olhar · ◉ foto · ✦ lanterna · ◐ visão · ☰ diário'
-          : 'WASD anda · Shift corre · Espaço pula · C agacha · E interage · F luz da câmera · V troca a visão · Tab diário · botão direito + clique fotografa',
+          ? 'Joystick à esquerda anda (passando da borda, corre) · arraste à direita para olhar · botão Correr: o personagem corre sozinho e você só guia arrastando · toque de novo para parar'
+          : 'WASD anda · Shift corre · R corre sozinho · Espaço pula · C agacha · E interage · F luz da câmera · V troca a visão · Tab diário · botão direito + clique fotografa',
       ),
       el('nav', 'lista', [
         botao('Continuar', () => acoes.retomar()),

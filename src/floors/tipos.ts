@@ -95,7 +95,10 @@ export interface AndarSim extends FaseSim {
   readonly tema: Tema;
   /** O som que denuncia a entidade, de tempos em tempos. */
   readonly assinatura: { som: NomeSom; legenda: string; pausa: number };
-  readonly entidade: Entidade;
+  /** Gravável: em dupla, quem está mais perto do chefe manda nele. */
+  entidade: Entidade;
+  /** Segundos já jogados neste andar (dia.ts). O jogo conta; as regras só leem. */
+  hora: number;
   /** A entidade está imóvel: a assinatura não toca. */
   readonly calada?: boolean;
   readonly temCamera: boolean;

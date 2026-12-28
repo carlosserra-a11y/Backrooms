@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { ceuDaHora } from '../../core/dia';
 import { concluir, type EmFatias } from '../../core/fatias';
 import { iluminarGrupo } from '../../render/desgaste';
 import { reflexoAmarelo } from '../../render/fluorescente';
 import { criarProtagonista } from '../../render/personagens';
 import type { CorDoTraje } from '../../core/traje';
+import { acertarLampadas, criarPoeira } from '../../render/hora';
 import type { CenaDeFase } from '../tipos';
 import { criarArquitetura } from './cena-arquitetura';
 import { criarMobilia } from './cena-mobilia';
@@ -34,12 +36,16 @@ export function* montarCenaBackroom(andar: Andar2, traje: CorDoTraje): EmFatias<
   iluminarGrupo(protagonista.grupo, arquitetura.luz);
   scene.add(arquitetura.grupo, mobilia.grupo, objetos.grupo, protagonista.grupo);
   const reflexo = reflexoAmarelo();
+  const poeira = criarPoeira('#ffe9a8', 0.3);
+  scene.add(poeira.pontos);
   return {
     scene,
     reflexo,
     terceira: (ver) => (protagonista.grupo.visible = ver),
     bote: objetos.bote,
     atualizar(dt, tempo) {
+      const tom = acertarLampadas(ceuDaHora(andar.hora));
+      poeira.atualizar(tempo, andar.jogador.pos);
       const { x } = andar.jogador.pos;
       arquitetura.atualizar(dt, tempo, andar);
       mobilia.atualizar(x);
@@ -47,8 +53,9 @@ export function* montarCenaBackroom(andar: Andar2, traje: CorDoTraje): EmFatias<
       protagonista.atualizar(andar.jogador, dt, andar.medo, tempo);
       const luz = Math.min(1, arquitetura.luzNoJogador() * 1.4);
       nevoa.color.lerpColors(NEVOA_APAGADA, NEVOA_ACESA, 0.12 + 0.88 * luz);
+      nevoa.color.setRGB(nevoa.color.r * tom.x, nevoa.color.g * tom.y, nevoa.color.b * tom.z);
       fundo.copy(NEVOA_APAGADA);
-      scene.environmentIntensity = reflexo.forca * (0.04 + 0.96 * luz);
+      scene.environmentIntensity = reflexo.forca * tom.y * (0.04 + 0.96 * luz);
     },
   };
 }

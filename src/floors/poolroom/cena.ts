@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { ceuDaHora } from '../../core/dia';
 import { concluir, type EmFatias } from '../../core/fatias';
 import type { CorDoTraje } from '../../core/traje';
 import { iluminarGrupo } from '../../render/desgaste';
 import type { Reflexo } from '../../render/malhas';
 import { criarProtagonista } from '../../render/personagens';
+import { acertarLampadas, criarPoeira } from '../../render/hora';
 import type { CenaDeFase } from '../tipos';
 import type { Fonte } from './agua';
 import { AJUSTE, criarArquitetura, noJardim } from './cena-arquitetura';
@@ -45,9 +47,13 @@ export function* montarCenaPoolroom(andar: Andar3, traje: CorDoTraje): EmFatias<
   for (const g of [objetos.grupo, banhista.grupo, protagonista.grupo]) iluminarGrupo(g, arquitetura.luz, AJUSTE);
   scene.add(arquitetura.grupo, ...arquitetura.luzes, objetos.grupo, banhista.grupo, protagonista.grupo);
   const reflexo = reflexoDaPiscina();
+  const poeira = criarPoeira('#d8fff6', 0.16);
+  scene.add(poeira.pontos);
   const fontes: Fonte[] = [{ x: 0, z: 0, forca: 0 }, { x: 0, z: 0, forca: 0 }, { x: 0, z: 0, forca: 0 }];
   const alvo = new THREE.Color();
   let desdeABoia = 9;
+  /** Névoa do lugar, antes de a hora do dia tingir. */
+  const cheia = new THREE.Color();
   let primeira = true;
 
   return {
@@ -59,6 +65,8 @@ export function* montarCenaPoolroom(andar: Andar3, traje: CorDoTraje): EmFatias<
       banhista.bote(camera, ...resto);
     },
     atualizar(dt, tempo) {
+      const tom = acertarLampadas(ceuDaHora(andar.hora));
+      poeira.atualizar(tempo, andar.jogador.pos);
       const { jogador, zona, boia } = andar;
       banhista.atualizar(dt, tempo, andar);
       objetos.atualizar(dt, tempo, andar, arquitetura.agua.nivel);
@@ -74,10 +82,11 @@ export function* montarCenaPoolroom(andar: Andar3, traje: CorDoTraje): EmFatias<
       arquitetura.atualizar(dt, tempo, andar, fontes);
       const luz = Math.min(1, arquitetura.luzNoJogador() * 1.4);
       alvo.copy(zona === 'fundos' ? NEVOA_DOS_FUNDOS : noJardim(jogador.pos) ? NEVOA_DO_JARDIM : NEVOA);
-      nevoa.color.lerp(alvo, primeira ? 1 : Math.min(1, dt * 1.5));
+      cheia.lerp(alvo, primeira ? 1 : Math.min(1, dt * 1.5));
+      nevoa.color.setRGB(cheia.r * tom.x, cheia.g * tom.y, cheia.b * tom.z);
       primeira = false;
       arquitetura.agua.corDaNevoa.copy(nevoa.color);
-      scene.environmentIntensity = reflexo.forca * (0.12 + 0.88 * luz);
+      scene.environmentIntensity = reflexo.forca * tom.y * (0.12 + 0.88 * luz);
     },
   };
 }

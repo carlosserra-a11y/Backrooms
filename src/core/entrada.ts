@@ -23,6 +23,8 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
   let eixosDeToque: VetorDeMovimento = { frente: 0, lado: 0, correr: false };
   let agacharDeToque = false;
   let pularDeToque = false;
+  /** Corre sozinho para a frente; quem joga só guia com a visão. */
+  let corridaSolta = false;
   /** Um toque rápido cabe entre dois quadros: fica guardado até ser lido. */
   let pulo = false;
 
@@ -31,7 +33,7 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
     botaoEsquerdo = false;
     mirando = false;
     eixosDeToque = { frente: 0, lado: 0, correr: false };
-    agacharDeToque = pularDeToque = pulo = false;
+    agacharDeToque = pularDeToque = pulo = corridaSolta = false;
   };
 
   window.addEventListener('keydown', (e) => {
@@ -40,6 +42,9 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
     const comando = COMANDOS[e.code];
     if (comando && !e.repeat) comandos.push(comando);
     if (e.code === 'Space' && !e.repeat) pulo = true;
+    if (e.code === 'KeyR' && !e.repeat && emJogo()) corridaSolta = !corridaSolta;
+    // Andar para trás é a freada natural.
+    if (e.code === 'KeyS' || e.code === 'ArrowDown') corridaSolta = false;
     teclas.add(e.code);
   });
   window.addEventListener('keyup', (e) => teclas.delete(e.code));
@@ -89,6 +94,11 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
       pularDeToque = pular;
       pulo ||= pular;
     },
+    /** Liga ou desliga a corrida sozinha. */
+    soltarCorrida: (ligada: boolean) => void (corridaSolta = ligada),
+    get corridaSolta() {
+      return corridaSolta;
+    },
     definirAgachar: (agachar: boolean) => void (agacharDeToque = agachar),
     soltarMouse: () => document.pointerLockElement && document.exitPointerLock(),
     get mirando() {
@@ -99,9 +109,9 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
       pulo = false;
       return {
       pular,
-      frente: somar(eixo(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), eixosDeToque.frente),
+      frente: corridaSolta ? 1 : somar(eixo(['KeyW', 'ArrowUp'], ['KeyS', 'ArrowDown']), eixosDeToque.frente),
       lado: somar(eixo(['KeyD'], ['KeyA']), eixosDeToque.lado),
-      correr: teclas.has('ShiftLeft') || teclas.has('ShiftRight') || eixosDeToque.correr,
+      correr: teclas.has('ShiftLeft') || teclas.has('ShiftRight') || eixosDeToque.correr || corridaSolta,
       agachar: teclas.has('KeyC') || agacharDeToque,
       };
     },

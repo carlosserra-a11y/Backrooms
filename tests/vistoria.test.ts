@@ -101,6 +101,7 @@ function abrirPagina(toque = false): void {
     pointerLockElement: null,
     exitPointerLock: () => {},
     createElement: (tag: string) => new No(tag),
+    querySelector: () => null,
     documentElement: { requestFullscreen: () => Promise.resolve() } as { requestFullscreen?: () => Promise<void> },
   });
   vi.stubGlobal('window', janela);

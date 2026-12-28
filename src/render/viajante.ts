@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { criarRng } from '../core/rng';
-import { enrugar, esfera, grupoEm, osso, torneado } from './anatomia';
+import { enrugar, grupoEm, osso, torneado } from './anatomia';
 import { fio, fundir } from './chefes';
 import type { Modelo } from './entidades';
 import { bloco, fosco, malha } from './malhas';
 import { braco, garra } from './partes';
+import { encarnado, globo, olhoVivo } from './pele';
 
 export interface Viajante extends Modelo {
   rosto: THREE.Object3D;
@@ -147,7 +148,7 @@ export function passageiro(): Viajante {
   };
   const [direita, esquerda] = [fileira(1), fileira(-1)];
   // Lá no fundo da garganta, alguém olha de volta.
-  const olho = fundir(grupoEm(0, -0.01, 0, esfera(0.034, fosco('#cfc6b2', { roughness: 0.08, emissive: '#3a352a' }), 0, 0, 0), esfera(0.0165, fosco('#0b0605', { roughness: 0.05 }), 0, 0, -0.024)));
+  const olho = fundir(grupoEm(0, -0.01, 0, globo(0.036, olhoVivo('#8a5a22', 0.17, '#cfc6b2', 0.3), 0, 0, 0)));
   const chapeu = fundir(grupoEm(0, a * 0.62, 0,
     torneado([[0.12, -0.004], [0.2, -0.012], [0.232, -0.002], [0.236, 0.004], [0.232, 0.008], [0.2, 0.002], [0.14, 0.012], [0.14, 0.05], [0.13, 0.13], [0.1, 0.165], [0.05, 0.15], [0.001, 0.152]], pano),
     malha(new THREE.CylinderGeometry(0.1415, 0.1425, 0.034, 28, 1, true), breu, 0, 0.028, 0),
@@ -155,15 +156,18 @@ export function passageiro(): Viajante {
   chapeu.rotation.x = 0.05;
   const orelhas = [-1, 1].map((s) => malha(new THREE.SphereGeometry(1, 10, 8).scale(0.012, 0.045, 0.028), pele, s * l * 0.98, 0, 0.02));
   const cabeca = grupoEm(0, 0.27, -0.03, cara, direita, esquerda, olho, fundir(grupoEm(0, 0, 0, ...orelhas)), chapeu);
+  // O bote mira no meio da fenda, abaixo da aba do chapéu.
+  const mira = grupoEm(0, -0.07, 0);
+  cabeca.add(mira);
   const pescoco = grupoEm(0, 2, 0, osso(0.2, 0.052, 0.062, pele).translateY(0.2), cabeca);
   const corpo = grupoEm(0, 0, 0, tronco, ...bracos.map((b) => b.ombro), pescoco, ...pernas.map((p) => p.coxa));
   const daMala = grupoEm(0.36, 0.665, 0, mala);
   const grupo = grupoEm(0, 0, 0, corpo, daMala);
   let vazio = 0;
 
-  return {
+  return encarnado<Viajante>({
     grupo,
-    rosto: cabeca,
+    rosto: mira,
     escancarar: () => void (vazio = 0),
     esvaziar: (quanto) => void (vazio = quanto),
     animar(tempo, agitacao) {
@@ -202,5 +206,5 @@ export function passageiro(): Viajante {
       olho.position.z = -0.012 - abre * 0.02;
       olho.scale.setScalar(0.4 + abre * 0.6);
     },
-  };
+  });
 }

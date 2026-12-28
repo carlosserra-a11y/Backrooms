@@ -5,6 +5,7 @@ import { fio, fundir } from './chefes';
 import type { Modelo } from './entidades';
 import { fosco, malha } from './malhas';
 import { espasmo } from './partes';
+import { encarnado } from './pele';
 import { textura } from './texturas';
 
 export interface Animador extends Modelo {
@@ -232,7 +233,7 @@ export function animador(): Animador {
   let murchos: readonly number[] = [0, 0, 0, 0, 0];
   const fino = (cor: number): number => 1 - 0.66 * (murchos[cor] ?? 0);
 
-  return {
+  return encarnado<Animador>({
     grupo,
     rosto,
     escancarar() {
@@ -289,5 +290,5 @@ export function animador(): Animador {
       botoes.visible = murchos[0]! < 0.15 && murchos[4]! < 0.15;
       nariz.visible = abre < 0.5 && murchos[0]! < 0.5;
     },
-  };
+  });
 }

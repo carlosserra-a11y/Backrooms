@@ -246,7 +246,7 @@ export function criarAntessala(render: Placa, extras: readonly THREE.Object3D[],
     ];
   }
 
-  function* aosPoucos(conta: Generator<void, void>): Trabalho {
+  function* aosPoucos(conta: Generator<undefined, void>): Trabalho {
     while (!conta.next().done) yield;
   }
 

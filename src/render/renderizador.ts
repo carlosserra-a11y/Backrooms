@@ -9,11 +9,12 @@ import { descartarCena, type Reflexo } from './malhas';
 import type { Qualidade } from '../core/save';
 import { limiteDeResolucao, nivelInicial } from '../core/toque';
 import { SHADER_DO_MEDO } from './shader';
+import { aoMudarPalco, medidas } from '../core/palco';
 
 export type Nivel = Exclude<Qualidade, 'auto'>;
 
 const NIVEIS: Record<Nivel, { escala: number; bloom: boolean; sombra: number }> = {
-  baixo: { escala: 0.7, bloom: false, sombra: 0 },
+  baixo: { escala: 0.65, bloom: false, sombra: 0 },
   medio: { escala: 0.85, bloom: true, sombra: 0 },
   alto: { escala: 1, bloom: true, sombra: 1024 },
   ultra: { escala: 1.5, bloom: true, sombra: 2048 },
@@ -76,6 +77,8 @@ export interface Efeitos {
   medo: number;
   escurecer: number;
   branco: number;
+  /** Hora do dia para tingir a imagem: 0 = manhã, 1 = tarde, 2 = noite. */
+  ceu: number;
 }
 
 export class Renderizador {
@@ -117,7 +120,7 @@ export class Renderizador {
     /** Onde o automático parou da última vez neste aparelho. */
     private aprendido: Nivel | null = null,
   ) {
-    this.nivel = aprendido ?? nivelInicial(celular);
+    this.nivel = aprendido ?? nivelInicial(celular, navigator.userAgent);
     this.webgl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.type = THREE.PCFShadowMap;
@@ -131,7 +134,7 @@ export class Renderizador {
     this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.5, 0.92);
     this.efeito = new ShaderPass(SHADER_DO_MEDO);
     for (const passe of [this.passeCena, this.bloom, new OutputPass(), this.efeito]) this.composer.addPass(passe);
-    window.addEventListener('resize', () => this.redimensionar());
+    aoMudarPalco(() => this.redimensionar());
     this.aplicarNivel();
   }
 
@@ -270,14 +273,14 @@ export class Renderizador {
 
   definirQualidade(qualidade: Qualidade): void {
     this.automatico = qualidade === 'auto';
-    this.nivel = qualidade === 'auto' ? (this.aprendido ?? nivelInicial(this.celular)) : qualidade;
+    this.nivel = qualidade === 'auto' ? (this.aprendido ?? nivelInicial(this.celular, navigator.userAgent)) : qualidade;
     this.aplicarNivel();
   }
 
   private aplicarNivel(): void {
     this.bloom.enabled = NIVEIS[this.nivel].bloom;
     // O composer desenha fora da tela: sem isto as bordas ficam serrilhadas.
-    const amostras = this.celular || this.nivel === 'baixo' ? 2 : 4;
+    const amostras = this.nivel === 'baixo' ? 2 : 4;
     for (const alvo of [this.composer.renderTarget1, this.composer.renderTarget2]) {
       if (alvo.samples === amostras) continue;
       alvo.samples = amostras;
@@ -313,8 +316,7 @@ export class Renderizador {
   }
 
   redimensionar(): void {
-    const largura = Math.max(1, window.innerWidth);
-    const altura = Math.max(1, window.innerHeight);
+    const { largura, altura } = medidas();
     const proporcao = limiteDeResolucao(window.devicePixelRatio, this.celular) * NIVEIS[this.nivel].escala;
     this.webgl.setPixelRatio(proporcao);
     this.webgl.setSize(largura, altura, false);
@@ -377,6 +379,7 @@ export class Renderizador {
     u.medo!.value = efeitos.medo;
     u.escurecer!.value = efeitos.escurecer;
     u.branco!.value = efeitos.branco;
+    u.ceu!.value = efeitos.ceu;
     this.composer.render(dt);
     this.vigiarDesempenho(dt);
   }

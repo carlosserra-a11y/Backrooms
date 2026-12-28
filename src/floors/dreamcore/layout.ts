@@ -103,7 +103,20 @@ function plantarArvores(): { x: number; z: number; tamanho: number }[] {
   return arvores;
 }
 
-export const ARVORES = plantarArvores();
+/** O parquinho vazio, no gramado entre as casas. */
+export const BALANCO = v(-12, -15.5);
+export const ESCORREGADOR = v(-17, -13);
+export const GANGORRA = v(-9, -11);
+/** Postes na beira das trilhas: guiam quem se perde de noite. */
+export const POSTES: readonly Vec2[] = [v(4.7, 18), v(-5.2, 9.2), v(2.6, -6), v(2.9, -21), v(-13.6, 1.2)];
+
+/** Do portão, nada fica na frente do Olho; e nenhuma árvore nasce no parquinho. */
+const atrapalha = (p: Vec2): boolean =>
+  distanciaAoTrecho(p, [0, 32], [-12, -30]) < 2.4 ||
+  [BALANCO, ESCORREGADOR, GANGORRA].some((q) => dist(p, q) < 3.4) ||
+  POSTES.some((q) => dist(p, q) < 1.6);
+
+export const ARVORES = plantarArvores().filter((p) => !atrapalha(p));
 
 export const CAIXAS_FIXAS: readonly Caixa[] = [
   ...sala(-40, -40, 40, 40).map((c) => ({ ...c, altura: 1.2 })),
@@ -111,6 +124,10 @@ export const CAIXAS_FIXAS: readonly Caixa[] = [
   ...CASAS.flatMap((c) => [...paredesDe(c), ...moveisDe(c)]),
   ...ARVORES.map(({ x, z }) => caixa(x - 0.25, z - 0.25, x + 0.25, z + 0.25, 3)),
   ...paredesDaCasa,
+  ...[-1.9, 1.9].map((x) => caixa(BALANCO.x + x - 0.15, BALANCO.z - 0.75, BALANCO.x + x + 0.15, BALANCO.z + 0.75, 1)),
+  caixa(ESCORREGADOR.x - 0.4, ESCORREGADOR.z - 1.6, ESCORREGADOR.x + 0.4, ESCORREGADOR.z + 2, 1),
+  caixa(GANGORRA.x - 0.2, GANGORRA.z - 1.4, GANGORRA.x + 0.2, GANGORRA.z + 1.4, 0.5),
+  ...POSTES.map(({ x, z }) => caixa(x - 0.15, z - 0.15, x + 0.15, z + 0.15, 3)),
   caixa(-3.15, 28, -2.85, 40, 1.1),
   caixa(2.85, 28, 3.15, 40, 1.1),
   caixa(-0.3, 30.7, 0.3, 31.3, 1),

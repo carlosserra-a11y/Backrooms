@@ -1,3 +1,4 @@
+import { LIMITE_DO_ANDAR } from './dia';
 import { limitar } from './math';
 import { ehCorDoTraje, TRAJE_PADRAO, type CorDoTraje } from './traje';
 
@@ -13,7 +14,7 @@ export interface Save {
   lembrancas: string[];
   olhos: string[];
   /** Andar em andamento; o conteúdo de `estado` é validado pelo próprio andar. */
-  andar: { id: string; estado: unknown } | null;
+  andar: { id: string; estado: unknown; /** Segundos já gastos do dia daquele andar. */ hora?: number } | null;
   /** Segundos jogados, mostrado no menu de arquivos. */
   tempo?: number;
 }
@@ -134,8 +135,11 @@ export function migrar(o: Bruto, migracoes = MIGRACOES, ate = VERSAO): Bruto | n
   return atual;
 }
 
+/** Save antigo não tem hora: o andar volta de manhã. */
+const lerHora = (n: unknown): { hora?: number } => (typeof n === 'number' && n > 0 && n <= LIMITE_DO_ANDAR ? { hora: Math.floor(n) } : {});
+
 function validar(o: Bruto): Save {
-  const andar = ehObjeto(o.andar) && ehNome(o.andar.id) ? { id: o.andar.id, estado: limpar(o.andar.estado) } : null;
+  const andar = ehObjeto(o.andar) && ehNome(o.andar.id) ? { id: o.andar.id, estado: limpar(o.andar.estado), ...lerHora(o.andar.hora) } : null;
   const tempo = typeof o.tempo === 'number' && Number.isFinite(o.tempo) && o.tempo > 0 ? Math.min(o.tempo, LIMITE_TEMPO) : 0;
   return {
     versao: 1,

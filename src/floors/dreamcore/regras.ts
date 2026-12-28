@@ -1,13 +1,15 @@
 import type { Caixa } from '../../core/colisao';
 import { PARTIDA } from '../../core/config';
+import { faro, pressa } from '../../core/dia';
 import { dist, v, type Vec2 } from '../../core/math';
 import { acharCaminho, comprimentoCaminho, criarGrade, type Grade } from '../../core/nav';
 import { capturou, criarEntidade, passoEntidade, type ContextoEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
 import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
 import { DESENHOS, PISTAS, TEXTOS } from '../../textos';
-import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Fresta, PaginaDoDiario } from '../tipos';
+import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Fresta, Objetivo, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar1, recadoDoAndar1, type Interativo } from './acoes';
+import { objetivo1 } from './objetivo';
 import { CASAS, dentroDe, naSoleira, pontosDaCasa, portaDe } from './casas';
 import { fotografar, type Foto } from './foto';
 import { ARVORES, CAIXAS_FIXAS, CASA, dentroDaCasa, LIMITES, PONTOS, PORTA_DA_CASA, PORTAO_FECHADO } from './layout';
@@ -26,6 +28,7 @@ export class Andar1 implements AndarSim {
   jogador: Jogador;
   entidade: Entidade = criarEntidade(PONTOS.surgimentos[0]);
   medo = 0;
+  hora = 0;
   zona: Zona = 'fora';
   temCamera: boolean;
   luzes: boolean[];
@@ -79,6 +82,10 @@ export class Andar1 implements AndarSim {
     this.resolvido = true;
     this.portaAberta = false;
     this.entidade = { ...criarEntidade(PONTOS.centroCasa), modo: 'vencida' };
+  }
+
+  objetivo(): Objetivo {
+    return objetivo1(this);
   }
 
   get aSalvo(): boolean {
@@ -192,7 +199,8 @@ export class Andar1 implements AndarSim {
       rng: this.rng,
       protegido: this.zona === 'fundos' || this.graca > 0,
       isca: casaAcesa ? { ponto: PONTOS.centroCasa, area: CASA } : null,
-      fatorVelocidade: this.encarando > 0 ? 0.02 : this.capturas >= PARTIDA.capturasParaDica ? PARTIDA.fatorAposDica : 1,
+      fatorVelocidade: this.encarando > 0 ? 0.02 : (this.capturas >= PARTIDA.capturasParaDica ? PARTIDA.fatorAposDica : 1) * pressa(this.hora),
+      faro: faro(this.hora),
       batida: this.esconderijo(),
       proibido: (p) => this.dentroDeCasaFechada(p),
     };

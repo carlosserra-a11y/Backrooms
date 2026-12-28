@@ -1,6 +1,7 @@
 import { criarEntidade, type Entidade } from '../../entity/entidade';
 import { caixa, temLinhaDeVisao, type Caixa } from '../../core/colisao';
 import { ENTIDADE, PARTIDA } from '../../core/config';
+import { faro, pressa } from '../../core/dia';
 import { diferencaAngular, dist, v, yawPara, type Vec2 } from '../../core/math';
 import { acharCaminho, comprimentoCaminho, criarGrade, estaLivre, pontoLivreAleatorio, type Grade } from '../../core/nav';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
@@ -43,6 +44,7 @@ export class Andar4 implements AndarSim {
   jogador: Jogador;
   entidade: Entidade = criarEntidade(PONTOS.partida);
   medo = 0;
+  hora = 0;
   estado: EstadoAndar4;
   zona: 'fora' | 'fundos' = 'fora';
   /** Ele está na sua tela agora: não mexe um dedo. */
@@ -162,10 +164,12 @@ export class Andar4 implements AndarSim {
     if (this.apagado > 0 || this.quedaEm !== null) return;
     const encara = this.visto && this.graca <= 0 && dist(this.entidade.pos, this.jogador.pos) < LUZ.longe;
     this.encarado = Math.max(0, this.encarado + (encara ? dt : -dt * 2));
-    const falha = this.encarado > LUZ.aguenta;
+    // Perto do fim as lâmpadas cansam mais cedo.
+    const aguenta = LUZ.aguenta / faro(this.hora);
+    const falha = this.encarado > aguenta;
     if (falha && !this.falhando) eventos.push({ tipo: 'som', nome: 'zumbido' }, { tipo: 'legenda', texto: TEXTOS_4.legendaLuz });
     this.falhando = falha;
-    if (this.encarado < LUZ.aguenta + LUZ.avisa) return;
+    if (this.encarado < aguenta + LUZ.avisa) return;
     this.encarado = 0;
     this.falhando = false;
     this.apagado = LUZ.cai;
@@ -184,7 +188,7 @@ export class Andar4 implements AndarSim {
     if (this.graca > 0 && dist(this.entidade.pos, pos) < RESPEITO) return;
     this.entidade = passoPassageiro(
       this.entidade,
-      { jogador: pos, caixas: CAIXAS_DELE, grade: this.gradeDele, reserva: PONTOS.peDaEscada, fatorVelocidade: this.estado.capturas >= PARTIDA.capturasParaDica ? PARTIDA.fatorAposDica : 1 },
+      { jogador: pos, caixas: CAIXAS_DELE, grade: this.gradeDele, reserva: PONTOS.peDaEscada, fatorVelocidade: (this.estado.capturas >= PARTIDA.capturasParaDica ? PARTIDA.fatorAposDica : 1) * pressa(this.hora) },
       dt,
     );
     if (estaPreso(this.entidade)) this.entidade = { ...criarEntidade(this.lugarParaSurgir()), modo: 'rondando' };

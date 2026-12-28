@@ -5,6 +5,7 @@ import { curvaInvertida, esculpirRosto, fio, fundir } from './chefes';
 import type { Modelo } from './entidades';
 import { bloco, fosco, malha } from './malhas';
 import { braco, espasmo, garra } from './partes';
+import { encarnado, globo, olhoVivo } from './pele';
 
 export interface Afogado extends Modelo {
   rosto: THREE.Object3D;
@@ -64,10 +65,10 @@ export function banhista(): Afogado {
   });
 
   const [l, a, f] = [0.17, 0.215, 0.19] as const;
-  const cara = esculpirRosto({ medidas: [l, a, f], pele: '#56645b', boca: 0.5, tipo: 'afogado' });
+  const cara = esculpirRosto({ medidas: [l, a, f], pele: '#8b998c', boca: 0.5, tipo: 'afogado' });
   // Olhos de leite no fundo das órbitas: brilham um pouco, e são vistos antes do corpo.
-  const leite = fosco('#9fb0a8', { roughness: 0.15, emissive: '#7d968f', emissiveIntensity: 0.7 });
-  const olhos = fundir(grupoEm(0, 0, 0, ...[-1, 1].map((s) => esfera(0.0125, leite, s * 0.061, 0.032, -0.108))));
+  const leite = olhoVivo('#7f9a92', 0.1, '#a9bab2', 0.7);
+  const olhos = fundir(grupoEm(0, 0, 0, ...[-1, 1].map((s) => globo(0.021, leite, s * 0.061, 0.032, -0.104, s * 0.12))));
   const marfim = fosco('#8d8461', { roughness: 0.3 });
   // Dentes compridos e tortos, presos na borda de cima e na de baixo da boca caída.
   const fileira = (s: 1 | -1): THREE.Group => {
@@ -105,7 +106,7 @@ export function banhista(): Afogado {
   const lugar = new THREE.Matrix4();
   let nado = 0;
 
-  return {
+  return encarnado<Afogado>({
     grupo,
     rosto: cabeca,
     nadar: (quanto) => void (nado = quanto),
@@ -145,6 +146,6 @@ export function banhista(): Afogado {
       }
       gotas.instanceMatrix.needsUpdate = true;
     },
-  };
+  });
 }
 

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { ceuDaHora } from '../../core/dia';
 import { concluir, type EmFatias } from '../../core/fatias';
 import type { CorDoTraje } from '../../core/traje';
 import { iluminarGrupo } from '../../render/desgaste';
 import type { Reflexo } from '../../render/malhas';
 import { criarProtagonista } from '../../render/personagens';
+import { acertarLampadas, criarPoeira } from '../../render/hora';
 import type { CenaDeFase } from '../tipos';
 import { criarAnimador } from './cena-animador';
 import { criarArquitetura } from './cena-arquitetura';
@@ -52,6 +54,10 @@ export function* montarCenaKidcore(andar: Andar5, traje: CorDoTraje): EmFatias<C
   for (const g of [objetos.grupo, animador.grupo, protagonista.grupo]) iluminarGrupo(g, arquitetura.luz, AJUSTE_5);
   scene.add(arquitetura.grupo, ...arquitetura.luzes, objetos.grupo, animador.grupo, protagonista.grupo);
   const reflexo = reflexoDaFesta();
+  const poeira = criarPoeira('#ffe6cf', 0.26);
+  scene.add(poeira.pontos);
+  /** Névoa do lugar, antes de a hora do dia tingir. */
+  const cheia = new THREE.Color();
   let primeira = true;
 
   return {
@@ -63,14 +69,17 @@ export function* montarCenaKidcore(andar: Andar5, traje: CorDoTraje): EmFatias<C
       animador.bote(camera, ...resto);
     },
     atualizar(dt, tempo) {
+      const tom = acertarLampadas(ceuDaHora(andar.hora));
+      poeira.atualizar(tempo, andar.jogador.pos);
       const { jogador, zona } = andar;
       animador.atualizar(dt, tempo, andar);
       protagonista.atualizar(jogador, dt, andar.medo, tempo);
       arquitetura.atualizar(dt, tempo, andar);
       objetos.atualizar(dt, tempo, andar, arquitetura.luzEm);
-      nevoa.color.lerp(NEVOAS[zona === 'fundos' ? 'fundos' : zonaDe(jogador.pos)], primeira ? 1 : Math.min(1, dt * 1.5));
+      cheia.lerp(NEVOAS[zona === 'fundos' ? 'fundos' : zonaDe(jogador.pos)], primeira ? 1 : Math.min(1, dt * 1.5));
+      nevoa.color.setRGB(cheia.r * tom.x, cheia.g * tom.y, cheia.b * tom.z);
       primeira = false;
-      scene.environmentIntensity = reflexo.forca * (0.12 + 0.88 * Math.min(1, arquitetura.luzNoJogador() * 1.4));
+      scene.environmentIntensity = reflexo.forca * tom.y * (0.12 + 0.88 * Math.min(1, arquitetura.luzNoJogador() * 1.4));
     },
   };
 }

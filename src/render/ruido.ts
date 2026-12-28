@@ -7,7 +7,7 @@ export type Campo = Float32Array;
  * As contas longas são geradores: cada `yield` deixa o jogo desenhar um quadro no meio.
  * Quem não se importa em esperar usa `ateOFim`.
  */
-export function ateOFim<T>(conta: Generator<void, T>): T {
+export function ateOFim<T>(conta: Generator<undefined, T>): T {
   for (;;) {
     const passo = conta.next();
     if (passo.done) return passo.value;
@@ -61,7 +61,7 @@ export function ruido(tam: number, cx: number, cy: number, semente: number): Cam
 /** Soma de ruídos cada vez mais finos: manchas, terra, desgaste. */
 export const camadas = (...medidas: Parameters<typeof camadasEmFatias>): Campo => ateOFim(camadasEmFatias(...medidas));
 
-export function* camadasEmFatias(tam: number, cx: number, cy: number, oitavas: number, semente: number): Generator<void, Campo> {
+export function* camadasEmFatias(tam: number, cx: number, cy: number, oitavas: number, semente: number): Generator<undefined, Campo> {
   const soma = new Float32Array(tam * tam);
   let peso = 0.5;
   let total = 0;
@@ -85,7 +85,7 @@ export interface Pedras {
   tom: Campo;
 }
 
-export function* pedrasEmFatias(tam: number, n: number, semente: number): Generator<void, Pedras> {
+export function* pedrasEmFatias(tam: number, n: number, semente: number): Generator<undefined, Pedras> {
   const rng = criarRng(semente);
   /** Três números por pedra: x, y e tom. */
   const centros = Float64Array.from({ length: n * n * 3 }, () => rng());
@@ -135,7 +135,7 @@ export function* pedrasEmFatias(tam: number, n: number, semente: number): Genera
 /** Transforma alturas em mapa de normais (RGBA). A linha 0 é a de baixo, como no WebGL. */
 export const normaisDe = (...medidas: Parameters<typeof normaisEmFatias>): Uint8Array => ateOFim(normaisEmFatias(...medidas));
 
-export function* normaisEmFatias(altura: Campo, tam: number, forca: number): Generator<void, Uint8Array> {
+export function* normaisEmFatias(altura: Campo, tam: number, forca: number): Generator<undefined, Uint8Array> {
   const dados = new Uint8Array(tam * tam * 4);
   for (let y = 0; y < tam; y++) {
     if (y % LINHAS_POR_FATIA === 0) yield;

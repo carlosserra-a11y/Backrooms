@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LUZ_DA_HORA } from './hora';
 
 /** Limites internos de um cômodo, para escurecer os cantos como a luz de verdade faz. */
 export interface Comodo {
@@ -189,7 +190,7 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
   const chave = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     antes.call(material, shader, renderer);
-    Object.assign(shader.uniforms, luz);
+    Object.assign(shader.uniforms, luz, LUZ_DA_HORA);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vLuzPonto;\nvarying vec3 vLuzFace;')
       .replace(
@@ -213,6 +214,7 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
         varying vec3 vLuzPonto;
         varying vec3 vLuzFace;
         uniform sampler2D mapaDaLuz;
+        uniform vec3 tomDaHora;
         uniform vec4 areaDaLuz;
         uniform vec4 claraboia;
         uniform float luzDeCima;
@@ -253,9 +255,13 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
           float quina = 1.0 - 0.34 * exp(-max(lzY, 0.0) * 6.0) - 0.22 * exp(-max(${num(teto)} - lzY, 0.0) * 7.0);
           total *= mix(1.0, quina, parede * step(0.0, lzY) * step(lzY, ${num(teto)}));
           total *= 1.0 - max(0.5 - lzMapa.a, 0.0) * 1.5 * lzPiso;
-          irradiance = mix(irradiance, (${tom} * total + ${minimo}) * PI, lzArea);
+          // Embaixo da lâmpada a luz satura devagar, em vez de estourar em branco.
+          total = min(total, 0.85) + 0.55 * (1.0 - exp(-max(total - 0.85, 0.0) / 0.55));
+          // Luz que bate no chão e volta: esquenta a parte baixa da parede.
+          vec3 volta = mix(vec3(1.0), vec3(1.07, 0.99, 0.9), parede * exp(-max(lzY, 0.0) * 1.3));
+          irradiance = mix(irradiance, (${tom} * tomDaHora * volta * total + ${minimo}) * PI, lzArea);
           iblIrradiance *= 1.0 - lzArea;
-          radiance *= mix(1.0, min(lzForca, 1.4), lzArea);
+          radiance *= mix(vec3(1.0), min(lzForca, 1.4) * tomDaHora, lzArea);
         }`,
       )
       .replace(

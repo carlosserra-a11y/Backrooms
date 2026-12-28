@@ -30,12 +30,15 @@ export function aparelhoDeToque(janela: Pick<Window, 'matchMedia' | 'location'> 
 export const modoDeToque = (escolha: EscolhaDeToque, aparelhoEhDeToque: boolean): boolean =>
   escolha === 'sim' || (escolha === 'auto' && aparelhoEhDeToque);
 
-/** Celular tem placa de vídeo menor: começa na média e o modo automático baixa se precisar. */
-export const nivelInicial = (toque: boolean): 'medio' | 'alto' => (toque ? 'medio' : 'alto');
+/**
+ * Celular tem placa de vídeo menor: começa na média. O da Apple aguenta a alta.
+ * Nos dois, o modo automático baixa se precisar.
+ */
+export const nivelInicial = (toque: boolean, agente = ''): 'medio' | 'alto' => (toque && !/iPhone|iPad|Macintosh/.test(agente) ? 'medio' : 'alto');
 
-/** Telas de celular têm 3 pixels por ponto: desenhar tudo isso não cabe na placa. */
+/** Telas de celular têm 3 pixels por ponto: 2 já somem com o serrilhado sem pesar como 3. */
 export const limiteDeResolucao = (proporcaoDoAparelho: number, toque: boolean): number =>
-  Math.min(proporcaoDoAparelho, toque ? 1.25 : 1.5);
+  Math.min(proporcaoDoAparelho, toque ? 2 : 1.5);
 
 const FOV_MAXIMO_EM_PE = 100;
 

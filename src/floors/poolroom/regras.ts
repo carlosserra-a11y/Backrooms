@@ -1,5 +1,6 @@
 import { temLinhaDeVisao, type Caixa } from '../../core/colisao';
 import { PARTIDA } from '../../core/config';
+import { faro, pressa } from '../../core/dia';
 import { diferencaAngular, dist, frenteDe, v, yawPara, type Vec2 } from '../../core/math';
 import { acharCaminho, criarGrade, type Grade } from '../../core/nav';
 import { criarEntidade, type Entidade } from '../../entity/entidade';
@@ -39,6 +40,7 @@ export class Andar3 implements AndarSim {
   jogador: Jogador;
   entidade: Entidade = criarEntidade(PONTOS.toca);
   medo = 0;
+  hora = 0;
   estado: EstadoAndar3;
   zona: 'fora' | 'fundos' = 'fora';
   /** Boia flutuando: a cena a desenha e O Banhista vai até ela. */
@@ -176,6 +178,12 @@ export class Andar3 implements AndarSim {
     return correndo ? { ponto: pos, alcance: BARULHO.correndoNoSeco } : null;
   }
 
+  /** Perto do fim, os mesmos passos chegam mais longe. */
+  private ouvidos(): Ruido | null {
+    const r = this.passos();
+    return r && { ...r, alcance: r.alcance * faro(this.hora) };
+  }
+
   private surgir(eventos: Evento[]): void {
     this.entidade = { ...criarEntidade(this.toca), modo: 'rondando' };
     this.graca = PARTIDA.graca;
@@ -192,7 +200,7 @@ export class Andar3 implements AndarSim {
     this.proximoGrito -= dt;
     this.entidade = passoBanhista(
       this.entidade,
-      { passos: this.passos(), isca: this.isca?.ponto ?? null, caixas, grade: agua, rng: this.rng, fatorVelocidade: this.encarando > 0 ? 0.02 : cansado },
+      { passos: this.ouvidos(), isca: this.isca?.ponto ?? null, caixas, grade: agua, rng: this.rng, fatorVelocidade: this.encarando > 0 ? 0.02 : cansado * pressa(this.hora) },
       dt,
     );
     if (antes !== 'perseguindo' && this.entidade.modo === 'perseguindo' && this.proximoGrito <= 0) {

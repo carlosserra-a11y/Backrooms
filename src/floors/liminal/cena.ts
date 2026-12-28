@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { ceuDaHora } from '../../core/dia';
 import { concluir, type EmFatias } from '../../core/fatias';
 import type { CorDoTraje } from '../../core/traje';
 import { iluminarGrupo } from '../../render/desgaste';
 import type { Reflexo } from '../../render/malhas';
 import { criarProtagonista } from '../../render/personagens';
+import { acertarLampadas, criarPoeira } from '../../render/hora';
 import type { CenaDeFase } from '../tipos';
 import { criarArquitetura } from './cena-arquitetura';
 import { criarObjetos } from './cena-objetos';
@@ -51,7 +53,11 @@ export function* montarCenaLiminal(andar: Andar4, traje: CorDoTraje): EmFatias<C
   for (const g of [objetos.grupo, passageiro.grupo, protagonista.grupo]) iluminarGrupo(g, arquitetura.luz, AJUSTE_4);
   scene.add(arquitetura.grupo, ...arquitetura.luzes, objetos.grupo, passageiro.grupo, protagonista.grupo);
   const reflexo = reflexoDoShopping();
+  const poeira = criarPoeira('#ffeccb', 0.24);
+  scene.add(poeira.pontos);
   const { espelho } = arquitetura;
+  /** Névoa do lugar, antes de a hora do dia tingir. */
+  const cheia = new THREE.Color();
   let primeira = true;
 
   return {
@@ -63,6 +69,8 @@ export function* montarCenaLiminal(andar: Andar4, traje: CorDoTraje): EmFatias<C
       passageiro.bote(camera, ...resto);
     },
     atualizar(dt, tempo) {
+      const tom = acertarLampadas(ceuDaHora(andar.hora));
+      poeira.atualizar(tempo, andar.jogador.pos);
       const { jogador, zona } = andar;
       passageiro.atualizar(dt, tempo, andar);
       protagonista.atualizar(jogador, dt, andar.medo, tempo);
@@ -70,9 +78,10 @@ export function* montarCenaLiminal(andar: Andar4, traje: CorDoTraje): EmFatias<C
       espelho.ele.value.set(grupo.position.x, grupo.position.z, grupo.visible && !andar.resolvido ? 1 : 0);
       arquitetura.atualizar(dt, tempo, andar);
       objetos.atualizar(dt, tempo, andar, espelho.brilho.value);
-      nevoa.color.lerp(NEVOAS[zona === 'fundos' ? 'fundos' : zonaDe(jogador.pos)], primeira ? 1 : Math.min(1, dt * 1.5));
+      cheia.lerp(NEVOAS[zona === 'fundos' ? 'fundos' : zonaDe(jogador.pos)], primeira ? 1 : Math.min(1, dt * 1.5));
+      nevoa.color.setRGB(cheia.r * tom.x, cheia.g * tom.y, cheia.b * tom.z);
       primeira = false;
-      scene.environmentIntensity = reflexo.forca * (0.12 + 0.88 * Math.min(1, arquitetura.luzNoJogador() * 1.4));
+      scene.environmentIntensity = reflexo.forca * tom.y * (0.12 + 0.88 * Math.min(1, arquitetura.luzNoJogador() * 1.4));
     },
   };
 }

@@ -266,7 +266,7 @@ function criarLote() {
   /** `molde` leva a peça do espaço do osso para o molde; pesar e pintar usam o molde. */
   const somar = (...peca: Parameters<typeof somarEmFatias>): void => ateOFim(somarEmFatias(...peca));
 
-  function* somarEmFatias(g: THREE.BufferGeometry, pesar: Pesar, pintar: Pintar, molde?: THREE.Matrix4): Generator<void, void> {
+  function* somarEmFatias(g: THREE.BufferGeometry, pesar: Pesar, pintar: Pintar, molde?: THREE.Matrix4): Generator<undefined, void> {
     const base = posicoes.length / 3;
     const pos = g.getAttribute('position');
     const nor = g.getAttribute('normal');
@@ -314,7 +314,7 @@ const geometria = (posicoes: number[], indices: number[], normais?: number[]): T
 };
 
 /** Transforma o volume em malha (surface nets): um vértice por cubinho que a superfície corta. */
-function* esculpir(volume: (x: number, y: number, z: number) => number, min: Tom, max: Tom, passo: number, normais = true): Generator<void, THREE.BufferGeometry> {
+function* esculpir(volume: (x: number, y: number, z: number) => number, min: Tom, max: Tom, passo: number, normais = true): Generator<undefined, THREE.BufferGeometry> {
   const [nx, ny, nz] = min.map((m, i) => Math.ceil((max[i] - m) / passo) + 1);
   const valores = new Float32Array(nx * ny * nz);
   const no = (i: number, j: number, k: number): number => i + nx * (j + ny * k);
@@ -469,7 +469,7 @@ const corDoTecido: Pintar = (x, y, z, n) => {
 
 const FITA = cinza(0.62);
 
-function* costuras(traje: Lote): Generator<void, void> {
+function* costuras(traje: Lote): Generator<undefined, void> {
   const faixa = (caminho: THREE.Vector3[], largura: number, altura = 0.003, fechada = false, cor = FITA): void =>
     traje.somar(fita(caminho, largura, altura, fechada), doCorpo, cor);
   // Aba do zíper, larga e saltada, com o vivo escuro no meio.
@@ -562,7 +562,7 @@ function mascara(borracha: Lote): void {
   borracha.somar(new THREE.CylinderGeometry(0.018, 0.02, 0.012, 14).rotateX(Math.PI / 2).translate(0, 1.572, -0.162), cabeca, cinza(0.45));
 }
 
-function* ar(borracha: Lote, vidro: Lote): Generator<void, void> {
+function* ar(borracha: Lote, vidro: Lote): Generator<undefined, void> {
   const peito = preso('peito');
   // Estojo com o número e, ao lado, o cilindro com válvula e cintas.
   borracha.somar(new RoundedBoxGeometry(0.185, 0.35, 0.115, 1, 0.018).translate(-0.045, 1.25, 0.202), peito, cinza(0.92));
@@ -615,7 +615,7 @@ function cinto(borracha: Lote, vidro: Lote): void {
 }
 
 /** Luva grossa: punho largo por cima da manga, palma e cinco dedos meio fechados. */
-function* luva(borracha: Lote, ossos: Record<Osso, THREE.Bone>, letra: 'E' | 'D'): Generator<void, void> {
+function* luva(borracha: Lote, ossos: Record<Osso, THREE.Bone>, letra: 'E' | 'D'): Generator<undefined, void> {
   const lado = letra === 'E' ? -1 : 1;
   const molde = ossos[`mao${letra}`].matrixWorld;
   const suja: Pintar = (x, y, z) => {
@@ -658,7 +658,7 @@ function volumeDaBota(x: number, y: number, z: number): number {
   return Math.max(unir(pe, cano, 0.07), -0.056 - y, y - 0.2);
 }
 
-function* bota(borracha: Lote, ossos: Record<Osso, THREE.Bone>, letra: 'E' | 'D'): Generator<void, void> {
+function* bota(borracha: Lote, ossos: Record<Osso, THREE.Bone>, letra: 'E' | 'D'): Generator<undefined, void> {
   const molde = ossos[`pe${letra}`].matrixWorld;
   const inverso = molde.clone().invert();
   const q = new THREE.Vector3();
@@ -690,14 +690,14 @@ function* bota(borracha: Lote, ossos: Record<Osso, THREE.Bone>, letra: 'E' | 'D'
 
 interface Molde { traje: THREE.BufferGeometry; borracha: THREE.BufferGeometry; vidro: THREE.BufferGeometry }
 let molde: Molde | null = null;
-let obra: Generator<void, Molde> | null = null;
+let obra: Generator<undefined, Molde> | null = null;
 
 /**
  * O molde é igual para todas as cores: calculado uma vez e reaproveitado.
  * Cada `yield` deixa o jogo desenhar um quadro. As contas dividem rascunhos (`peso`, `parte`, `normal`):
  * só se para entre uma peça e outra.
  */
-function* fazerMolde(): Generator<void, Molde> {
+function* fazerMolde(): Generator<undefined, Molde> {
   const ossos = criarOssos();
   const [traje, borracha, vidro] = [criarLote(), criarLote(), criarLote()];
   const macacao = yield* esculpir(corpo, [-0.6, 0.15, -0.19], [0.6, 1.83, 0.19], 0.0302, false);
@@ -739,7 +739,7 @@ function adiantarMolde(): void {
 }
 
 /** Para o preparo antecipado: paga o molde em fatias, antes de alguém vestir o traje. */
-export function* moldarAosPoucos(): Generator<void, void> {
+export function* moldarAosPoucos(): Generator<undefined, void> {
   while (!molde) {
     adiantarMolde();
     yield;
@@ -758,7 +758,7 @@ export function semVestir<T>(montar: () => T): T {
 }
 
 /** Normais tiradas do volume, não dos triângulos: as pregas finas aparecem na luz. */
-function* comNormais(g: THREE.BufferGeometry): Generator<void, void> {
+function* comNormais(g: THREE.BufferGeometry): Generator<undefined, void> {
   const p = g.getAttribute('position');
   const n = g.getAttribute('normal');
   for (let i = 0; i < p.count; i++) {

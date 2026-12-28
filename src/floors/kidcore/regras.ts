@@ -1,5 +1,6 @@
 import { temLinhaDeVisao, type Caixa } from '../../core/colisao';
 import { ENTIDADE, PARTIDA } from '../../core/config';
+import { faro, pressa } from '../../core/dia';
 import { diferencaAngular, dist, v, yawPara, type Vec2 } from '../../core/math';
 import { acharCaminho, comprimentoCaminho, criarGrade, pontoLivreAleatorio, type Grade } from '../../core/nav';
 import { capturou, criarEntidade, passoEntidade, type Entidade } from '../../entity/entidade';
@@ -45,6 +46,7 @@ export class Andar5 implements AndarSim {
   jogador: Jogador;
   entidade: Entidade = criarEntidade(PONTOS.trono);
   medo = 0;
+  hora = 0;
   estado: EstadoAndar5;
   zona: 'fora' | 'fundos' = 'fora';
   /** Segundos que ele ainda passa se contorcendo. */
@@ -175,7 +177,8 @@ export class Andar5 implements AndarSim {
         rng: this.rng,
         protegido: this.aSalvo || this.graca > 0 || this.escondido || this.jogador.altura > 0.9,
         isca: this.barulho && { ponto: this.barulho, area: { minX: this.barulho.x - 1, maxX: this.barulho.x + 1, minZ: this.barulho.z - 1, maxZ: this.barulho.z + 1, altura: 1 } },
-        fatorVelocidade: fator,
+        fatorVelocidade: fator * pressa(this.hora),
+        faro: faro(this.hora),
       },
       dt,
     );

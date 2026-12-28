@@ -1,5 +1,13 @@
 /* Direção: fita VHS encontrada numa sala amarela. */
 :root {
+  /* Medidas do palco; o jogo troca quando ele vira (palco.ts). */
+  --vw: 1vw;
+  --vh: 1vh;
+  /* Margens do entalhe da câmera e da barra do iPhone. */
+  --seg-cima: env(safe-area-inset-top, 0px);
+  --seg-dir: env(safe-area-inset-right, 0px);
+  --seg-baixo: env(safe-area-inset-bottom, 0px);
+  --seg-esq: env(safe-area-inset-left, 0px);
   --noite: #100c07;
   --papel: #f4e9c1;
   --mofo: #cdb85a;
@@ -23,10 +31,32 @@ body {
   user-select: none;
 }
 
+/* O palco: a janela inteira. No celular em pé ele vira de lado, e o jogo continua deitado. */
+#palco {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: calc(100 * var(--vw));
+  height: calc(100 * var(--vh));
+  overflow: hidden;
+  /* Quem é "fixed" dentro dele se mede por ele. */
+  transform: translateZ(0);
+}
+
+#palco.virado {
+  /* De lado, o alto do vidro é a esquerda de quem joga. */
+  --seg-cima: env(safe-area-inset-right, 0px);
+  --seg-dir: env(safe-area-inset-bottom, 0px);
+  --seg-baixo: env(safe-area-inset-left, 0px);
+  --seg-esq: env(safe-area-inset-top, 0px);
+  transform-origin: 0 0;
+  transform: translateX(calc(100 * var(--vh))) rotate(90deg);
+}
+
 #tela {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  width: 100%;
+  height: 100%;
 }
 
 .tela {
@@ -34,7 +64,7 @@ body {
   inset: 0;
   display: none;
   overflow: auto;
-  padding: 6vh 6vw;
+  padding: calc(6 * var(--vh)) calc(6 * var(--vw));
   background:
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px),
     linear-gradient(100deg, rgba(16, 12, 7, 0.96) 0%, rgba(16, 12, 7, 0.82) 45%, rgba(16, 12, 7, 0.35) 100%);
@@ -59,7 +89,7 @@ body {
 }
 
 .titulo {
-  font: italic 400 clamp(2.6rem, 8vw, 5.5rem) / 0.95 var(--serifa);
+  font: italic 400 clamp(2.6rem, calc(8 * var(--vw)), 5.5rem) / 0.95 var(--serifa);
   letter-spacing: -0.02em;
   text-shadow: 3px 0 var(--sangue), -3px 0 #3a6ee8;
 }
@@ -118,7 +148,7 @@ body {
 .opcoes {
   display: grid;
   gap: 0.55rem;
-  width: min(32rem, 88vw);
+  width: min(32rem, calc(88 * var(--vw)));
 }
 
 .opcao {
@@ -211,7 +241,7 @@ body {
 .hud-mensagem,
 .hud-legenda {
   left: 50%;
-  width: min(46rem, 90vw);
+  width: min(46rem, calc(90 * var(--vw)));
   transform: translateX(-50%);
   text-align: center;
   opacity: 0;
@@ -219,17 +249,17 @@ body {
 }
 
 .hud-mensagem {
-  bottom: 13vh;
+  bottom: calc(13 * var(--vh));
   font: italic 1.25rem/1.5 var(--serifa);
 }
 
 .hud-legenda {
-  bottom: 7vh;
+  bottom: calc(7 * var(--vh));
   color: var(--mofo);
 }
 
 .hud-folego {
-  bottom: 3.5vh;
+  bottom: calc(3.5 * var(--vh));
   left: 50%;
   width: 12rem;
   height: 3px;
@@ -245,7 +275,7 @@ body {
 }
 
 .hud-mira {
-  inset: 9vh 12vw;
+  inset: calc(9 * var(--vh)) calc(12 * var(--vw));
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -261,9 +291,9 @@ body {
 }
 
 .hud-polaroid {
-  right: 3vw;
-  bottom: 5vh;
-  width: min(14rem, 30vw);
+  right: calc(3 * var(--vw));
+  bottom: calc(5 * var(--vh));
+  width: min(14rem, calc(30 * var(--vw)));
   padding: 0.5rem 0.5rem 1.8rem;
   background: #f8f4ea;
   opacity: 0;
@@ -305,7 +335,7 @@ body {
 .hud-objetivo {
   top: 1.1rem;
   left: 1.2rem;
-  max-width: min(24rem, 46vw);
+  max-width: min(24rem, calc(46 * var(--vw)));
   padding: 0.5rem 0.75rem;
   background: rgba(8, 6, 4, 0.55);
   border-left: 2px solid var(--mofo);
@@ -414,7 +444,7 @@ body {
 .cartoes {
   display: grid;
   gap: 0.8rem;
-  width: min(40rem, 88vw);
+  width: min(40rem, calc(88 * var(--vw)));
 }
 
 .visoes {
@@ -696,6 +726,12 @@ body {
 }
 
 /* ===== Celular e toque ===== */
+/* iPhone: página mais alta que a tela, para um arrastar recolher as barras do Safari. */
+body.rolavel {
+  height: 220vh;
+  overflow: visible;
+}
+
 html,
 body {
   overscroll-behavior: none;
@@ -703,15 +739,14 @@ body {
 }
 
 #tela {
-  height: 100dvh;
   touch-action: none;
 }
 
 .tela {
-  padding-top: max(6vh, env(safe-area-inset-top));
-  padding-right: max(6vw, env(safe-area-inset-right));
-  padding-bottom: max(6vh, env(safe-area-inset-bottom));
-  padding-left: max(6vw, env(safe-area-inset-left));
+  padding-top: max(calc(6 * var(--vh)), var(--seg-cima));
+  padding-right: max(calc(6 * var(--vw)), var(--seg-dir));
+  padding-bottom: max(calc(6 * var(--vh)), var(--seg-baixo));
+  padding-left: max(calc(6 * var(--vw)), var(--seg-esq));
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
 }
@@ -739,14 +774,14 @@ body {
 
 .joy-base {
   position: absolute;
-  left: var(--x, calc(env(safe-area-inset-left) + 22vw));
-  top: var(--y, calc(100% - 26vh));
+  left: var(--x, calc(var(--seg-esq) + calc(25 * var(--vw))));
+  top: var(--y, calc(100% - calc(27 * var(--vh))));
   width: calc(108px * var(--escala));
   height: calc(108px * var(--escala));
-  border: 2px solid rgba(244, 233, 193, 0.32);
+  border: 1.5px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
-  background: rgba(16, 10, 24, 0.28);
-  opacity: 0.4;
+  background: radial-gradient(circle, rgba(0, 0, 0, 0.1) 30%, rgba(0, 0, 0, 0.4) 100%);
+  opacity: 0.45;
   transform: translate(-50%, -50%);
   pointer-events: none;
   transition: opacity 150ms;
@@ -757,199 +792,283 @@ body {
 }
 
 .joy-base.correndo {
-  border-color: var(--rosa);
+  border-color: var(--papel);
+  box-shadow: 0 0 1rem rgba(244, 233, 193, 0.35);
 }
 
 .joy-botao {
   position: absolute;
   inset: 28%;
   border-radius: 50%;
-  background: rgba(244, 233, 193, 0.4);
-  box-shadow: 0 0 0.8rem rgba(0, 0, 0, 0.5);
+  background: radial-gradient(circle at 40% 32%, rgba(255, 255, 255, 0.7), rgba(200, 196, 184, 0.45));
+  box-shadow: 0 2px 0.6rem rgba(0, 0, 0, 0.55);
 }
 
+/* Vidro escuro, desenho claro: lê bem no céu claro e no corredor escuro. */
 .toque-botao {
+  --lado: 50px;
+  position: absolute;
   display: grid;
   place-items: center;
-  width: calc(54px * var(--escala));
-  height: calc(54px * var(--escala));
+  place-content: center;
+  gap: 1px;
+  width: calc(var(--lado) * var(--escala));
+  height: calc(var(--lado) * var(--escala));
   padding: 0;
-  border: 2px solid rgba(244, 233, 193, 0.45);
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
   border-radius: 50%;
-  background: rgba(16, 10, 24, 0.5);
-  color: var(--papel);
-  font: calc(22px * var(--escala)) / 1 var(--fita);
-  text-shadow: 0 1px 4px #000;
-  touch-action: manipulation;
-  transition:
-    background 120ms,
-    border-color 120ms;
+  background: radial-gradient(circle at 50% 30%, rgba(70, 66, 58, 0.55), rgba(10, 8, 6, 0.62));
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  color: #fff;
+  font: 600 calc(10.5px * var(--escala)) / 1 system-ui, sans-serif;
+  text-shadow: 0 1px 3px #000;
+  touch-action: none;
+  transition: transform 90ms, background 120ms;
 }
 
 .toque-botao[hidden] {
   display: none;
 }
 
-.toque-botao:active,
-.toque-botao.ligada,
-.toque-botao[aria-pressed='true'] {
-  border-color: var(--rosa);
-  background: rgba(150, 30, 80, 0.65);
-}
-
-.toque-lateral {
-  position: absolute;
-  right: calc(env(safe-area-inset-right) + 14px);
-  bottom: calc(env(safe-area-inset-bottom) + 16px);
-  display: grid;
-  grid-template-columns: repeat(6, auto);
-  place-items: center;
-  gap: 10px 4px;
+.toque-botao > span {
   pointer-events: none;
 }
 
-.toque-lateral .toque-botao {
-  grid-column: span 2;
-  width: calc(46px * var(--escala));
-  height: calc(46px * var(--escala));
-  pointer-events: auto;
+.toque-icone {
+  display: block;
+  width: calc(var(--lado) * var(--escala) * 0.5);
+  height: calc(var(--lado) * var(--escala) * 0.5);
+  background: currentColor;
+  -webkit-mask: var(--desenho) center / contain no-repeat;
+  mask: var(--desenho) center / contain no-repeat;
 }
 
-/* Os dois que mais se usa: grandes e no canto do polegar. */
-.toque-lateral .toque-agachar,
-.toque-lateral .toque-pular {
-  grid-column: span 3;
-  width: calc(68px * var(--escala));
-  height: calc(68px * var(--escala));
-  font-size: calc(14px * var(--escala));
+.toque-botao:active {
+  transform: scale(0.92);
+}
+
+/* Ligado: cheio e claro, com o desenho escuro. Lê sem depender de cor. */
+.toque-botao.ligada,
+.toque-botao[aria-pressed='true'] {
+  border-color: #fff;
+  background: radial-gradient(circle at 50% 30%, #fffbe9, #e2d49c);
+  color: #1c160c;
+  text-shadow: none;
+}
+
+.toque-pular {
+  --lado: 78px;
+  right: calc(var(--seg-dir) + 14px);
+  bottom: calc(var(--seg-baixo) + 16px);
+}
+
+.toque-agachar {
+  --lado: 64px;
+  right: calc(var(--seg-dir) + 24px + 78px * var(--escala));
+  bottom: calc(var(--seg-baixo) + 10px);
 }
 
 .toque-foto {
-  border-color: rgba(214, 58, 74, 0.9);
-  color: #ff6a78;
+  --lado: 56px;
+  right: calc(var(--seg-dir) + 22px);
+  bottom: calc(var(--seg-baixo) + 28px + 78px * var(--escala));
+}
+
+.toque-lanterna {
+  --lado: 50px;
+  right: calc(var(--seg-dir) + 34px + 56px * var(--escala));
+  bottom: calc(var(--seg-baixo) + 22px + 66px * var(--escala));
+}
+
+/* Corrida solta: na borda esquerda, fora do caminho do joystick. */
+.toque-correr {
+  --lado: 66px;
+  left: calc(var(--seg-esq) + 12px);
+  bottom: calc(var(--seg-baixo) + calc(34 * var(--vh)));
 }
 
 .toque-interagir {
-  position: absolute;
-  right: calc(env(safe-area-inset-right) + 34px + 160px * var(--escala));
-  bottom: calc(env(safe-area-inset-bottom) + 24px);
+  right: calc(var(--seg-dir) + 44px + 142px * var(--escala));
+  bottom: calc(var(--seg-baixo) + 18px);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   width: auto;
-  max-width: 34vw;
-  padding: 0 1.1rem;
+  height: calc(50px * var(--escala));
+  max-width: calc(32 * var(--vw));
+  padding: 0 1.1rem 0 0.8rem;
   border-radius: 2rem;
-  border-color: var(--rosa);
-  background: rgba(96, 28, 62, 0.75);
-  font-size: calc(15px * var(--escala));
+  border-color: #fff;
+  background: rgba(250, 244, 220, 0.94);
+  color: #1c160c;
+  font-size: calc(14px * var(--escala));
+  line-height: 1.15;
+  text-align: left;
+  text-shadow: none;
+}
+
+.toque-interagir .toque-icone {
+  flex: none;
+  width: calc(22px * var(--escala));
+  height: calc(22px * var(--escala));
 }
 
 .toque-topo {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 10px);
-  right: calc(env(safe-area-inset-right) + 12px);
+  top: calc(var(--seg-cima) + 10px);
+  right: calc(var(--seg-dir) + 12px);
   display: flex;
-  gap: 10px;
+  gap: 9px;
 }
 
 .toque-topo .toque-botao {
-  width: calc(44px * var(--escala));
-  height: calc(44px * var(--escala));
-  font-size: calc(18px * var(--escala));
+  --lado: 42px;
+  position: relative;
 }
 
-.toque-gire {
-  display: none;
+.icone-pular {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='13.5' cy='3.4' r='1.9' fill='%23000' stroke='none'/%3E%3Cpath d='M12.6 7.2l-1.4 5 3.6 2.3-.6 4M11.2 12.2l-2.4 2.6-3.6-.4M12.6 7.6l-4-1.9-1.4 2.6M12.8 8l3.4 1.6 2.6-3'/%3E%3Cpath d='M6 21.5h11' stroke-width='1.8' stroke-dasharray='2.4 3.2'/%3E%3C/svg%3E");
 }
 
-@media (orientation: portrait) {
-  .toque-gire {
-    display: block;
-    position: absolute;
-    top: 21%;
-    right: 0;
-    left: 0;
-    padding: 0 1rem;
-    color: var(--mofo);
-    font-size: 0.85rem;
-    text-align: center;
-    text-shadow: 0 1px 4px #000;
-    pointer-events: none;
-    opacity: 0.8;
-  }
-
-  .toque-lateral {
-    bottom: calc(env(safe-area-inset-bottom) + 90px);
-  }
-
-  .toque-interagir {
-    right: auto;
-    left: 50%;
-    bottom: calc(env(safe-area-inset-bottom) + 20px);
-    max-width: 80vw;
-    transform: translateX(-50%);
-  }
+.icone-agachar {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='14.6' cy='6.4' r='2' fill='%23000' stroke='none'/%3E%3Cpath d='M12.8 10l-4.6 3.8 5.4 1.6-2.2 5h3.2M12.8 10.4l1.6 3.2 3.6-.2M8.2 13.8L6 20.4H3.6'/%3E%3C/svg%3E");
 }
 
-/* Deitado: objetivo à esquerda, mensagens entre ele e os botões de cima. Nada fica sob os polegares nem no meio da vista. */
+.icone-correr {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='15.6' cy='3.8' r='2' fill='%23000' stroke='none'/%3E%3Cpath d='M13 7.8l-2.4 5.4 4 2.6-.8 5.4M10.6 13.2l-1.8 3.6-4.2.4M13 8l-4 .2-1.8 3.2M13.4 8.4l2.4 2.8 3.4-.6'/%3E%3Cpath d='M2 7h3.4M1.4 11h2.8' stroke-width='1.8'/%3E%3C/svg%3E");
+}
+
+.icone-foto {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M3 7.5h4l1.6-2.6h6.8L17 7.5h4v12H3z'/%3E%3Ccircle cx='12' cy='13.2' r='3.6'/%3E%3C/svg%3E");
+}
+
+.icone-luz {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 9.5h8l-1.8 3.4V21H9.8v-8.1zM8 9.5V7.4h8v2.1M12 1.6v2.6M5.6 3.4l1.6 1.8M18.4 3.4l-1.6 1.8'/%3E%3C/svg%3E");
+}
+
+.icone-olho {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M1.8 12S5.6 5.4 12 5.4 22.2 12 22.2 12 18.4 18.6 12 18.6 1.8 12 1.8 12z'/%3E%3Ccircle cx='12' cy='12' r='3' fill='%23000'/%3E%3C/svg%3E");
+}
+
+.icone-diario {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M12 6.2C9.6 4.4 6.4 4 3 4.2v14.4c3.4-.2 6.6.2 9 2 2.4-1.8 5.6-2.2 9-2V4.2c-3.4-.2-6.6.2-9 2zM12 6.2v14.4'/%3E%3C/svg%3E");
+}
+
+.icone-pausa {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5.5' y='4' width='4.4' height='16' rx='1.2'/%3E%3Crect x='14.1' y='4' width='4.4' height='16' rx='1.2'/%3E%3C/svg%3E");
+}
+
+.icone-mao {
+  --desenho: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 12V4.6a1.7 1.7 0 013.4 0V11m0-1.2a1.6 1.6 0 013.2 0V12m0-.8a1.5 1.5 0 013 0v4.4c0 3.6-2.2 6-5.6 6-3 0-4.4-1.2-6-3.8L4.6 13.6a1.6 1.6 0 012.7-1.7L9 14'/%3E%3C/svg%3E");
+}
+
+/* Objetivo à esquerda, mensagens no alto, legendas embaixo entre os polegares. O meio da vista fica livre. */
 .modo-toque .hud-objetivo {
-  top: calc(env(safe-area-inset-top) + 8px);
-  left: calc(env(safe-area-inset-left) + 10px);
-  max-width: 36vw;
+  top: calc(var(--seg-cima) + 8px);
+  left: calc(var(--seg-esq) + 10px);
+  max-width: calc(34 * var(--vw));
   padding: 0.35rem 0.55rem;
   font-size: 0.74rem;
   line-height: 1.4;
 }
 
-.modo-toque .hud-mensagem,
-.modo-toque .hud-legenda {
-  top: calc(env(safe-area-inset-top) + 8px);
-  right: calc(env(safe-area-inset-right) + 24px + 98px * var(--escala, 1));
+.modo-toque .hud-mensagem {
+  top: calc(var(--seg-cima) + 8px);
+  right: calc(var(--seg-dir) + 30px + 144px * var(--escala, 1));
   bottom: auto;
-  left: calc(env(safe-area-inset-left) + 24px + 36vw);
+  left: calc(var(--seg-esq) + 24px + calc(34 * var(--vw)));
   width: auto;
   transform: none;
   padding: 0.25rem 0.6rem;
   border-radius: 0.4rem;
-  background: rgba(8, 6, 4, 0.45);
-  font-size: 0.95rem;
-  line-height: 1.35;
+  background: rgba(8, 6, 4, 0.5);
+  font-size: 0.92rem;
+  line-height: 1.32;
 }
 
 .modo-toque .hud-legenda {
-  top: calc(env(safe-area-inset-top) + 5.2rem);
-  font-size: 0.85rem;
-}
-
-@media (orientation: portrait) {
-  .modo-toque .hud-objetivo {
-    max-width: calc(100vw - 140px);
-  }
-
-  .modo-toque .hud-mensagem,
-  .modo-toque .hud-legenda {
-    top: 27%;
-    right: 4vw;
-    left: 4vw;
-  }
-
-  .modo-toque .hud-legenda {
-    top: 41%;
-  }
+  top: auto;
+  bottom: calc(var(--seg-baixo) + 10px);
+  left: calc(44 * var(--vw));
+  width: auto;
+  max-width: calc(26 * var(--vw));
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.3rem;
+  background: rgba(8, 6, 4, 0.5);
+  color: #efe3b0;
+  font-size: 0.78rem;
+  line-height: 1.3;
 }
 
 .modo-toque .hud-polaroid {
-  top: 8.5rem;
+  top: 7.4rem;
   right: auto;
   bottom: auto;
-  left: 3vw;
-  width: min(9rem, 24vw);
+  left: calc(4 * var(--vw));
+  width: min(8rem, calc(20 * var(--vw)));
 }
 
 .modo-toque .hud-mira {
-  inset: 14vh 22vw;
+  inset: calc(14 * var(--vh)) calc(22 * var(--vw));
 }
 
 .modo-toque .hud-folego {
-  bottom: 2vh;
+  bottom: 3px;
+}
+
+/* iPhone: recolher as barras do Safari com um arrastar para cima. */
+.arraste {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  place-content: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  background: rgba(6, 4, 3, 0.86);
+  text-align: center;
+  touch-action: pan-y;
+}
+
+.arraste[hidden] {
+  display: none;
+}
+
+.arraste strong {
+  font: italic 1.6rem var(--serifa);
+}
+
+.arraste-seta {
+  width: 3rem;
+  height: 4.6rem;
+  border: 2px solid var(--papel);
+  border-radius: 1.6rem;
+}
+
+.arraste-seta::after {
+  content: '';
+  display: block;
+  width: 0.9rem;
+  height: 0.9rem;
+  margin: 3.1rem auto 0;
+  border-radius: 50%;
+  background: var(--papel);
+  animation: arraste 1.3s ease-in-out infinite;
+}
+
+@keyframes arraste {
+  0% {
+    transform: none;
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-2.6rem);
+    opacity: 0;
+  }
 }
 
 /* Dedo não tem "passar o mouse": evita o realce que gruda depois do toque. */
@@ -994,122 +1113,144 @@ body {
 }
 
 /* Celular deitado: pouca altura. */
-@media (max-height: 520px) {
-  .tela {
-    padding-top: max(3vh, env(safe-area-inset-top));
-    padding-bottom: max(3vh, env(safe-area-inset-bottom));
-  }
+#palco.baixo .tela {
+  padding-top: max(calc(3 * var(--vh)), var(--seg-cima));
+  padding-bottom: max(calc(3 * var(--vh)), var(--seg-baixo));
+}
 
-  .quadro {
-    gap: 0.5rem;
-  }
+#palco.baixo .quadro {
+  gap: 0.5rem;
+}
 
-  .titulo {
-    font-size: clamp(1.8rem, 11vh, 3.2rem);
-  }
+#palco.baixo .titulo {
+  font-size: clamp(1.8rem, calc(11 * var(--vh)), 3.2rem);
+}
 
-  .botao {
-    padding-top: 0.2rem;
-    padding-bottom: 0.2rem;
-    font-size: 1rem;
-  }
+#palco.baixo .botao {
+  padding-top: 0.2rem;
+  padding-bottom: 0.2rem;
+  font-size: 1rem;
+}
 
-  .botao.destaque {
-    padding: 0.35rem 1.2rem;
-    font-size: 1.05rem;
-  }
+#palco.baixo .botao.destaque {
+  padding: 0.35rem 1.2rem;
+  font-size: 1.05rem;
+}
 
-  .nota {
-    font-size: 0.8rem;
-    line-height: 1.4;
-  }
+#palco.baixo .nota {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
 
-  /* Duas colunas, para todos os botões do menu caberem sem rolar. */
-  .principal .lista {
-    display: grid;
-    grid-template-columns: repeat(2, auto);
-    gap: 0.2rem 1.5rem;
-  }
+/* Duas colunas, para todos os botões do menu caberem sem rolar. */
+#palco.baixo .principal .lista {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  gap: 0.2rem 1.5rem;
+}
 
-  .principal .lista .destaque,
-  .principal .lista .nota {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
+#palco.baixo .principal .lista .destaque,
+#palco.baixo .principal .lista .nota {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
 
-  .tela .titulo.letreiro {
-    margin-top: 0.5rem;
-  }
+#palco.baixo .tela .titulo.letreiro {
+  margin-top: 0.5rem;
+}
 
-  .cartoes {
-    gap: 0.5rem;
-  }
+#palco.baixo .cartoes {
+  gap: 0.5rem;
+}
 
-  .cartao {
-    padding: 0.5rem 0.7rem;
-  }
+#palco.baixo .cartao {
+  padding: 0.5rem 0.7rem;
+}
 
-  .painel {
-    gap: 0.5rem;
-  }
+#palco.baixo .painel {
+  gap: 0.5rem;
+}
 
-  .painel .opcoes {
-    min-height: 0;
-    gap: 0.35rem;
-  }
+#palco.baixo .painel .opcoes {
+  min-height: 0;
+  gap: 0.35rem;
+}
 
-  .foto {
-    width: 7rem;
-  }
+#palco.baixo .foto {
+  width: 7rem;
 }
 
 /* Celular em pé. */
-@media (max-width: 640px) {
-  .tela {
-    padding-right: max(5vw, env(safe-area-inset-right));
-    padding-left: max(5vw, env(safe-area-inset-left));
-  }
+#palco.estreito .tela {
+  padding-right: max(calc(5 * var(--vw)), var(--seg-dir));
+  padding-left: max(calc(5 * var(--vw)), var(--seg-esq));
+}
 
-  .quadro {
-    width: 100%;
-  }
+#palco.estreito .quadro {
+  width: 100%;
+}
 
-  .duas-colunas {
-    grid-template-columns: minmax(0, 1fr);
-  }
+#palco.estreito .duas-colunas {
+  grid-template-columns: minmax(0, 1fr);
+}
 
-  .opcoes,
-  .cartoes {
-    width: 100%;
-  }
+#palco.estreito .opcoes,
+#palco.estreito .cartoes {
+  width: 100%;
+}
 
-  .opcao {
-    gap: 0.6rem;
-  }
+#palco.estreito .opcao {
+  gap: 0.6rem;
+}
 
-  .opcao > span {
-    min-width: 0;
-  }
+#palco.estreito .opcao > span {
+  min-width: 0;
+}
 
-  .opcao input[type='range'] {
-    width: 8rem;
-  }
+#palco.estreito .opcao input[type='range'] {
+  width: 8rem;
+}
 
-  .fileira {
-    gap: 0.4rem 1rem;
-  }
+#palco.estreito .fileira {
+  gap: 0.4rem 1rem;
+}
 
-  .hud-mensagem,
-  .hud-legenda {
-    width: 92vw;
-  }
+#palco.estreito .hud-mensagem,
+#palco.estreito .hud-legenda {
+  width: calc(92 * var(--vw));
 }
 
 /* Em pé, o fundo escuro vem de cima para baixo (o desenho é de lado, não cabe). */
-@media (max-width: 640px) {
-  .tela.menu {
-    background:
-      repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px),
-      linear-gradient(180deg, rgba(5, 1, 8, 0.94) 0%, rgba(8, 2, 10, 0.8) 55%, rgba(8, 2, 10, 0.3) 100%);
-  }
+#palco.estreito .tela.menu {
+  background:
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(5, 1, 8, 0.94) 0%, rgba(8, 2, 10, 0.8) 55%, rgba(8, 2, 10, 0.3) 100%);
+}
+
+.passos {
+  padding-left: 1.4rem;
+}
+
+.passos li {
+  margin-bottom: 0.6rem;
+}
+
+/* O dia do andar: período e quanto falta. */
+.hud-hora {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.2rem;
+  margin-bottom: 0.15rem;
+  color: var(--papel);
+}
+
+.hud-hora-falta {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.hud-hora.pouco {
+  margin: -0.2rem -0.3rem 0.3rem;
+  padding: 0.1rem 0.3rem;
+  background: rgba(150, 16, 26, 0.85);
 }

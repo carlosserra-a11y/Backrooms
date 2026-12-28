@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { dist, type Vec2 } from '../../core/math';
 import { azulejo, METROS_DO_AZULEJO } from '../../render/azulejo';
 import { desgastar, iluminarPorMapa } from '../../render/desgaste';
+import { LUZ_DA_HORA } from '../../render/hora';
 import { criarMapaDeLuz } from '../../render/fluorescente';
 import { criarFolha } from '../../render/folha';
 import { fosco } from '../../render/malhas';
@@ -297,7 +298,9 @@ export function* criarArquitetura() {
     CHAPAS.forEach((k, i) => chapas.setColorAt(i, tinta.setRGB(1.45, 1.4, 1.26).multiplyScalar(0.05 + brilhos[k]!)));
     globos.instanceColor!.needsUpdate = chapas.instanceColor!.needsUpdate = true;
     const ceu = brilhos[13]! / 1.35;
-    pintura.color.setScalar(0.06 + 0.86 * ceu);
+    const tom = LUZ_DA_HORA.tomDaHora.value;
+    for (const m of fora.malhas) (m.material as THREE.MeshBasicMaterial).color.setRGB(tom.x * tom.x, tom.y * tom.y, tom.z * tom.z);
+    pintura.color.setRGB(tom.x ** 3, tom.y ** 3, tom.z ** 2.6).multiplyScalar(0.06 + 0.86 * ceu);
     espelho.brilho.value = 0.06 + 0.94 * ceu;
     gas.color.set('#4fe0d2').multiplyScalar(0.15 + 1.1 * ceu);
   }

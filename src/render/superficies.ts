@@ -23,7 +23,7 @@ type Pintor = (p: Ponto, u: number, v: number, i: number) => void;
 interface Receita {
   tam: number;
   relevo: number;
-  preparar(tam: number): Generator<void, Pintor>;
+  preparar(tam: number): Generator<undefined, Pintor>;
 }
 
 const cinza = (p: Ponto, tom: number): void => {
@@ -321,7 +321,7 @@ interface Mapas {
 }
 const prontas = new Map<Nome, Mapas>();
 /** Superfícies começadas em segundo plano e ainda não terminadas. */
-const noForno = new Map<Nome, Generator<void, void>>();
+const noForno = new Map<Nome, Generator<undefined, void>>();
 const LINHAS_POR_FATIA = 16;
 
 /** A placa de vídeo guarda uma cópia só; `descartarCena` não pode jogá-la fora. */
@@ -330,7 +330,7 @@ function dividir<T extends THREE.Texture>(t: T): T {
   return t;
 }
 
-function* assar(nome: Nome): Generator<void, void> {
+function* assar(nome: Nome): Generator<undefined, void> {
   const { tam, relevo, preparar } = RECEITAS[nome];
   const pintar = yield* preparar(tam);
   const total = tam * tam;
@@ -361,7 +361,7 @@ function* assar(nome: Nome): Generator<void, void> {
 }
 
 /** Calcula uma superfície em fatias curtas. Pronta ou já começada, continua de onde parou. */
-export function* assarAosPoucos(nome: Nome): Generator<void, void> {
+export function* assarAosPoucos(nome: Nome): Generator<undefined, void> {
   if (prontas.has(nome)) return;
   let forno = noForno.get(nome);
   if (!forno) noForno.set(nome, (forno = assar(nome)));

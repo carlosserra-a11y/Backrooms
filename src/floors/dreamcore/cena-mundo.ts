@@ -8,6 +8,7 @@ import { acabado } from '../../render/superficies';
 import { placaPare } from '../../render/texturas';
 import { achatar } from '../salazero/cena';
 import { criarCeu, type EstadoDoCeu } from './cena-ceu';
+import { criarSonho } from './cena-sonho';
 import { criarVegetacao } from './cena-vegetacao';
 import { CAMINHOS, PONTOS, colinasDoAndar1 } from './layout';
 
@@ -151,15 +152,18 @@ export function* criarMundo() {
   yield;
   const rosa = terraBatida();
   yield;
-  const ceu = criarCeu();
+  const ceu = yield* criarCeu();
   yield;
   const planta = yield* criarVegetacao();
+  yield;
+  const sonho = criarSonho();
   yield;
   grupo.add(
     ceu.grupo,
     chao,
     colinas(),
     planta.grupo,
+    sonho.grupo,
     ...CAMINHOS.map(({ largura, pontos }) => fita(pontos.map(([x, z]) => [x, z]), largura * 1.3, rosa)),
     cerca(),
     placaEEscada(),
@@ -167,9 +171,11 @@ export function* criarMundo() {
   return {
     grupo,
     reflexo: ceu.reflexo,
+    luz: ceu.luz,
     atualizar(dt: number, tempo: number, camera: THREE.Camera, estado: EstadoDoCeu): void {
       planta.atualizar(tempo, camera);
       ceu.atualizar(dt, tempo, camera, estado);
+      sonho.atualizar(dt, tempo, camera, ceu.luz.noite, ceu.luz.astro);
     },
   };
 }

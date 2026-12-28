@@ -33,6 +33,8 @@ export interface ContextoEntidade {
   protegido: boolean;
   isca: Isca | null;
   fatorVelocidade: number;
+  /** Vê e ouve mais longe (1 = normal). */
+  faro?: number;
   /** Do lado de fora da porta atrás da qual o jogador se escondeu. */
   batida?: Vec2 | null;
   /** Lugares onde ela não pode surgir nem escolher como destino. */
@@ -62,7 +64,8 @@ function perceber(e: Entidade, ctx: ContextoEntidade): { vendo: boolean; ouvindo
   if (ctx.protegido) return { vendo: false, ouvindo: false };
   const j = ctx.jogador;
   const d = dist(e.pos, j.pos);
-  const alcance = j.agachado ? ENTIDADE.visaoAgachado : ENTIDADE.visao;
+  const faro = ctx.faro ?? 1;
+  const alcance = (j.agachado ? ENTIDADE.visaoAgachado : ENTIDADE.visao) * faro;
   const angulo = Math.abs(diferencaAngular(yawPara(e.pos, j.pos), e.yaw));
   const vendo =
     d <= alcance &&
@@ -71,7 +74,7 @@ function perceber(e: Entidade, ctx: ContextoEntidade): { vendo: boolean; ouvindo
   // Casa fechada abafa o som. Sem isto ela "ouve", não acha caminho e trava na porta.
   const ouvindo =
     !ctx.proibido?.(j.pos) &&
-    ((j.correndo && d < ENTIDADE.ouveCorrendo) || (j.movendo && !j.agachado && d < ENTIDADE.ouveAndando));
+    ((j.correndo && d < ENTIDADE.ouveCorrendo * faro) || (j.movendo && !j.agachado && d < ENTIDADE.ouveAndando * faro));
   return { vendo, ouvindo };
 }
 
