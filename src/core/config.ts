@@ -18,14 +18,31 @@ export const JOGADOR = {
   degrau: 0.5,
   /** Não despenca andando de uma beirada mais alta que isto: para cair é preciso pular. */
   beirada: 0.9,
+  /** Arranque e freada, em m/s²: o corpo tem peso, mas responde na hora. No ar, quase só o embalo manda. */
+  arranque: 26,
+  freada: 20,
+  arranqueNoAr: 11,
+  /** Ainda pula logo depois de sair da beirada, e um pulo pedido um instante antes de pousar vale. */
+  tolerancia: 0.11,
+  antecipa: 0.14,
+  /** Passa por cima do que estiver a esta distância do peito, até esta altura e este comprimento. */
+  transpoe: { longe: 0.75, altura: 1.3, comprimento: 2.4 },
   pitchMaximo: (85 * Math.PI) / 180,
 } as const;
 
 export const ENTIDADE = {
   raio: 0.35,
-  rondar: 1.5,
+  rondar: 1.6,
   isca: 2,
-  perseguir: 3.2,
+  perseguir: 3.45,
+  /** Quanto o corpo gira por segundo, em radianos: caçando e rondando. */
+  giro: { caca: 7.5, ronda: 3.6 },
+  /** Vendo você correr, mira onde você vai estar daqui a tantos segundos. */
+  antecipa: 0.45,
+  /** Perdeu você de vista: vasculha tantos cantos em volta de onde te viu por último. */
+  procura: { cantos: 3, raio: 7 },
+  /** O bote: para e se encolhe (o aviso), dispara em linha reta e depois perde o fôlego. */
+  investida: { de: 2.4, ate: 4.6, aviso: 0.5, dispara: 0.55, cansada: 1, ritmo: 6.4, pausa: 9 },
   visao: 18,
   visaoAgachado: 9,
   meioAngulo: 1.75,

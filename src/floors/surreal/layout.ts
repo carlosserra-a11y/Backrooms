@@ -34,12 +34,12 @@ export function comodoDe(p: Vec2): NomeDoComodo | null {
   }
   return null;
 }
-export interface Vao { em: number; largura: number; base: number; topo: number; janela: boolean }
+export interface Vao { em: number; largura: number; base: number; topo: number; janela: boolean; /** Sem vidro: dá para passar por ela. */ aberta?: boolean }
 export interface Parede { eixo: 'x' | 'z'; plano: number; de: number; ate: number; a: NomeDoComodo | null; b: NomeDoComodo | null; vaos: readonly Vao[] }
 const janela = (em: number, largura = 1.5): Vao => ({ em, largura, base: 0.95, topo: 2.4, janela: true });
 const passagem = (em: number, largura = 1.8, topo = 2.4): Vao => ({ em, largura, base: 0, topo, janela: false });
 export const PAREDES: readonly Parede[] = [
-  { eixo: 'x', plano: -10, de: -6, ate: 6, a: 'sala', b: null, vaos: [janela(-3.6), passagem(0), janela(3.6)] },
+  { eixo: 'x', plano: -10, de: -6, ate: 6, a: 'sala', b: null, vaos: [{ ...janela(-3.6), aberta: true }, passagem(0), { ...janela(3.6), aberta: true }] },
   { eixo: 'x', plano: -19, de: -6, ate: 0, a: null, b: 'olhos', vaos: [] },
   { eixo: 'x', plano: -19, de: 0, ate: 6, a: null, b: 'nuvens', vaos: [passagem(3)] },
   { eixo: 'z', plano: -6, de: -14, ate: -10, a: null, b: 'sala', vaos: [janela(-12)] },
@@ -143,7 +143,14 @@ export const CAIXAS_FIXAS: readonly Caixa[] = [
   ...PAREDES_DOS_FUNDOS,
 ];
 
+export const JANELAS_ABERTAS: readonly Caixa[] = PAREDES.flatMap(({ eixo, plano, vaos }) =>
+  vaos.filter((x) => x.aberta).map(({ em, largura, base }) => {
+    const [a, b, g] = [em - largura / 2, em + largura / 2, GROSSURA / 2];
+    return eixo === 'x' ? caixa(a, plano - g, b, plano + g, base) : caixa(plano - g, a, plano + g, b, base);
+  }));
+
 export const PLANTA: Planta = {
+  pulaveis: [...JANELAS_ABERTAS, emVolta(PONTOS.telefone, 0.32, 0.75, 0.42)],
   limites: LIMITES,
   fixas: CAIXAS_FIXAS,
   // Ele é mais alto que as portas: a casa inteira o barra.

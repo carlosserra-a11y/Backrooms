@@ -150,6 +150,8 @@ const moveis: Caixa[] = [
 const fundos: Caixa[] = [
   caixa(194.7, -4.3, 205.3, -4), caixa(194.7, 4, 205.3, 4.3), caixa(194.7, -4, 195, 4), caixa(205, -4, 205.3, 4),
 ];
+/** A mesa da festa, a do telefone e as pilhas baixas. */
+export const PULAVEIS: readonly Caixa[] = moveis.filter((c) => c.altura <= 1.3);
 /** O que barra o jogador e a visão. */
 export const CAIXAS_FIXAS: readonly Caixa[] = [...faixas('#', 6), ...moveis, ...fundos];
 const C = CASTELO;

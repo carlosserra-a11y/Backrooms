@@ -58,6 +58,8 @@ export interface FaseSim {
   interagir(): Evento[];
   mirar(yaw: number, pitch: number): void;
   caixas(): readonly Caixa[];
+  /** O que se transpõe com o pulo: janelas abertas, muretas e móveis baixos. A entidade tem de dar a volta. */
+  readonly pulaveis?: readonly Caixa[];
   esconderijos?(): readonly Esconderijo[];
   fresta?: Fresta | null;
   /** Altura do chão num ponto, para andares que descem abaixo de zero. */

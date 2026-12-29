@@ -10,7 +10,7 @@ import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador }
 import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Objetivo, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar5, type Interativo } from './acoes';
 import { lerEstado5, TOTAL_DE_BALOES, type EstadoAndar5 } from './estado';
-import { CAIXAS_DELE, CAIXAS_FIXAS, chaoEm, LIMITES, LUGARES, naPiscina, PONTOS, quadrados, RAIO_DA_COLUNA, RAIO_DA_TORRE, tetoEm, zonaDe } from './layout';
+import { CAIXAS_DELE, CAIXAS_FIXAS, chaoEm, LIMITES, LUGARES, naPiscina, PONTOS, PULAVEIS, quadrados, RAIO_DA_COLUNA, RAIO_DA_TORRE, tetoEm, zonaDe } from './layout';
 import { nomeDaCor, objetivo5, ordemEscrita, PISTAS_5, TEXTOS_5 } from './textos';
 
 /** As bolinhas seguram os dois do mesmo jeito. */
@@ -110,6 +110,7 @@ export class Andar5 implements AndarSim {
   }
 
   caixas(): readonly Caixa[] { return CAIXAS_FIXAS; }
+  readonly pulaveis = PULAVEIS;
   chaoEm(p: Vec2): number { return chaoEm(p); }
   tetoEm(p: Vec2): number { return tetoEm(p) - 0.3; }
   mirar(yaw: number, pitch: number): void { this.jogador = mirarJogador(this.jogador, yaw, pitch); }
@@ -120,7 +121,7 @@ export class Andar5 implements AndarSim {
     if (!this.avisou) eventos.push({ tipo: 'mensagem', texto: this.resolvido ? TEXTOS_5.venceu : this.estado.estourados ? TEXTOS_5.volta : TEXTOS_5.chegada });
     this.avisou = true;
     const nasBolinhas = this.jogador.altura < -0.3;
-    this.jogador = passoJogador(this.jogador, intencao, dt, CAIXAS_FIXAS, this.medo, { chao: chaoEm, ritmo: nasBolinhas ? NAS_BOLINHAS : 1 });
+    this.jogador = passoJogador(this.jogador, intencao, dt, CAIXAS_FIXAS, this.medo, { chao: chaoEm, ritmo: nasBolinhas ? NAS_BOLINHAS : 1, pulaveis: PULAVEIS });
     if (this.jogador.altura < -0.3 && !nasBolinhas) eventos.push({ tipo: 'som', nome: 'bolinhas' });
     if (this.escondido && !this.avisouToca) {
       this.avisouToca = true;

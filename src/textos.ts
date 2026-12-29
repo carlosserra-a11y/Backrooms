@@ -90,6 +90,8 @@ export const TEXTOS = {
     `Desenhos (${desenhos} de ${casas}) e recados (${recados} de ${total})`,
   semAchados: 'Nada ainda. Há um desenho em cada casa e recados pelas paredes.',
   todosDesenhos: 'Você lembra agora: a casa acesa era a sua.',
+  legendaBote: 'ele se encolhe para dar o bote',
+  avisoBote: 'Ele se encolheu: vai dar o bote. Corra para o LADO, não para trás.',
   legendaOfegante: 'sua respiração está ofegante',
   legendaSurgiu: 'três batidas leves, muito longe',
   legendaEstrondo: 'a porta bate com força',

@@ -10,7 +10,7 @@ import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador }
 import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Objetivo, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar4, type Interativo } from './acoes';
 import { ehLadoNovo, lerEstado4, TOTAL_DE_FOTOS, type EstadoAndar4 } from './estado';
-import { CAIXAS_DELE, CAIXAS_FIXAS, chaoEm, LIMITES, PONTOS, quadrados, RAIO_DO_PILAR, tetoEm } from './layout';
+import { CAIXAS_DELE, CAIXAS_FIXAS, chaoEm, LIMITES, PONTOS, PULAVEIS, quadrados, RAIO_DO_PILAR, tetoEm } from './layout';
 import { estaPreso, estaVisto, passoPassageiro, type Olhar } from './passageiro';
 import { nomeDoLado, objetivo4, PISTAS_4, TEXTOS_4, type Leitura } from './textos';
 
@@ -106,6 +106,7 @@ export class Andar4 implements AndarSim {
     this.entidade = { ...this.entidade, modo: 'vencida', alvo: null, caminho: [] };
     this.falhando = this.visto = this.vendo = false;
   }
+  readonly pulaveis = PULAVEIS;
   chaoEm(p: Vec2): number { return chaoEm(p); }
   tetoEm(p: Vec2): number { return tetoEm(p) - 0.3; }
   mirar(yaw: number, pitch: number): void { this.jogador = mirarJogador(this.jogador, yaw, pitch); }
@@ -120,7 +121,7 @@ export class Andar4 implements AndarSim {
     this.pendentes = [];
     if (!this.avisou) eventos.push({ tipo: 'mensagem', texto: this.resolvido ? TEXTOS_4.venceu : this.estado.lados.length ? TEXTOS_4.volta : TEXTOS_4.chegada });
     this.avisou = true;
-    this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo, { chao: chaoEm });
+    this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo, { chao: chaoEm, pulaveis: PULAVEIS });
     this.graca = Math.max(0, this.graca - dt);
     if (!this.resolvido && this.entidade.modo === 'ausente' && (this.surgeEm -= dt) <= 0) this.surgir(eventos);
     this.cuidarDaLuz(dt, eventos);

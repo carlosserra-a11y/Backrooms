@@ -7,6 +7,9 @@ import { TEXTOS } from '../textos';
 export function criarSensacoes(efeitos: Efeitos) {
   let passo = 0;
   let voava = false;
+  let atravessava = false;
+  let investia = false;
+  let avisos = 0;
   let coracao = 0;
   let folego = 0;
   let presenca = 0;
@@ -20,6 +23,8 @@ export function criarSensacoes(efeitos: Efeitos) {
     avisoFolego -= dt;
     const j = sim.jogador;
     if (j.noAr && !voava && j.subindo > 0) efeitos.pulo();
+    if (j.travessia && !atravessava) efeitos.travessia();
+    atravessava = j.travessia !== null;
     if (!j.noAr && voava) efeitos.pouso(sim.naAgua === true);
     voava = j.noAr;
     passo = j.movendo && !j.noAr ? passo + dt * j.velocidade : 0;
@@ -42,6 +47,13 @@ export function criarSensacoes(efeitos: Efeitos) {
         avisoFolego = 10;
       }
     }
+    const investe = ehAndar(sim) && sim.entidade.investida > 0;
+    if (investe && !investia) {
+      efeitos.investida(sim.entidade.pos);
+      eventos.push({ tipo: 'legenda', texto: TEXTOS.legendaBote, pos: sim.entidade.pos });
+      if (avisos++ === 0) eventos.push({ tipo: 'mensagem', texto: TEXTOS.avisoBote });
+    }
+    investia = investe;
     presenca -= dt;
     if (!ehAndar(sim) || presenca > 0 || sim.resolvido || sim.entidade.modo === 'ausente') return eventos;
     presenca = sim.entidade.modo === 'perseguindo' ? 1.8 : sim.assinatura.pausa;

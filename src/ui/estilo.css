@@ -631,7 +631,8 @@ body {
 }
 
 /* O nome do jogo: papel de parede amarelo com chevron, sob uma fluorescente. */
-.tela .titulo.letreiro {
+.tela .titulo.letreiro,
+.abertura .titulo.letreiro {
   position: relative;
   margin-top: 0.9rem;
   padding: 0.12em 0.06em 0.06em 0;

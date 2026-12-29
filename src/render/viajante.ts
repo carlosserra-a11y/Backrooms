@@ -168,6 +168,7 @@ export function passageiro(): Viajante {
   return encarnado<Viajante>({
     grupo,
     rosto: mira,
+    cabeca,
     escancarar: () => void (vazio = 0),
     esvaziar: (quanto) => void (vazio = quanto),
     animar(tempo, agitacao) {

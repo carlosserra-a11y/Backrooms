@@ -141,8 +141,10 @@ Itens novos, ainda sem conferir.
 - [ ] O traje não tem logotipo, sigla nem nome.
 
 ## Abertura e travadas
-- [x] O jogo abre direto no menu, e o som começa no primeiro clique ou tecla, uma vez só.
-- [ ] O aviso de fotossensibilidade aparece no rodapé do menu, também no celular.
+- [x] A abertura aparece antes do menu, e o som começa no primeiro clique ou tecla, uma vez só.
+- [x] O aviso de fotossensibilidade aparece na abertura, também no celular.
+- [x] A espera entre andares mostra a foto da fase, nunca tela preta nem branca.
+- [ ] As fotos de `public/andares/` mostram o visual atual de cada fase.
 - [ ] Quem jogava com o nome antigo encontra os três arquivos de save intactos.
 - [x] Vencer o andar 1 leva direto ao andar 2, sem passar pelo menu e com o save certo.
 - [x] Atravessar a porta da Sala Zero e a do fim do andar 1 não congela a imagem.

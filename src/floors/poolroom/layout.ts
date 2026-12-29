@@ -191,6 +191,7 @@ const fundos: Caixa[] = [
 ];
 
 export const CAIXAS_FIXAS: readonly Caixa[] = [...paredes, ...pilares, ...NA_AGUA, ...COLUNA, ...BEIRAS_DO_TUNEL, ...SOLTOS, ...fundos];
+export const PULAVEIS: readonly Caixa[] = [VESTIARIO.banco];
 /** O tanque cheio: ninguém entra. Baixo, para não tapar a visão. */
 export const TANQUE: readonly Caixa[] = faixas((letra) => letra === 'T', 0.1);
 

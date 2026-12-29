@@ -70,7 +70,7 @@ Cada andar dura no máximo **15 minutos**: 5 de manhã, 5 de tarde e 5 de noite.
 - A hora é salva junto com o andar. Com o chefe vencido, o relógio para. Pausa também para o relógio. Regras em `src/core/dia.ts`.
 
 ### 4.4 Vencer
-Completado o ritual, a entidade se desfaz, a música fica calma e a porta de saída se abre. Atravessá-la salva o andar como concluído e **leva direto ao próximo**, sem voltar ao menu. Só o último andar pronto termina em uma tela de fim. Andares concluídos podem ser rejogados em "Escolher andar".
+Completado o ritual, a entidade se desfaz, a música fica calma e a porta de saída se abre. Atravessá-la salva o andar como concluído e **leva direto ao próximo**, sem voltar ao menu. Só o último andar pronto termina em uma tela de fim. Andares concluídos podem ser rejogados em **Fases**. O jogo mostra o tempo do andar e guarda o **recorde** de cada um.
 
 ## 5. Sistema de tensão (o coração do jogo)
 
@@ -90,7 +90,14 @@ Um único valor, `medo`, de 0 a 1, controla música, câmera, respiração e tel
 
 Cada entidade tem uma **assinatura de som 3D** própria, ouvida antes de ser vista, para o jogador saber de onde ela vem.
 
-Referência de velocidade: jogador anda a 2,5 m/s e corre a 4,5 m/s (com fôlego de 6 s); a entidade ronda a 1,5 m/s e persegue a 3,2 m/s. Correndo dá para abrir distância, e a entidade desiste depois de 5 s sem ver nem ouvir o jogador. Onde o chão atrasa o jogador (água, bolinhas), atrasa a entidade na mesma proporção.
+Referência de velocidade: jogador anda a 2,5 m/s e corre a 4,5 m/s (com fôlego de 6 s); a entidade ronda a 1,6 m/s e persegue a 3,45 m/s (na dificuldade Normal). Correndo dá para abrir distância, e a entidade desiste depois de 5 s sem ver nem ouvir o jogador. Onde o chão atrasa o jogador (água, bolinhas), atrasa a entidade na mesma proporção.
+
+### 4.5 Como o chefe caça
+- **Encara:** a cabeça acompanha quem joga; o corpo gira com peso, sem virar num estalo.
+- **Corta caminho:** mira um pouco à frente de quem corre, não onde a pessoa está.
+- **Procura:** ao perder você de vista, revista até 3 cantos por perto antes de desistir.
+- **Bote (andares com perseguição comum):** entre 2,4 m e 4,6 m ele se encolhe por 0,5 s, com som e legenda, e se atira por 0,55 s. Depois fica 1 s cansado e só repete após 9 s. Sair para o lado no aviso sempre salva.
+- **Dificuldade** (Opções > Jogo, vale na hora): **Tranquilo**, **Normal** e **Pesadelo** mudam velocidade, visão, ouvido e bote. O reforço do fim do dia somado à dificuldade tem teto, para todo andar continuar vencível.
 
 ## 6. Música e som
 
@@ -98,7 +105,7 @@ Referência de velocidade: jogador anda a 2,5 m/s e corre a 4,5 m/s (com fôlego
 - Gere a música por código (Web Audio: osciladores, filtros, eco, desafinação lenta) ou use faixas com licença CC0 que eu aprovar. Nunca use música com direitos autorais.
 - Sons de ambiente por andar, passos que mudam com o piso, eco por tamanho da sala, abafamento atrás de paredes.
 - Volumes separados: geral, música, efeitos, voz.
-- O jogo abre direto no menu. O áudio só começa no **primeiro clique ou tecla** (regra dos navegadores), sem tela pedindo isso.
+- O áudio só começa no **primeiro clique ou tecla** (regra dos navegadores): é o toque que sai da abertura.
 
 ## 7. Os andares
 
@@ -225,7 +232,7 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **Ficar:** vencer sem todas. Você passa a ser o novo Porteiro e o jogo volta à Sala Zero.
 - **Secreto:** fotografar o Olho nos 11 andares.
 
-Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenhum final apaga o progresso.
+Lembranças e fotos perdidas podem ser buscadas depois em **Fases**. Nenhum final apaga o progresso.
 
 ## 8. Personagem e câmeras
 
@@ -242,8 +249,8 @@ Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenh
 |---|---|---|
 | Andar | W A S D | Analógico esquerdo |
 | Olhar | Mouse | Analógico direito |
-| Correr | Shift | L3 |
-| Pular | Espaço | X |
+| Correr | Shift | L3 (até soltar o analógico) ou RB |
+| Pular, atravessar janela | Espaço | X |
 | Agachar | C | B |
 | Interagir | E | A |
 | Luz da câmera | F (ou mirar) | Y |
@@ -253,6 +260,12 @@ Lembranças e fotos perdidas podem ser buscadas depois em "Escolher andar". Nenh
 | Pausa | Esc | Start |
 
 Use `event.code` (funciona em ABNT2 e outros teclados). Não use Ctrl para agachar (Ctrl+W fecha a aba). Teclas remapeáveis.
+
+### 8.0 Movimento
+- **Peso:** o corpo arranca e freia em cerca de um décimo de segundo, inclina na partida e na curva, e a visão abre um pouco na corrida.
+- **Pulo que perdoa:** vale até 0,11 s depois de sair da beirada e pode ser apertado 0,14 s antes de tocar o chão.
+- **Atravessar:** diante de janela aberta, balcão ou móvel baixo (até 1,3 m), a tela mostra "[Espaço] Pular a janela" ou "Passar por cima", e o personagem apoia a mão e passa. Só funciona se houver chão livre do outro lado. Cada andar lista o que é pulável em `pulaveis`. No celular o botão de pular acende.
+- **Controle de videogame:** no jogo e nos menus (direcional ou analógico anda pelos botões, A confirma, B volta). Desligar no meio do jogo pausa. Código em `src/core/controle.ts`.
 
 ### 8.1 Celular (toque)
 - **Detecção:** liga sozinho em aparelho cujo ponteiro principal é o dedo (`pointer: coarse`); em Opções > Controles dá para forçar "Sempre" ou "Nunca". `?toque=1` no endereço força, para testar no computador.
@@ -308,13 +321,16 @@ Cooperativo, cada um no seu aparelho (celular ou computador). Um cria a sala e r
 ## 11. Menus, conforto e segurança
 
 - **Bote na captura:** o chefe encosta o rosto na câmera por cerca de 1 s antes de tudo escurecer. Some com a opção de sustos desligada; não treme com "reduzir flashes".
-- **Entrada:** o jogo abre **direto no menu**, sem tela da porta antes. Ao fundo, a vila de noite: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
+- **Abertura:** o nome do jogo sob uma lâmpada que acende, o aviso de fotossensibilidade e "Aperte qualquer tecla" ("Toque para entrar"). Qualquer tecla, toque ou botão entra; convite de dupla pula direto. Ao fundo, a vila de noite: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
 - **Personagem:** tela para escolher a cor do traje ou a aparência de um chefe já vencido, com o boneco à vista.
 - **Galeria:** mostra o seu personagem e as 11 entidades em 3D, se mexendo.
-- Menu: Continuar, Jogar, Jogar em dupla, Escolher andar (liberados), Personagem, Galeria, Opções, Créditos.
+- **Menu:** o cartão **Continuar** mostra a foto da fase, o nome, o que falta, o tempo jogado e sete degraus (um por andar). Abaixo: Jogar, Fases, Jogar em dupla, Personagem, Galeria, Opções, Créditos.
+- **Fases:** um cartão por andar, com foto, frase, situação (vencida, continuar, em breve) e recorde.
+- **Espera entre andares:** foto da próxima fase, nome e uma dica, nunca tela preta. Ao chegar, o nome do andar aparece por alguns segundos.
+- **Fotos das fases:** tiradas do próprio jogo, em `public/andares/`. Mudou o visual de um andar, refaça a foto.
 - **Antes de entrar:** escolher a visão (1ª ou 3ª pessoa, gravada nas opções) e um dos **3 arquivos de save**, com andar, luzes, desenhos e tempo jogado. Apagar pede confirmação.
-- Configurações em abas: Vídeo (qualidade, nitidez, trava de 30 quadros, visão, campo de visão, tela cheia), Áudio, Controles (botões na tela, tamanho e lugar dos botões, sensibilidade do dedo e do mouse) e Conforto.
-- **Aviso de fotossensibilidade** no rodapé do menu e opção **Reduzir flashes e distorção**.
+- **Opções** em cinco abas, cada item com uma linha de explicação: Jogo (dificuldade, visão, sustos), Vídeo (qualidade, nitidez, trava de 30 quadros, campo de visão), Áudio, Controles (botões na tela, tamanho e lugar deles, sensibilidade do dedo e do mouse) e Conforto. "Voltar esta aba ao padrão" e "Tela cheia" ficam embaixo.
+- **Aviso de fotossensibilidade** na abertura e opção **Reduzir flashes e distorção**.
 - Opções de conforto: tremor de câmera, balanço de cabeça, efeitos psicodélicos (0 a 100%), sensibilidade, inverter Y, campo de visão.
 - Legendas para falas e sons importantes, com a direção ("respiração à esquerda").
 - Nenhum enigma depende só de cor ou só de som.
@@ -328,12 +344,14 @@ Em qualquer ambiente, a cada 14 a 30 s mais ou menos, uma silhueta aparece por p
 
 Quem espia mostra a maior parte do rosto, e as portas usadas ficam a no máximo 24 m, para dar para ver. Os lentos duram de 5 a 9 s e se recolhem depressa se você chega a menos de 5 m. No andar 2 eles só usam os pilares.
 
-O vulto nunca ataca, não colide, não muda o jogo, não surge durante perseguição e pode ser desligado em Opções > Conforto. As portas que ele abre são só imagem: não mudam a porta de verdade. A animação do menu também para com "Reduzir flashes".
+O vulto nunca ataca, não colide, não muda o jogo, não surge durante perseguição e pode ser desligado em Opções > Jogo. As portas que ele abre são só imagem: não mudam a porta de verdade. A animação do menu também para com "Reduzir flashes".
 
 ## 12. Tecnologia
 
 - **TypeScript + Vite + Three.js** (WebGL2)
-- Colisão própria no plano do chão (círculo contra caixas), em passo fixo. Sem motor de física: o jogo não tem pulo nem queda.
+- Colisão própria no plano do chão (círculo contra caixas), em passo fixo. Sem motor de física: pulo, queda e travessia são contas próprias em `src/player/jogador.ts`.
+- **Imagem:** `src/render/revelacao.ts` faz cena → brilho das lâmpadas → sombra de contato → cor de filme → medo. A resolução cai aos poucos antes de baixar de nível, e volta se sobrar folga. As sombras são refeitas a cada dois quadros.
+- **Superfícies:** `src/render/detalhe.ts` dá às paredes grão de perto e manchas grandes que não se repetem.
 - Caminho das entidades por grade + A* com suavização.
 - Efeitos de tela com o `EffectComposer` do próprio Three.js (bloom + um shader do medo), com MSAA 4x.
 - Cenário fixo juntado em poucas malhas por acabamento (`src/render/obra.ts`); céu e olhos desenhados por shader.

@@ -182,6 +182,8 @@ export function vizinho(): Modelo {
 
   // A casa: oca, de tábua velha, com o telhado afundado.
   const [parede, beiral, breu] = [fosco('#6f655b', { roughness: 1 }), fosco('#260b10', { roughness: 0.9, flatShading: true }), fosco('#050305', { roughness: 1 })];
+  const folhaDaPorta = fosco('#3d1218', { roughness: 0.7 });
+  for (const m of [parede, beiral, folhaDaPorta]) m.userData.tabua = true;
   const casa = new THREE.Group();
   casa.add(
     bloco(0.62, 0.03, 0.54, parede, 0, -0.24, 0),
@@ -202,7 +204,7 @@ export function vizinho(): Modelo {
   const teto = cone(0.55, 0.36, beiral, 0.02, 0.49, 0, 4);
   teto.rotation.set(0.05, Math.PI / 4, -0.12);
   casa.add(teto);
-  const portinha = bloco(0.36, 0.48, 0.028, fosco('#3d1218', { roughness: 0.7 }), 0.18, 0, 0);
+  const portinha = bloco(0.36, 0.48, 0.028, folhaDaPorta, 0.18, 0, 0);
   const porta = grupoEm(-0.18, 0.01, -0.255, fundir(grupoEm(0, 0, 0, portinha, bloco(0.24, 0.15, 0.01, breu, 0.18, 0.11, -0.016), bloco(0.24, 0.15, 0.01, breu, 0.18, -0.12, -0.016), esfera(0.016, marfim, 0.32, 0, -0.03))));
 
   const cara = esculpirRosto({ medidas: [0.15, 0.205, 0.17], pele: '#a58c80', boca: 0.35, tipo: 'sorriso' });
@@ -223,6 +225,7 @@ export function vizinho(): Modelo {
   return encarnado<Modelo>({
     grupo,
     rosto,
+    cabeca,
     animar(tempo, agitacao) {
       const dt = Math.min(0.1, Math.max(0, tempo - antes));
       antes = tempo;
@@ -340,6 +343,7 @@ export function zumbido(): Modelo {
   return encarnado<Modelo>({
     grupo,
     rosto: mira,
+    cabeca,
     presenca(valor) {
       for (const m of materiais) m.opacity = valor;
     },
@@ -387,6 +391,7 @@ export function darBote(modelo: Modelo, camera: THREE.Camera, tempo: number, t: 
   modelo.escancarar?.();
   modelo.animar(tempo, 1);
   acenderSusto();
+  grupo.rotation.x = 0;
   camera.getWorldDirection(FRENTE);
   grupo.rotation.y = camera.rotation.y + Math.PI;
   grupo.position.set(0, 0, 0);

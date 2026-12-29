@@ -45,15 +45,11 @@ export function criarHud(raiz: HTMLElement) {
     objetivo,
     semLuz,
   ]);
-  // Fora do painel: aparece também com o resto escondido, vindo do menu. A opacidade
-  // anima no compositor do navegador e segue viva mesmo num quadro demorado.
-  const carregando = el('div');
-  carregando.setAttribute('role', 'status');
-  carregando.style.cssText =
-    'position:fixed;left:0;right:0;bottom:calc(14 * var(--vh));text-align:center;letter-spacing:0.12em;pointer-events:none;opacity:0;transition:opacity 400ms';
-  const pulso = carregando.animate?.([{ opacity: 0.35 }, { opacity: 0.9 }], { duration: 1100, direction: 'alternate', iterations: Infinity, easing: 'ease-in-out' });
-  pulso?.cancel();
-  raiz.append(painel, carregando);
+  const numeroDoCapitulo = el('span');
+  const nomeDoCapitulo = el('strong');
+  const capitulo = el('div', 'hud-capitulo', [numeroDoCapitulo, nomeDoCapitulo]);
+  painel.append(capitulo);
+  raiz.append(painel);
 
   let toque = false;
   let fimMensagem = 0;
@@ -140,19 +136,21 @@ export function criarHud(raiz: HTMLElement) {
       if (ver) semLuz.textContent = toque ? 'Toque na lanterna para acender a luz da câmera' : '[F] Acender a luz da câmera';
       mostrar(semLuz, ver);
     },
-    carregando(ver: boolean): void {
-      if (ver) carregando.textContent = 'Abrindo a porta…';
-      carregando.style.opacity = ver ? '0.8' : '0';
-      if (ver) pulso?.play();
-      else pulso?.cancel();
+    /** O nome do andar, grande, por uns segundos ao chegar. */
+    capitulo(numero: string, nome: string): void {
+      numeroDoCapitulo.textContent = numero;
+      nomeDoCapitulo.textContent = nome;
+      capitulo.classList.remove('ativo');
+      void capitulo.offsetWidth; // Reinicia a animação.
+      capitulo.classList.add('ativo');
     },
     limpar(): void {
       fimMensagem = fimLegenda = fimFoto = 0;
     },
-    atualizar(dt: number, estado: { acao: string | null; folego: number; mirando: boolean }): void {
+    atualizar(dt: number, estado: { acao: string | null; /** O que o pulo faria agora, se não for um pulo comum. */ pulo: string | null; folego: number; mirando: boolean }): void {
       relogio += dt;
       // Reescrever o mesmo texto obriga o navegador a refazer o layout a cada quadro.
-      const novaAcao = estado.acao && !toque ? `[E] ${estado.acao}` : '';
+      const novaAcao = toque ? '' : [estado.acao && `[E] ${estado.acao}`, estado.pulo && `[Espaço] ${estado.pulo}`].filter(Boolean).join('   ');
       if (novaAcao !== textoDaAcao) acao.textContent = textoDaAcao = novaAcao;
       const largura = `scaleX(${estado.folego.toFixed(3)})`;
       if (largura !== larguraDoFolego) barra.style.transform = larguraDoFolego = largura;

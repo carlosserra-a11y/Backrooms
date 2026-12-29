@@ -6,6 +6,7 @@ import { semVestir } from '../../render/traje';
 import { criarObra } from '../../render/obra';
 import { portaDeMadeira } from '../../render/fluorescente';
 import { acabado } from '../../render/superficies';
+import { detalharConstrucao } from '../../render/detalhe';
 import { criarCasas } from './cena-casas';
 import { criarFundos } from './cena-fundos';
 import type { LuzDaHora } from './hora';
@@ -134,6 +135,7 @@ export function* montarCenaDreamcore(andar: Andar1, camera: THREE.Camera, traje:
 
   yield;
   dividirMateriais([mundo.grupo, casas.grupo, fundos.grupo, coisas.assento]);
+  detalharConstrucao(casas.grupo);
   /** A Sala dos Fundos e a vila nunca se veem: desenha uma ou outra. */
   const mostrarLugar = (): void => {
     const nosFundos = andar.jogador.pos.x > 100;

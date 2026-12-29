@@ -443,6 +443,16 @@ export class Efeitos {
     this.tocarEm('efeitos', undefined, [], [{ filtro: 700, ate: 1500, dur: 0.14, vol: 0.07 }]);
   }
 
+  /** Mãos na borda, pano raspando e o corpo passando. */
+  travessia(): void {
+    this.tocarEm('efeitos', undefined, [{ freq: 150, ate: 90, dur: 0.09, vol: 0.28 }], [{ filtro: 900, ate: 420, dur: 0.32, vol: 0.16 }, { filtro: 2600, dur: 0.06, vol: 0.1 }]);
+  }
+
+  /** O aviso do bote: o ar entra pela garganta e a voz desce até o ronco. */
+  investida(pos: Vec2): void {
+    this.tocarEm('efeitos', pos, [{ freq: 210, ate: 58, dur: 0.5, vol: 0.3, forma: 'sawtooth' }, { freq: 223, ate: 61, dur: 0.5, vol: 0.24, forma: 'sawtooth' }], [{ filtro: 500, ate: 2400, dur: 0.48, vol: 0.4 }, { filtro: 900, ate: 260, dur: 0.5, vol: 0.5, atraso: 0.5 }]);
+  }
+
   pouso(naAgua: boolean): void {
     if (naAgua) return;
     this.tocarEm('efeitos', undefined, [{ freq: 105, ate: 52, dur: 0.14, vol: 0.4 }], [{ filtro: 420, dur: 0.1, vol: 0.3 }]);

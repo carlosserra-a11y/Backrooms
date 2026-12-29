@@ -7,6 +7,7 @@ import { criarProtagonista } from '../../render/personagens';
 import { criarArLivre } from '../comum/cena-ar-livre';
 import type { Dia } from '../dreamcore/hora';
 import type { CenaDeFase } from '../tipos';
+import { detalharConstrucao } from '../../render/detalhe';
 import { construirCasa } from './cena-casa';
 import { criarMae } from './cena-mae';
 import { criarObjetos } from './cena-objetos';
@@ -47,6 +48,7 @@ export function* montarCenaNostalgia(andar: Andar6, camera: THREE.Camera, traje:
   const ceu = yield* criarArLivre(scene, { dia: DIA, rumo, nevoa: [24, 96], chao: '#7d6a3c', rebatida: '#8f9fd0' });
   yield;
   const casa = yield* construirCasa();
+  detalharConstrucao(casa);
   yield;
   const rua = yield* criarRua();
   yield;

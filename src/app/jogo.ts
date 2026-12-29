@@ -3,7 +3,8 @@ import type { VozDoChefe } from '../audio/receitas';
 import { Motor } from '../audio/motor';
 import { Musica } from '../audio/musica';
 import { moverComColisao } from '../core/colisao';
-import { JOGADOR } from '../core/config';
+import { ENTIDADE, JOGADOR } from '../core/config';
+import { controleLigado, criarControle } from '../core/controle';
 import { criarEntrada, type Comando } from '../core/entrada';
 import { diferencaAngular, dist, limitar, yawPara, type Vec2 } from '../core/math';
 import { criarRng } from '../core/rng';
@@ -11,21 +12,24 @@ import { APARENCIAS_DE_CHEFE } from '../core/traje';
 import { ARQUIVOS, criarDeposito, savePadrao, type Arquivo, type Armazenamento, type Opcoes, type Save } from '../core/save';
 import { PONTOS } from '../floors/dreamcore/layout';
 import type { Andar1 } from '../floors/dreamcore/regras';
-import { avisosEntre, ceuDaHora, FURIA_EM, LIMITE_DO_ANDAR, NOME_DO_PERIODO, periodoDe, quantoFalta, TEMPO_ESGOTADO } from '../core/dia';
+import { avisosEntre, ceuDaHora, definirDificuldade, FURIA_EM, LIMITE_DO_ANDAR, NOME_DO_PERIODO, periodoDe, quantoFalta, TEMPO_ESGOTADO } from '../core/dia';
 import { andarPendente, andarPorId, numeroDoAndar, proximoAndar } from '../floors/registro';
 import { ehAndar, type AndarSim, type Evento } from '../floors/tipos';
 import { criarVultos, passoVultos } from '../fear/vultos';
+import { sentir } from '../render/pele';
 import { CameraJogo } from '../render/camera';
 import { Renderizador } from '../render/renderizador';
-import type { Jogador } from '../player/jogador';
+import type { Entidade } from '../entity/entidade';
+import { travessiaDaqui, type Jogador } from '../player/jogador';
 import { criarFigura } from '../render/vulto';
 import { TEXTOS } from '../textos';
 import { criarHud } from '../ui/hud';
 import { criarToque } from '../ui/toque';
 import { aparelhoDeToque, fovParaTela, modoDeToque } from '../core/toque';
 import { aoMudarPalco, ligarPalco } from '../core/palco';
+import { andarComFoco, voltarComFoco } from '../ui/foco';
 import { criarTelaCheia } from '../ui/telacheia';
-import { resumoDoArquivo } from '../ui/resumo';
+import { relogio, resumoCompleto } from '../ui/resumo';
 import { criarTelas } from '../ui/telas';
 import { criarGaleria, type Galeria } from './galeria';
 import { criarLanterna } from './lanterna';
@@ -102,6 +106,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   let fotos: string[] = [];
   let gravacaoPendente = false;
   let acumulado = 0;
+  let impeto = 0;
+  /** 1 no instante em que ele te vê; a vista fecha um pouco e solta. */
+  let sobressalto = 0;
   let tempo = 0;
   let escuro = 0;
   let branco = 0;
@@ -117,6 +124,12 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   );
 
   const toque = criarToque(raiz, entrada);
+  const controle = criarControle(entrada, controleLigado, {
+    andar: (x, y) => andarComFoco(raiz, x, y),
+    // Na abertura qualquer botão entra; nas outras telas, o que está com o foco.
+    apertar: () => (raiz.querySelector<HTMLElement>('.abertura:not(.saindo)') ?? (document.activeElement as HTMLElement | null))?.click?.(),
+    voltar: () => (estado === 'diario' ? jogar() : voltarComFoco(raiz)),
+  });
 
   function aplicarToque(): void {
     toqueLigado = modoDeToque(opcoes.toque, aparelho);
@@ -194,7 +207,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     },
     apagarArquivo: (n) => apagarArquivo(n),
     arquivoAtual: () => deposito.arquivo,
-    resumo: (n) => resumoDoArquivo(deposito.ler(n)),
+    resumo: (n) => resumoCompleto(deposito.ler(n)),
     // Se há uma partida em andamento neste andar, continua dela. Zerar é "Reiniciar andar".
     escolher: (id) => (save.andar?.id === id ? carregarAndar(id, save.andar.estado, undefined, save.andar.hora) : carregarAndar(id)),
     retomar: () => jogar(),
@@ -222,6 +235,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       const mudouQualidade = novas.qualidade !== opcoes.qualidade;
       const mudouTraje = novas.traje !== opcoes.traje;
       opcoes = novas;
+      definirDificuldade(novas.dificuldade);
       terceira = novas.vista === 'terceira';
       aplicarToque();
       deposito.gravarOpcoes(novas);
@@ -307,11 +321,11 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     antessala.planejar(destino, opcoes.traje);
     chegada = aoChegar;
     if (antessala.pronto) return chegar();
-    if (destino.tipo === 'menu') return;
+    if (destino.tipo === 'menu') return telas.cartaz.fundo();
     estado = 'carregando';
     telas.fechar();
     hud.visivel(false);
-    hud.carregando(true);
+    telas.cartaz.viagem(destino.tipo === 'andar' ? destino.id : destino.tipo);
     toque.mostrar(false);
     // O navegador só prende o mouse logo depois do clique; no fim da espera seria tarde.
     if (!toqueLigado && !document.pointerLockElement) entrada.travar();
@@ -320,13 +334,15 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   function chegar(): void {
     const aoChegar = chegada;
     chegada = null;
-    hud.carregando(false);
     const novo = antessala.tirar();
     trocarNivel(novo);
     // O menu surge do escuro; os andares, do clarão de sempre.
     if (novo.id === 'menu') branco = 0;
     else veu = 0;
     aoChegar?.();
+    telas.cartaz.sumir();
+    const andar = andarAtual();
+    if (andar) hud.capitulo(`Andar ${numeroDoAndar(andar.id)}`, andarPorId(andar.id)!.nome);
     // Saiu para outra janela durante a espera: o andar não começa sozinho.
     if (document.hasFocus?.() === false) pausar();
     adiantar();
@@ -344,7 +360,6 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     if (!antessala.falha) return;
     console.error('Não consegui montar o nível.', antessala.falha);
     chegada = null;
-    hud.carregando(false);
     if (estado !== 'carregando') return;
     abrirMenu('Não consegui abrir este andar. Tente de novo.');
   }
@@ -499,7 +514,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     const chefe = APARENCIAS_DE_CHEFE.find((c) => c.andar === andar.id);
     const premio = chefe && !vencidos().has(andar.id) ? ` Aparência liberada: ${chefe.nome}. Vista no menu, em Personagem.` : '';
     persistir();
-    save = { ...save, andar: visita ? save.andar : null, concluidos: [...new Set([...save.concluidos, andar.id])] };
+    const levou = Math.max(1, Math.floor(andar.hora));
+    const antigo = save.recordes?.[andar.id];
+    const tempoDaFase = `Você venceu o andar ${numeroDoAndar(andar.id)} em ${relogio(levou)}${antigo === undefined ? '' : levou < antigo ? ': seu melhor tempo' : `. Melhor: ${relogio(antigo)}`}.`;
+    save = { ...save, andar: visita ? save.andar : null, concluidos: [...new Set([...save.concluidos, andar.id])], recordes: { ...save.recordes, [andar.id]: Math.min(levou, antigo ?? levou) } };
     gravarJa();
     const proximo = proximoAndar(andar.id);
     // Quem abre o próximo andar é o aparelho do anfitrião; este vai atrás.
@@ -508,9 +526,9 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       escuro = 2;
       return hud.mensagem('Abrindo o próximo andar para os dois…');
     }
-    if (proximo) return carregarAndar(proximo.id, undefined, `Andar ${numeroDoAndar(proximo.id)}. ${proximo.nome}.${premio}`);
+    if (proximo) return carregarAndar(proximo.id, undefined, `${tempoDaFase}${premio}`);
     parar('fim');
-    telas.fim(`Andar ${numeroDoAndar(andar.id)}`, premio.trim());
+    telas.fim(`Andar ${numeroDoAndar(andar.id)}`, `${tempoDaFase}${premio}`);
   }
 
   function direcaoDe(pos: Vec2): string {
@@ -641,7 +659,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       return telas.diario({ ...andar.diario(), fotos, olho: andar.olho });
     }
     if (estado !== 'jogando') return;
-    if (c === 'interagir') {
+    if (c === 'interagir' && !sim.jogador.travessia) {
       const andar = andarAtual();
       const antes = andar?.entidade;
       const eventos = sim.interagir();
@@ -668,6 +686,32 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
   const DURACAO_DO_BOTE = 1.45;
   /** Onde o jogador estava, virado para o chefe, no passo em que foi pego. */
   let antesDoPasso: Jogador | null = null;
+  /** Como estavam no passo anterior: a imagem fica entre um passo e outro, e o andar sai liso em qualquer tela. */
+  let atras: { sim: object; jogador: Jogador; entidade: Entidade | null } | null = null;
+
+  /** Posição entre o passo anterior e o atual. Salto grande (acordar, trocar de zona) não se amacia. */
+  function entre(a: Vec2, b: Vec2, k: number): Vec2 {
+    return dist(a, b) > 1 ? b : { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k };
+  }
+
+  /** Roda `fazer` com todos no lugar em que a imagem deve mostrá-los, e devolve a simulação intacta. */
+  function amaciado(fazer: () => void): void {
+    const { sim } = nivel;
+    const andar = andarAtual();
+    if (estado !== 'jogando' || bote || !atras || atras.sim !== sim) return fazer();
+    const k = limitar(acumulado / PASSO, 0, 1);
+    const [jogador, entidade] = [sim.jogador, andar?.entidade ?? null];
+    const altura = Math.abs(atras.jogador.altura - jogador.altura) > 1 ? jogador.altura : atras.jogador.altura + (jogador.altura - atras.jogador.altura) * k;
+    const [dele, meu] = [{ ...jogador, pos: entre(atras.jogador.pos, jogador.pos, k), altura }, entidade && atras.entidade];
+    sim.jogador = dele;
+    if (andar && entidade && meu) andar.entidade = { ...entidade, pos: entre(meu.pos, entidade.pos, k) };
+    try {
+      fazer();
+    } finally {
+      sim.jogador = jogador;
+      if (andar && entidade) andar.entidade = entidade;
+    }
+  }
 
   function passarBote(dt: number): void {
     if (!bote) return;
@@ -691,9 +735,11 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       const andar = andarAtual();
       if (andar) antesDoPasso = { ...andar.jogador, yaw: yawPara(andar.jogador.pos, andar.entidade.pos), pitch: 0 };
       const antes = andar?.entidade;
+      atras = { sim: nivel.sim, jogador: nivel.sim.jogador, entidade: antes ?? null };
       const eventos = nivel.sim.atualizar(PASSO, entrada.intencao());
       if (antes) parceria.depois(PASSO, antes, eventos);
       tratar(eventos);
+      if (antes && andar && antes.modo !== 'perseguindo' && andar.entidade.modo === 'perseguindo' && !andar.calada) sobressalto = 1;
       if (nivel === atual && !bote) contarAHora(PASSO);
       if (nivel === atual) assombrar(PASSO);
     }
@@ -720,6 +766,13 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     hud.legenda(`${jeito === 'porta' ? TEXTOS.legendaRangido : TEXTOS.legendaVulto}, ${direcaoDe(pos)}`);
   }
 
+  /** O que o corpo do chefe mostra: para onde olha e em que ponto do bote está. */
+  function instintoDe({ entidade: e, jogador, aSalvo, resolvido }: AndarSim) {
+    const { aviso, dispara } = ENTIDADE.investida;
+    const encara = resolvido || aSalvo || e.modo === 'ausente' || e.modo === 'vencida' ? 0 : e.modo === 'perseguindo' ? 1 : dist(e.pos, jogador.pos) < 9 ? 0.75 : 0;
+    return { alvo: jogador.pos, encara, investida: e.investida, aviso, dispara };
+  }
+
   function desenhar(dt: number): void {
     // Já está tudo preto: a placa fica livre para preparar o próximo nível.
     if (chegada && apagado) return;
@@ -731,7 +784,10 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     raiz.classList.toggle('calmo', opcoes.reduzirFlashes);
     const andar = andarAtual();
     // Euforia: o campo de visão abre um pouco quando o medo passa da metade.
-    const euforia = 4 * limitar((medo - 0.5) / 0.25, 0, 1);
+    // Correndo, o mesmo: a velocidade se sente nas bordas da vista.
+    impeto += ((opcoes.balanco && estado === 'jogando' && sim.jogador.correndo ? 4.5 : 0) - impeto) * Math.min(1, dt * 5);
+    const euforia = 4 * limitar((medo - 0.5) / 0.25, 0, 1) + impeto - (opcoes.tremor ? 9 * sobressalto * sobressalto : 0);
+    sobressalto = Math.max(0, sobressalto - dt * 1.7);
     render.definirFov(fovParaTela(entrada.mirando && andar?.temCamera ? opcoes.fov * 0.75 : opcoes.fov + euforia, render.camera.aspect));
     if (nivel.id === 'menu') {
       camaraDoMenu();
@@ -752,6 +808,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       const { fov, aspect, position } = render.camera;
       sim.enxergarDe?.(position, Math.atan(Math.tan((fov * Math.PI) / 360) * aspect));
     }
+    sentir(andar ? instintoDe(andar) : null);
     if (bote) {
       // A cena ainda é a do lugar da captura; a simulação já acordou o jogador noutro ponto.
       const acordado = sim.jogador;
@@ -762,7 +819,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       nivel.cena.bote?.(render.camera, tempo, bote.t, opcoes.tremor && !opcoes.reduzirFlashes);
       sim.jogador = acordado;
     } else nivel.cena.atualizar(dt, tempo);
-    lanterna.atualizar(dt, Boolean(bote) || Boolean(andar?.noBreu), entrada.mirando && Boolean(andar?.temCamera));
+    lanterna.atualizar(dt, Boolean(bote) || Boolean(andar?.noBreu), entrada.mirando && Boolean(andar?.temCamera), bote || opcoes.reduzirFlashes ? 0 : limitar((sim.medo - 0.3) / 0.4, 0, 1));
     figura.atualizar(vultos.vulto, tempo, render.camera);
     escuro = Math.max(0, escuro - dt);
     branco = Math.max(0, branco - dt * 1.6);
@@ -777,6 +834,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
 
   function quadro(dt: number): void {
     parceria.quadro(dt, tempo, estado !== 'jogando' || bote !== null || esperandoAndar);
+    controle.atualizar(dt, estado === 'jogando');
     for (const c of entrada.consumirComandos()) comando(c);
     // Perder a captura do mouse (Esc) pausa o jogo.
     // Só vale durante o jogo: soltar o mouse é assíncrono e ainda aparece preso no quadro em que o diário abre.
@@ -799,24 +857,29 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     musica.atualizar(nivel.sim.medo, opcoes.psicodelia);
     efeitos.ambiente(estado === 'jogando' ? (nivel.sim.cascatas ?? null) : null, nivel.sim.jogador.pos);
     const andar = andarAtual();
-    const acao = nivel.sim.acaoDisponivel()?.rotulo ?? null;
+    const acao = nivel.sim.jogador.travessia ? null : (nivel.sim.acaoDisponivel()?.rotulo ?? null);
+    const passagem = travessiaDaqui(nivel.sim.jogador, nivel.sim.caixas(), nivel.sim.chaoEm ? { pulaveis: nivel.sim.pulaveis, chao: (p) => nivel.sim.chaoEm!(p) } : { pulaveis: nivel.sim.pulaveis });
+    const pulo = passagem && (passagem.fina ? 'Pular a janela' : 'Passar por cima');
     guiar(andar);
     hud.atualizar(dt, {
       acao,
+      pulo,
       folego: nivel.sim.jogador.folego / JOGADOR.folego,
       mirando: entrada.mirando && Boolean(andar?.temCamera),
     });
     toque.atualizar({
       acao,
+      passagem: passagem !== null,
       temCamera: Boolean(andar?.temCamera),
       lanterna: lanterna.ligada(),
       terceira,
     });
-    desenhar(dt);
+    amaciado(() => desenhar(dt));
     preparar();
   }
 
   function iniciar(): void {
+    definirDificuldade(opcoes.dificuldade);
     aplicarToque();
     nivel.cena.scene.add(render.camera, figura.malha);
     render.usarCena(nivel.cena.scene, nivel.cena.reflexo);
@@ -826,6 +889,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     // Convite recebido: abre direto na tela de entrar, com o código pronto.
     const convite = limparCodigo(new URLSearchParams(globalThis.location?.search ?? '').get('sala') ?? '');
     if (convite) telas.dupla(undefined, convite);
+    else telas.abertura();
     // O navegador só libera som depois do primeiro gesto do jogador.
     const acordar = (): void => {
       motor.iniciar(opcoes);
@@ -844,7 +908,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       chegada = null; // Nenhum andar pode chegar e tampar o aviso.
-      hud.carregando(false);
+      telas.cartaz.sumir();
       parar('menu');
       motor.suspender();
       gravarPendente();

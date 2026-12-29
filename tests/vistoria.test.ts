@@ -58,6 +58,7 @@ class No extends EventTarget {
     this.atributos[nome] = valor;
   }
   focus(): void {}
+  remove(): void {}
   setPointerCapture(): void {}
   requestPointerLock(): void {}
   get firstElementChild(): No | undefined {
@@ -285,7 +286,7 @@ describe('passagem de andar', () => {
   test('escolher outro andar avisa antes de trocar e só então perde a partida em andamento', async () => {
     const emAndamento = { id: 'backroom', estado: { ordem: [1, 0, 2], desligados: 2 } };
     const jogo = await ligarJogo({ ...savePadrao(), concluidos: ['dreamcore'], andar: emAndamento });
-    jogo.clicar('Escolher andar');
+    jogo.clicar('Fases');
     jogo.clicar('1. Dream Core');
     expect(jogo.estado()).toBe('menu');
     expect(jogo.salvo().andar).toEqual(emAndamento);
@@ -618,7 +619,7 @@ describe('qualidade automática', () => {
     // Sem placa de vídeo: só os campos que a troca de qualidade usa.
     const render = Object.assign(Object.create(Renderizador.prototype) as object, {
       webgl, nivel: 'alto', automatico: true, baixando: false, aprendido: null, celular: false, aoBaixar: () => {},
-      passeCena: { scene }, ajustes: new WeakMap(), programasUsados: new WeakSet(), bloom: {}, composer: { renderTarget1: { samples: 2 }, renderTarget2: { samples: 2 } }, redimensionar: () => {},
+      passeCena: { scene }, ajustes: new WeakMap(), programasUsados: new WeakSet(), revelacao: { ajustar: () => {} }, redimensionar: () => {},
     }) as unknown as Interno;
     const queda = render.baixarPara('medio');
     render.definirQualidade('baixo');

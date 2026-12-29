@@ -9,6 +9,24 @@ import type { Modelo } from './entidades';
 /** 1 durante o bote: uma luz fria vinda de baixo revela o rosto mesmo no escuro. */
 const SUSTO = { value: 0 };
 
+/** 0 a 1: o quanto ele quer você. As veias saltam e o peito sobe e desce mais depressa. */
+const RAIVA = { value: 0 };
+const FOLEGO = { value: 0 };
+
+/** O que o chefe da vez está sentindo. Vale só para ele: disfarces e estátuas da galeria ficam de fora. */
+export interface Instinto {
+  /** Onde está quem ele persegue, no chão. */
+  alvo: { x: number; z: number };
+  /** Encara o alvo (caçando ou desconfiado), de 0 a 1. */
+  encara: number;
+  /** Tempo do bote (0 fora dele) e a duração do aviso e da disparada. */
+  investida: number;
+  aviso: number;
+  dispara: number;
+}
+let instinto: Instinto | null = null;
+export const sentir = (novo: Instinto | null): void => void (instinto = novo);
+
 const RUIDO = /* glsl */ `
   float plAcaso(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float plRuido(vec3 x) {
@@ -20,7 +38,7 @@ const RUIDO = /* glsl */ `
   }
 `;
 
-type Tipo = 'pele' | 'pano' | 'liso';
+type Tipo = 'pele' | 'pano' | 'liso' | 'tabua';
 
 /** Cor, relevo (em metros) e brilho de cada superfície, em GLSL. */
 const RECEITAS: Record<Tipo, string> = {
@@ -32,10 +50,12 @@ const RECEITAS: Record<Tipo, string> = {
     float plRuga = plRuido(p * vec3(46.0, 130.0, 46.0));
     diffuseColor.rgb *= 0.66 + 0.62 * plMancha;
     diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.78, 0.32, 0.36), smoothstep(0.56, 0.8, plRuido(p * 15.0 + 9.0)) * 0.55);
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.34, 0.3, 0.52), plVeia * 0.75);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * mix(vec3(0.34, 0.3, 0.52), vec3(0.3, 0.12, 0.2), raiva), plVeia * (0.75 + 0.22 * raiva));
     diffuseColor.rgb *= 0.88 + 0.24 * plPoro;
-    plAltura = plVeia * 0.0011 + plPoro * 0.00045 + plRuga * 0.0011 + plMancha * 0.0016;
-    plBrilho = mix(0.62, 1.25, plRuido(p * 21.0 + 2.0));`,
+    // Suor que escorre: riscos finos e brilhantes de cima para baixo.
+    float plSuor = smoothstep(0.62, 0.78, plRuido(vec3(p.x * 70.0, p.y * 9.0 + folego * 0.05, p.z * 70.0)));
+    plAltura = plVeia * (0.0011 + 0.0014 * raiva) + plSuor * 0.0006 + plPoro * 0.00045 + plRuga * 0.0011 + plMancha * 0.0016;
+    plBrilho = mix(0.62, 1.25, plRuido(p * 21.0 + 2.0)) * (1.0 - 0.6 * plSuor);`,
   pano: /* glsl */ `
     float plMancha = plRuido(p * 7.0) * 0.6 + plRuido(p * 19.0) * 0.4;
     float plTrama = sin(p.y * 900.0) * sin((p.x + p.z) * 900.0);
@@ -43,6 +63,17 @@ const RECEITAS: Record<Tipo, string> = {
     diffuseColor.rgb *= mix(vec3(1.0), vec3(0.75, 0.68, 0.56), smoothstep(0.55, 0.75, plRuido(p * 5.0 + 3.0)));
     plAltura = plMancha * 0.004 + plRuido(p * 60.0) * 0.0012 + plTrama * 0.00012;
     plBrilho = mix(0.8, 1.05, plMancha);`,
+  // Tábua velha: veio comprido, nós, tinta descascada e chuva escorrida.
+  tabua: /* glsl */ `
+    float plMancha = plRuido(p * 6.0) * 0.6 + plRuido(p * 21.0) * 0.4;
+    float plVeio = plRuido(vec3(p.x * 9.0, p.y * 95.0 + plRuido(p * 7.0) * 7.0, p.z * 9.0));
+    float plLasca = smoothstep(0.57, 0.7, plRuido(p * vec3(24.0, 70.0, 24.0) + 7.0) * 0.5 + plRuido(p * 9.0 + 2.0) * 0.3 + plRuido(p * 160.0) * 0.2);
+    float plChuva = plRuido(vec3(p.x * 42.0, p.y * 2.5, p.z * 42.0));
+    vec3 plCrua = mix(diffuseColor.rgb, vec3(0.13, 0.1, 0.075), 0.6) * (0.5 + 0.9 * plVeio);
+    diffuseColor.rgb = mix(diffuseColor.rgb * (0.6 + 0.4 * plMancha + 0.35 * plVeio), plCrua, plLasca * 0.8);
+    diffuseColor.rgb *= 0.55 + 0.6 * plChuva;
+    plAltura = plVeio * 0.0016 - plLasca * 0.0018 + plMancha * 0.001;
+    plBrilho = mix(0.8, 1.15, plLasca);`,
   liso: /* glsl */ `
     float plMancha = plRuido(p * 24.0) * 0.55 + plRuido(p * 75.0) * 0.45;
     diffuseColor.rgb *= 0.62 + 0.62 * plMancha;
@@ -66,8 +97,9 @@ const LUZ_DO_SUSTO = /* glsl */ `
   }
   #include <opaque_fragment>`;
 
+const RESPIRAR = 'transformed += normal * sin(folego + position.y * 2.6) * (0.0035 + 0.004 * raiva);';
 const VERTICE = (corpo: string) => (fonte: string): string =>
-  fonte.replace('#include <common>', '#include <common>\nvarying vec3 vPele;\nvarying vec2 vGlobo;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${corpo}`);
+  fonte.replace('#include <common>', '#include <common>\nvarying vec3 vPele;\nvarying vec2 vGlobo;\nuniform float raiva;\nuniform float folego;').replace('#include <begin_vertex>', `#include <begin_vertex>\n${corpo}`);
 
 function emendar(material: THREE.MeshStandardMaterial, chave: string, mexer: (fragmento: string) => string): void {
   const antes = material.onBeforeCompile;
@@ -75,9 +107,11 @@ function emendar(material: THREE.MeshStandardMaterial, chave: string, mexer: (fr
   material.onBeforeCompile = (shader, renderer) => {
     antes.call(material, shader, renderer);
     shader.uniforms.susto = SUSTO;
-    shader.vertexShader = VERTICE('vPele = position; vGlobo = uv;')(shader.vertexShader);
+    shader.uniforms.raiva = RAIVA;
+    shader.uniforms.folego = FOLEGO;
+    shader.vertexShader = VERTICE(`vPele = position; vGlobo = uv; ${chave.startsWith('carne-liso') || chave.startsWith('carne-tabua') || chave.startsWith('olho') ? '' : RESPIRAR}`)(shader.vertexShader);
     shader.fragmentShader = mexer(shader.fragmentShader)
-      .replace('#include <common>', `#include <common>\nvarying vec3 vPele;\nvarying vec2 vGlobo;\nuniform float susto;\n${RUIDO}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vPele;\nvarying vec2 vGlobo;\nuniform float susto;\nuniform float raiva;\nuniform float folego;\n${RUIDO}`)
       .replace('#include <opaque_fragment>', LUZ_DO_SUSTO);
   };
   material.customProgramCacheKey = () => `${chaveDeAntes}:${chave}`;
@@ -86,7 +120,7 @@ function emendar(material: THREE.MeshStandardMaterial, chave: string, mexer: (fr
 
 function encarnar(material: THREE.MeshStandardMaterial): void {
   if (material.userData.encarnado) return;
-  const tipo: Tipo = material.roughness <= 0.32 || material.metalness > 0.3 ? 'liso' : material.roughness < 0.7 ? 'pele' : 'pano';
+  const tipo: Tipo = material.userData.tabua ? 'tabua' : material.roughness <= 0.32 || material.metalness > 0.3 ? 'liso' : material.roughness < 0.7 ? 'pele' : 'pano';
   emendar(material, `carne-${tipo}`, (f) =>
     f
       .replace('#include <color_fragment>', `#include <color_fragment>\nfloat plAltura = 0.0;\nfloat plBrilho = 1.0;\n{ vec3 p = vPele; ${RECEITAS[tipo]} }`)
@@ -147,15 +181,48 @@ export function globo(raio: number, material: THREE.Material, x: number, y: numb
 
 export const acenderSusto = (): void => void (SUSTO.value = 1);
 
+const volta = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+/**
+ * Por cima da animação de cada um: a cabeça acompanha quem joga, o corpo se encolhe no aviso
+ * do bote e se atira para a frente na disparada.
+ */
+function encarar(modelo: Modelo): (dt: number) => void {
+  const { grupo, cabeca } = modelo;
+  let [olha, mira, dobra] = [0, 0, 0];
+  grupo.rotation.order = 'YXZ';
+  return (dt) => {
+    const eu = instinto && !grupo.userData.vestido ? instinto : null;
+    const { x, z } = grupo.position;
+    const rel = eu ? volta(Math.atan2(-(eu.alvo.x - x), -(eu.alvo.z - z)) - grupo.rotation.y) : 0;
+    // Atrás dele o pescoço não alcança: a cabeça volta para a frente, sem girar pelo lado errado.
+    const alcanca = eu && Math.abs(rel) < 2.1 ? eu.encara : 0;
+    olha += (alcanca - olha) * Math.min(1, dt * 4);
+    mira += (Math.max(-1.25, Math.min(1.25, rel)) - mira) * Math.min(1, dt * 7);
+    if (cabeca) cabeca.rotation.y += mira * olha;
+    const t = eu?.investida ?? 0;
+    const alvo = !eu || t <= 0 ? 0 : t < eu.aviso ? 0.2 : t < eu.aviso + eu.dispara ? -0.42 : -0.16;
+    dobra += (alvo - dobra) * Math.min(1, dt * (alvo < -0.3 ? 18 : 8));
+    grupo.rotation.x = dobra;
+    const quer = eu ? Math.max(eu.encara * 0.6, t > 0 ? 1 : 0) : 0;
+    RAIVA.value += (quer - RAIVA.value) * Math.min(1, dt * 3);
+    FOLEGO.value = (FOLEGO.value + dt * (1.5 + RAIVA.value * 4)) % 628.3185;
+  };
+}
+
 /** Veste o chefe inteiro com as superfícies acima. */
 export function encarnado<M extends Modelo>(modelo: M): M {
   modelo.grupo.traverse((o) => {
     if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) encarnar(o.material);
   });
   const { animar } = modelo;
+  const instintivo = encarar(modelo);
+  let antes = 0;
   modelo.animar = (tempo, agitacao) => {
     SUSTO.value = 0;
     animar.call(modelo, tempo, agitacao);
+    instintivo(Math.min(0.1, Math.max(0, tempo - antes)));
+    antes = tempo;
   };
   return modelo;
 }

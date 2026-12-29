@@ -226,7 +226,7 @@ export function* criarArquitetura() {
   const placas = iluminarPorMapa(desgastar(acabado('forro', { vertexColors: true }), { goteira: 0.3 }), luz, AJUSTE_4);
   // Presa a um material, a textura do mapa é liberada junto com a cena.
   Object.assign(cal, { mapaDaLuz: luz.mapaDaLuz.value });
-  const lustro = iluminarPorMapa(desgastar(fosco('#ffffff', { vertexColors: true, roughness: 0.42 }), { sujeira: 0.4 }), luz, { ...AJUSTE_4, frente: 0.75 });
+  const lustro = iluminarPorMapa(desgastar(fosco('#ffffff', { vertexColors: true, roughness: 0.42 }), { sujeira: 0.4, polido: true }), luz, { ...AJUSTE_4, frente: 0.75 });
   const encerado = pisoEncerado(luz, mapaDoCeu, espelho);
   yield;
   const horizontes = horizonte();

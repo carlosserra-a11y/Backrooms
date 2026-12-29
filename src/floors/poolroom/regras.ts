@@ -11,7 +11,7 @@ import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Objetivo, PaginaD
 import { interativosDoAndar3, type Interativo } from './acoes';
 import { agarrou, FORA_DO_ALCANCE, passoBanhista, type Ruido } from './banhista';
 import { lerEstado3, type EstadoAndar3 } from './estado';
-import { CAIXAS_FIXAS, CANOS, chaoEm, comprimentoDo, LIMITES, lugarNoTrilho, margens, PONTOS, quadrados, QUEDAS, TANQUE, temAgua, TOBOGAS } from './layout';
+import { CAIXAS_FIXAS, CANOS, chaoEm, comprimentoDo, LIMITES, lugarNoTrilho, margens, PONTOS, PULAVEIS, quadrados, QUEDAS, TANQUE, temAgua, TOBOGAS } from './layout';
 import { LADOS, objetivo3, PISTAS_3, TEXTOS_3, TOTAL_DE_DRENOS } from './textos';
 
 const PILARES: readonly Esconderijo[] = quadrados('P').filter((q) => chaoEm(q.centro) === 0).map(({ centro }) => ({ tipo: 'quina', pos: centro, raio: 0.4 }));
@@ -112,6 +112,7 @@ export class Andar3 implements AndarSim {
   }
 
   caixas(): readonly Caixa[] { return this.agua().caixas; }
+  readonly pulaveis = PULAVEIS;
   chaoEm(p: Vec2): number { return chaoEm(p); }
   tetoEm(p: Vec2): number { return p.z > 22 && Math.abs(p.x) < 8 ? 5.8 : 4; }
   mirar(yaw: number, pitch: number): void { this.jogador = mirarJogador(this.jogador, yaw, pitch); }
@@ -139,7 +140,7 @@ export class Andar3 implements AndarSim {
     this.estrondo = Math.max(0, this.estrondo - dt);
     const voava = this.jogador.noAr;
     if (this.descida) this.escorregar(dt);
-    else this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo, { chao: chaoEm, ritmo: this.naAgua ? NA_AGUA : 1 });
+    else this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo, { chao: chaoEm, ritmo: this.naAgua ? NA_AGUA : 1, pulaveis: PULAVEIS });
     if (!voava || this.jogador.noAr || !this.naAgua) return;
     // Caiu na água: espirra, e ele ouve de longe.
     this.estrondo = 0.3;

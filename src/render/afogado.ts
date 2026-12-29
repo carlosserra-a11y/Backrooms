@@ -109,6 +109,7 @@ export function banhista(): Afogado {
   return encarnado<Afogado>({
     grupo,
     rosto: cabeca,
+    cabeca,
     nadar: (quanto) => void (nado = quanto),
     escancarar: () => void (nado = 0),
     animar(tempo, agitacao) {

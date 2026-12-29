@@ -17,7 +17,15 @@ export interface Resumo {
   emAndamento?: string;
   titulo: string;
   detalhe: string;
+  /** Andar para onde "Continuar" leva, para a foto do cartão. */
+  andar?: string;
+  /** Andares vencidos neste arquivo. */
+  concluidos?: readonly string[];
+  recordes?: Readonly<Record<string, number>>;
 }
+
+/** 7:05 */
+export const relogio = (segundos: number): string => `${Math.floor(segundos / 60)}:${String(Math.floor(segundos % 60)).padStart(2, '0')}`;
 
 export function tempoLegivel(segundos = 0): string {
   const minutos = Math.floor(segundos / 60);
@@ -61,6 +69,13 @@ const PROGRESSO: Record<string, (estado: unknown) => string> = {
 };
 
 const tituloDe = (id: string): string => `Andar ${numeroDoAndar(id)} · ${andarPorId(id)!.nome}`;
+
+/** O resumo com o que os cartões do menu precisam: foto, vencidos e recordes. */
+export function resumoCompleto(save: Save): Resumo {
+  const r = resumoDoArquivo(save);
+  const andar = r.emAndamento ?? andarPendente(save.concluidos)?.id;
+  return { ...r, ...(andar ? { andar } : {}), concluidos: save.concluidos, ...(save.recordes ? { recordes: save.recordes } : {}) };
+}
 
 export function resumoDoArquivo(save: Save): Resumo {
   const id = save.andar?.id;

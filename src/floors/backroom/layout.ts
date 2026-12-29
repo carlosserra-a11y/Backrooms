@@ -122,4 +122,5 @@ const objetos: Caixa[] = [
   caixa(195, -4, 195.55, -3.45, 1.35), caixa(204.4, 2.9, 205, 4, 0.75), caixa(21.2, 14.4, 21.6, 14.8, 1.5),
 ];
 
+export const PULAVEIS: readonly Caixa[] = [...mesas, mesaDoMonitor, ...CAIXAS_DOS_MOVEIS].filter((c) => c.altura <= 1);
 export const CAIXAS_FIXAS: readonly Caixa[] = [...paredes, ...pilares, BURACO, ...fundos, ...mesas, mesaDoMonitor, ...objetos, ...CAIXAS_DOS_MOVEIS];

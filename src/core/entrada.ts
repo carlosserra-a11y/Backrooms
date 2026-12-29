@@ -99,6 +99,7 @@ export function criarEntrada(canvas: HTMLCanvasElement, emJogo: () => boolean, n
     get corridaSolta() {
       return corridaSolta;
     },
+    definirMirar: (mira: boolean) => void (mirando = mira),
     definirAgachar: (agachar: boolean) => void (agacharDeToque = agachar),
     soltarMouse: () => document.pointerLockElement && document.exitPointerLock(),
     get mirando() {

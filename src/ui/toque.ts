@@ -13,6 +13,8 @@ const GIRO_DO_DEDO = 1.9;
 const DIVISAO = 0.45;
 
 export interface EstadoDoToque {
+  /** O pulo, agora, passa por cima de algo ou por uma janela: o botão acende. */
+  passagem: boolean;
   acao: string | null;
   temCamera: boolean;
   lanterna: boolean;
@@ -298,6 +300,7 @@ export function criarToque(raiz: HTMLElement, entrada: Entrada) {
       if (estado.acao !== null) rotuloDaAcao.textContent = estado.acao;
       foto.hidden = !estado.temCamera;
       if (corria !== entrada.corridaSolta) correr.setAttribute('aria-pressed', String((corria = entrada.corridaSolta)));
+      pular.classList.toggle('ligada', estado.passagem);
       lanterna.classList.toggle('ligada', estado.lanterna);
       vista.classList.toggle('ligada', estado.terceira);
     },

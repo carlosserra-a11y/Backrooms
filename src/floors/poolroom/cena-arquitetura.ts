@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { detalhar } from '../../render/detalhe';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { dist, type Vec2 } from '../../core/math';
 import { azulejo, METROS_DO_AZULEJO } from '../../render/azulejo';
@@ -264,7 +265,7 @@ export function* criarArquitetura() {
   const mapa = yield* criarMapaDeLuz({ min: X0, lado: COLUNAS * QUADRADO, porMetro: 3, aberto: abertoParaLuz, claraboia: [0, 0, 0, 0] }, LAMPADAS, () => 0.5);
   yield;
   const ladrilho = comReflexoDaAgua(iluminarPorMapa(azulejo({ envMapIntensity: 0.55 }), mapa.luz, AJUSTE));
-  const reboco = comReflexoDaAgua(iluminarPorMapa(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), mapa.luz, AJUSTE));
+  const reboco = comReflexoDaAgua(iluminarPorMapa(detalhar(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })), mapa.luz, AJUSTE));
   // Presa a um material, a textura do mapa é liberada junto com a cena.
   Object.assign(reboco, { mapaDaLuz: mapa.luz.mapaDaLuz.value });
   yield;

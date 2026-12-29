@@ -84,6 +84,13 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **Mínima só tira relevos quando a pessoa escolhe:** trocar os materiais no meio do jogo causaria a travada que se quer evitar. O automático só baixa pixels, sombra e brilho.
 - **Aparência de chefe não muda as regras** nem o tamanho de quem joga: caber nas portas vem primeiro.
 
+## Abertura, movimento e caça
+- **A abertura voltou,** a pedido de um menu mais bonito. Dura um toque, e esse toque é o que libera o som.
+- **Janela só é pulável quando está desenhada aberta,** sem vidro. Atravessar vidro pareceria defeito.
+- **O bote avisa antes:** mais susto e mais difícil, mas quem reage a tempo sempre escapa.
+- **Dificuldade não muda enigma,** só o chefe. Ninguém perde história por jogar no Tranquilo.
+- **Foto na espera em vez de barra de progresso:** o navegador não informa quanto falta, e barra falsa engana.
+
 ## Andar 6
 - **Os objetos e os lugares são sorteados,** mas a foto e o objetivo na tela sempre dizem a verdade.
 - **Ela é triste antes de ser má:** o fim é sentar para jantar. O susto fica para quando ela alcança.

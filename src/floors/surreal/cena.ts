@@ -15,6 +15,7 @@ import type { Dia } from '../dreamcore/hora';
 import { clarao } from '../nostalgia/cena-rua';
 import type { CenaDeFase } from '../tipos';
 import { criarCampo } from './cena-campo';
+import { detalharConstrucao } from '../../render/detalhe';
 import { criarCasa } from './cena-casa';
 import { criarEspelhos } from './cena-espelhos';
 import { criarOlheiro } from './cena-olheiro';
@@ -65,6 +66,7 @@ export function* montarCenaSurreal(andar: Andar7, camera: THREE.Camera, traje: C
   const campo = yield* criarCampo();
   yield;
   const casa = yield* criarCasa();
+  detalharConstrucao(casa.grupo);
   yield;
   const espelhos = yield* criarEspelhos();
   yield;

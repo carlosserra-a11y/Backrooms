@@ -38,6 +38,9 @@ export class CameraJogo {
   private ladeira = 0;
   /** Quanto a vista desce sentado no tobogã. */
   private assento = 0;
+  private atravessava = false;
+  /** Velocidade para o lado, amaciada: o corpo se inclina junto. */
+  private lateral = 0;
 
   get emTerceira(): boolean {
     return this.mistura > 0.4 && this.braco >= BRACO_MINIMO;
@@ -85,6 +88,8 @@ export class CameraJogo {
       this.tombo = Math.min(0.22, this.queda * 0.04);
       this.queda = 0;
     }
+    if (this.atravessava && !j.travessia) this.tombo = 0.13;
+    this.atravessava = j.travessia !== null;
     this.tombo *= Math.exp(-dt * 7);
     this.fase += j.noAr ? 0 : dt * j.velocidade * cadencia(j.correndo, j.agachado);
     this.passo += ((j.movendo && !j.noAr ? Math.min(1, j.velocidade / JOGADOR.andar) * (j.correndo ? 1.25 : 1) : 0) - this.passo) * Math.min(1, dt * 7);
@@ -94,6 +99,18 @@ export class CameraJogo {
 
     this.primeiraPessoa(camera, j);
     camera.position.y -= this.tombo * (1 - Math.min(1, this.tombo)) + this.assento * (1 - this.mistura);
+    if (ajustes.balanco) {
+      const d = direitaDe(j.yaw);
+      this.lateral += ((j.noAr ? 0 : j.embalo.x * d.x + j.embalo.z * d.z) - this.lateral) * Math.min(1, dt * 7);
+      const solto = 1 - this.mistura;
+      camera.rotation.z -= this.lateral * 0.004 * solto;
+      // Passando por cima: a vista mergulha para a frente, apoiada num braço.
+      if (j.travessia) {
+        const meio = Math.sin(Math.PI * j.travessia.t) * solto;
+        camera.rotation.x -= 0.2 * meio;
+        camera.rotation.z += 0.09 * meio;
+      }
+    }
     if (ajustes.balanco && this.passo > 0.01) {
       // Cada pé que pisa derruba um pouco a vista, e o peso passa de um lado para o outro. Na escada o passo pesa mais.
       const forca = this.passo * (1 - this.mistura);

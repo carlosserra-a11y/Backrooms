@@ -197,7 +197,7 @@ describe('telas do menu', () => {
     expect(m.cores().filter((c) => c.atributos.get('aria-pressed') === 'true').map((c) => c.atributos.get('aria-label'))).toEqual(['Azul']);
     m.clicar('Voltar');
     expect(m.chamadas.at(-1)).toBe('sair');
-    expect(m.texto()).toContain('Escolher andar');
+    expect(m.texto()).toContain('Fases');
   });
 
   test('vencer um andar libera a aparência do chefe; as outras ficam trancadas', () => {
@@ -241,7 +241,7 @@ describe('telas do menu', () => {
 
   test('trocar de andar com partida no meio pede confirmação', () => {
     const m = montar({ ...savePadrao(), andar: { id: 'backroom', estado: {} } });
-    m.clicar('Escolher andar');
+    m.clicar('Fases');
     m.clicar('1. Dream Core');
     expect(m.chamadas).toEqual([]);
     expect(m.texto()).toContain('andar 2, Backroom');

@@ -5,7 +5,7 @@ import { acharCaminho, comprimentoCaminho, type Grade } from '../../core/nav';
 import type { Entidade } from '../../entity/entidade';
 
 /** Passos dele quando ninguém olha, em m/s. O jogador anda a 2,5 e corre a 4,5. */
-export const RITMO = { longe: 1.9, perto: 3 } as const;
+export const RITMO = { longe: 2, perto: 3.3 } as const;
 /** Metros de caminho em que ele percebe você e acelera. */
 const PERCEBE = 13;
 /** Meia largura do corpo: um ombro à mostra já conta como visto. */

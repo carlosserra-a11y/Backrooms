@@ -6,7 +6,7 @@ import { criarObra, type Balde, type Canto } from '../../render/obra';
 import { portaDeMadeira } from '../../render/fluorescente';
 import { desenho, escrita, textura } from '../../render/texturas';
 import { achatar, criarMarcas, materialDasMarcas } from '../salazero/cena';
-import { CASAS, dentroDe, MEIA_LARGURA, MEIO_FUNDO, MOVEIS, PAREDE, VAO, type Casa, type Movel, type Tema } from './casas';
+import { CASAS, dentroDe, ladoDaJanelaAberta, MEIA_LARGURA, MEIO_FUNDO, MOVEIS, PAREDE, VAO, type Casa, type Movel, type Tema } from './casas';
 import { MONTAR, type Paleta } from './cena-moveis';
 import { PONTOS } from './layout';
 import type { Andar1 } from './regras';
@@ -79,16 +79,25 @@ interface Janela {
   venezianas: string;
   cortina: string;
   vidro: boolean;
+  aberta?: boolean;
 }
 
-function janela({ c, recheio, espessura }: Parede, { vao, venezianas, cortina, vidro }: Janela): void {
+function janela({ c, recheio, espessura }: Parede, { vao, venezianas, cortina, vidro, aberta = false }: Janela): void {
   const { em, largura, base, topo } = vao;
   const [meio, alto, fundo] = [(base + topo) / 2, topo - base, espessura + 0.06];
   const z = -espessura / 2;
   for (const y of [base, topo]) c.caixa(largura + 0.14, 0.08, fundo, BRANCO, em, y, z);
   for (const lado of [-1, 1]) c.caixa(0.08, alto, fundo, BRANCO, em + (lado * largura) / 2, meio, z);
-  c.caixa(0.05, alto, 0.05, BRANCO, em, meio, z);
-  c.caixa(largura, 0.05, 0.05, BRANCO, em, meio, z);
+  if (aberta) {
+    // Guilhotina levantada e emperrada: o vão de baixo fica livre.
+    for (const dz of [-0.03, 0.03]) {
+      for (const dy of [-0.13, 0.13]) c.caixa(largura - 0.06, 0.045, 0.04, BRANCO, em, topo - 0.18 + dy, z + dz);
+      c.caixa(largura - 0.1, 0.22, 0.014, '#bfe3ff', em, topo - 0.18, z + dz, 'vidro');
+    }
+  } else {
+    c.caixa(0.05, alto, 0.05, BRANCO, em, meio, z);
+    c.caixa(largura, 0.05, 0.05, BRANCO, em, meio, z);
+  }
   if (vidro) c.caixa(largura, alto, 0.02, '#bfe3ff', em, meio, z, 'vidro');
   c.caixa(largura + 0.3, 0.07, 0.18, BRANCO, em, base - 0.05, 0.06);
   for (const lado of [-1, 1]) {
@@ -403,7 +412,10 @@ function construirCasa(obras: Obras, casa: Casa, indice: number): Detalhes {
   const vestir = (parede: Parede, vaos: readonly Vao[]) => {
     paredeComVaos(parede, vaos, casa.cor, ambiente.parede);
     for (const vao of vaos) {
-      if (vao.base > 0) janela(parede, { vao, venezianas: casa.telhado, cortina: ambiente.tecido, vidro: true });
+      if (vao.base > 0) {
+        const livre = parede === frente && Math.sign(vao.em) === ladoDaJanelaAberta(casa.tema);
+        janela(parede, { vao, venezianas: casa.telhado, cortina: ambiente.tecido, vidro: !livre, aberta: livre });
+      }
     }
   };
 
@@ -426,7 +438,8 @@ function construirCasa(obras: Obras, casa: Casa, indice: number): Detalhes {
 
   telhado(centro, { largura, fundo, cor: casa.telhado, oitao: casa.cor });
   fachada(centro, largura, fundo, VAO, casa.telhado);
-  for (const x of [-2.55, 2.55]) floreira(centro, x, fundo / 2 + 0.15, rng);
+  // A da janela aberta foi arrancada: é por ali que se passa.
+  floreira(centro, -2.55 * ladoDaJanelaAberta(casa.tema), fundo / 2 + 0.15, rng);
   interior(dentro, ambiente, { largura, fundo, espessura: PAREDE, vaoDaPorta: VAO });
   moveis(recheio, casa, ambiente, rng);
   // Fita adesiva segurando o desenho na parede do fundo.

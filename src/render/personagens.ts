@@ -27,6 +27,7 @@ const ALTURA_DO_DISFARCE = 2.02;
 function criarDisfarce(id: AparenciaDeChefe) {
   const { criar, altura } = ENTIDADES[APARENCIAS_DE_CHEFE.findIndex((a) => a.id === id)]!;
   const modelo = criar();
+  modelo.grupo.userData.vestido = true;
   const { grupo } = modelo;
   // A luz do chefe fica com o chefe: uma a mais pesaria em todos os materiais do andar.
   const luzes: THREE.Object3D[] = [];
@@ -81,6 +82,10 @@ function criarCientista(traje: CorDoTraje) {
   let ar = 0;
   let agua = 0;
   let sentado = 0;
+  let apoiado = 0;
+  /** Quanto o corpo se joga para a frente ao arrancar, ou para trás ao frear. */
+  let arranco = 0;
+  let ritmoDeAntes = 0;
   const entrada: EntradaDaPose = { fase: 0, movendo: false, correndo: false, agachado: false, tempo: 0, pitch: 0 };
   const alvo = pose(entrada);
   const atual = { ...alvo };
@@ -129,7 +134,11 @@ function criarCientista(traje: CorDoTraje) {
       else pes += (j.altura - pes) * Math.min(1, dt * (j.noAr ? 24 : 10));
       const inclina = dt > 0 && !j.noAr && j.velocidade > 0.1 ? THREE.MathUtils.clamp((pes - antes) / dt / j.velocidade, -0.7, 0.7) : 0;
       ladeira += (inclina - ladeira) * Math.min(1, dt * 7);
-      ar += ((j.noAr && !j.sentado ? 1 : 0) - ar) * Math.min(1, dt * (j.noAr ? 13 : 9));
+      apoiado += ((j.travessia ? 1 : 0) - apoiado) * Math.min(1, dt * (j.travessia ? 16 : 10));
+      const puxao = dt > 0 && !j.noAr ? THREE.MathUtils.clamp(((j.velocidade - ritmoDeAntes) / dt) * 0.012, -0.16, 0.2) : 0;
+      ritmoDeAntes = j.velocidade;
+      arranco += (puxao - arranco) * Math.min(1, dt * 9);
+      ar += ((j.noAr && !j.sentado && !j.travessia ? 1 : 0) - ar) * Math.min(1, dt * (j.noAr ? 13 : 9));
       agua += ((naAgua ? 1 : 0) - agua) * Math.min(1, dt * 6);
       sentado += ((j.sentado ? 1 : 0) - sentado) * Math.min(1, dt * 8);
       if (sombra) sombra.visible = !j.noAr;
@@ -149,6 +158,7 @@ function criarCientista(traje: CorDoTraje) {
       entrada.ar = ar;
       entrada.agua = agua;
       entrada.sentado = sentado;
+      entrada.apoiado = apoiado;
       suavizar(j, dt);
       const a = atual;
 
@@ -156,7 +166,7 @@ function criarCientista(traje: CorDoTraje) {
       // Sentado, quem encosta é a bacia.
       ossos.raiz.position.y = (QUADRIL + alturaNoChao(a) + a.voo) * (1 - sentado) + 0.2 * sentado;
       ossos.raiz.rotation.y = desvio + a.bacia;
-      ossos.coluna.rotation.set(a.tronco * 0.55, a.torcao * 0.4 - desvio * 0.6 - a.bacia, a.gingado + inclinacao);
+      ossos.coluna.rotation.set(a.tronco * 0.55 - arranco, a.torcao * 0.4 - desvio * 0.6 - a.bacia, a.gingado + inclinacao);
       ossos.peito.rotation.set(a.tronco * 0.45, a.torcao * 0.6 - desvio * 0.4, -a.gingado * 0.5);
       ossos.cabeca.rotation.set(a.cabeca, -a.torcao * 0.9 + Math.sin(tempo * 2.7) * medo * 0.22, -a.gingado * 0.5 - inclinacao * 0.6);
 

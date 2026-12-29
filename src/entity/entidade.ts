@@ -18,6 +18,14 @@ export interface Entidade {
   readonly presaPor: number;
   readonly esperaIsca: number;
   readonly esperaBatida: number;
+  /** Onde ela te viu por último e quantos cantos ainda vai vasculhar em volta. */
+  readonly rastro: Vec2 | null;
+  readonly cantos: number;
+  /** Segundos desde que começou o bote; 0 quando não está dando um. */
+  readonly investida: number;
+  readonly esperaInvestida: number;
+  /** Direção do bote, travada quando ela dispara: sair de lado escapa. */
+  readonly rumo: Vec2 | null;
 }
 
 export interface Isca {
@@ -26,7 +34,7 @@ export interface Isca {
 }
 
 export interface ContextoEntidade {
-  jogador: { pos: Vec2; agachado: boolean; correndo: boolean; movendo: boolean };
+  jogador: { pos: Vec2; agachado: boolean; correndo: boolean; movendo: boolean; embalo?: Vec2 };
   caixas: readonly Caixa[];
   grade: Grade;
   rng: () => number;
@@ -53,6 +61,11 @@ export const criarEntidade = (pos: Vec2): Entidade => ({
   presaPor: 0,
   esperaIsca: 0,
   esperaBatida: 0,
+  rastro: null,
+  cantos: 0,
+  investida: 0,
+  esperaInvestida: 0,
+  rumo: null,
 });
 
 const inativa = (e: Entidade): boolean => e.modo === 'ausente' || e.modo === 'vencida';
@@ -94,6 +107,21 @@ function novoDestino(ctx: ContextoEntidade): Vec2 {
   return p;
 }
 
+/** Vasculhando: um canto perto de onde te viu por último. Sem rastro, qualquer lugar. */
+function proximoCanto(e: Entidade, ctx: ContextoEntidade): Entidade {
+  if (!e.rastro || e.cantos <= 0 || ctx.protegido) return { ...mudar(e, 'rondando', novoDestino(ctx)), rastro: null, cantos: 0 };
+  let p = pontoAberto(ctx);
+  for (let i = 0; i < 40 && dist(p, e.rastro) > ENTIDADE.procura.raio; i++) p = pontoAberto(ctx);
+  return { ...mudar(e, 'rondando', p), cantos: e.cantos - 1 };
+}
+
+/** Corta caminho: mira um pouco à frente de quem foge, se não houver parede entre os dois pontos. */
+function adiante({ jogador: { pos, embalo }, caixas }: ContextoEntidade, de: Vec2): Vec2 {
+  if (!embalo || dist(de, pos) < 3) return pos;
+  const p = v(pos.x + embalo.x * ENTIDADE.antecipa, pos.z + embalo.z * ENTIDADE.antecipa);
+  return temLinhaDeVisao(pos, p, caixas) ? p : pos;
+}
+
 /** Ponto livre que não fica dentro de casa fechada (de lá ela não sairia). */
 function pontoAberto(ctx: ContextoEntidade): Vec2 {
   let p = pontoLivreAleatorio(ctx.grade, ctx.rng);
@@ -124,17 +152,17 @@ function decidirLivre(
   dt: number,
 ): Entidade {
   const { vendo, ouvindo } = percepcao;
-  if (vendo) return { ...mudar(e, 'perseguindo', ctx.jogador.pos), semContato: 0 };
+  if (vendo) return { ...mudar(e, 'perseguindo', adiante(ctx, e.pos)), semContato: 0, rastro: ctx.jogador.pos, cantos: ENTIDADE.procura.cantos };
   if (e.modo === 'perseguindo') {
     if (ctx.protegido) return mudar(e, 'rondando', null);
     if (ouvindo) return { ...e, alvo: ctx.jogador.pos, semContato: 0 };
     const semContato = e.semContato + dt;
-    return semContato >= ENTIDADE.desisteApos ? mudar(e, 'rondando', null) : { ...e, semContato };
+    return semContato >= ENTIDADE.desisteApos ? proximoCanto(e, ctx) : { ...e, semContato };
   }
   if (ouvindo) return mudar(e, 'desconfiada', ctx.jogador.pos);
   if (e.modo === 'desconfiada' && !chegou(e) && !ctx.protegido) return e;
   if (e.modo === 'rondando' && !chegou(e)) return e;
-  return mudar(e, 'rondando', novoDestino(ctx));
+  return proximoCanto(e, ctx);
 }
 
 function decidir(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
@@ -173,6 +201,36 @@ function desentalar(e: Entidade, ctx: ContextoEntidade): Entidade {
   return { ...mudar(e, 'rondando', null), pos, presaPor: 0 };
 }
 
+/** Vira aos poucos para onde vai: nada de girar de um quadro para o outro. */
+export function virarPara(yaw: number, alvo: number, dt: number, giro: number = ENTIDADE.giro.ronda): number {
+  const falta = diferencaAngular(alvo, yaw);
+  return Math.abs(falta) <= giro * dt ? alvo : yaw + Math.sign(falta) * giro * dt;
+}
+
+/** Aviso, disparada e cansaço. Devolve null quando ela deve andar como sempre. */
+function investir(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade | null {
+  const { de, ate, aviso, dispara, cansada, ritmo, pausa } = ENTIDADE.investida;
+  // Parada no grito ou presa por uma regra do andar: o bote espera.
+  if (ctx.fatorVelocidade < 0.5) return null;
+  const { pos } = ctx.jogador;
+  if (e.investida === 0) {
+    if (e.modo !== 'perseguindo' || e.semContato > 0 || e.esperaInvestida > 0 || ctx.protegido) return null;
+    const d = dist(e.pos, pos);
+    if (d < de || d > ate || !temLinhaDeVisao(e.pos, pos, ctx.caixas)) return null;
+    return { ...e, investida: dt, rumo: null };
+  }
+  const t = e.investida + dt;
+  if (ctx.protegido || t >= aviso + dispara + cansada) return { ...e, investida: 0, esperaInvestida: pausa, rumo: null, caminho: [], recalcularEm: 0 };
+  if (t < aviso) return { ...e, investida: t, yaw: virarPara(e.yaw, yawPara(e.pos, pos), dt, ENTIDADE.giro.caca) };
+  if (t >= aviso + dispara) return { ...e, investida: t };
+  const d = Math.max(0.01, dist(e.pos, pos));
+  const rumo = e.rumo ?? v((pos.x - e.pos.x) / d, (pos.z - e.pos.z) / d);
+  const passo = ritmo * Math.min(1.1, ctx.fatorVelocidade) * dt;
+  const novo = moverComColisao(e.pos, v(rumo.x * passo, rumo.z * passo), ENTIDADE.raio, ctx.caixas);
+  // Casa fechada continua fechada para ela, mesmo no embalo.
+  return { ...e, investida: t, rumo, pos: ctx.proibido?.(novo) ? e.pos : novo, yaw: yawPara(v(0, 0), rumo) };
+}
+
 function andar(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
   if (e.modo === 'na_casa' || !e.alvo) return e;
   let { caminho, recalcularEm } = e;
@@ -195,13 +253,14 @@ function andar(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
   const delta = v(((proximo.x - e.pos.x) / falta) * passo, ((proximo.z - e.pos.z) / falta) * passo);
   const pos = moverComColisao(e.pos, delta, ENTIDADE.raio, ctx.caixas);
   const presaPor = dist(pos, e.pos) < passo * 0.25 ? e.presaPor + dt : 0;
-  const movida = { ...e, pos, yaw: yawPara(e.pos, proximo), caminho, recalcularEm, presaPor };
+  const movida = { ...e, pos, yaw: virarPara(e.yaw, yawPara(e.pos, proximo), dt, e.modo === 'perseguindo' ? ENTIDADE.giro.caca : ENTIDADE.giro.ronda), caminho, recalcularEm, presaPor };
   return presaPor > ENTIDADE.presaApos ? desentalar(movida, ctx) : movida;
 }
 
 export function passoEntidade(e: Entidade, ctx: ContextoEntidade, dt: number): Entidade {
   if (inativa(e)) return e;
-  return andar(decidir(e, ctx, dt), ctx, dt);
+  const decidida = { ...decidir(e, ctx, dt), esperaInvestida: Math.max(0, e.esperaInvestida - dt) };
+  return investir(decidida, ctx, dt) ?? andar(decidida, ctx, dt);
 }
 
 export function capturou(e: Entidade, jogador: Vec2, caixas: readonly Caixa[]): boolean {

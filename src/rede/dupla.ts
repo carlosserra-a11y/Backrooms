@@ -37,7 +37,7 @@ const empacotar = (e: Entidade) => ({
   p: [arredondar(e.pos.x), arredondar(e.pos.z)],
   y: arredondar(e.yaw),
   a: e.alvo && [arredondar(e.alvo.x), arredondar(e.alvo.z)],
-  s: [e.semContato, e.paradaPor, e.presaPor, e.esperaIsca, e.esperaBatida].map(arredondar),
+  s: [e.semContato, e.paradaPor, e.presaPor, e.esperaIsca, e.esperaBatida, e.investida, e.esperaInvestida].map(arredondar),
 });
 
 export function lerEntidade(bruto: unknown): Entidade | null {
@@ -59,6 +59,11 @@ export function lerEntidade(bruto: unknown): Entidade | null {
     presaPor: numero(s[2]),
     esperaIsca: numero(s[3]),
     esperaBatida: numero(s[4]),
+    investida: Math.max(0, numero(s[5], 0, 10)),
+    esperaInvestida: Math.max(0, numero(s[6], 0, 60)),
+    rastro: null,
+    cantos: 0,
+    rumo: null,
   };
 }
 

@@ -1,4 +1,4 @@
-import { LIMITE_DO_ANDAR } from './dia';
+import { LIMITE_DO_ANDAR, type Dificuldade } from './dia';
 import { limitar } from './math';
 import { ehCorDoTraje, TRAJE_PADRAO, type CorDoTraje } from './traje';
 
@@ -17,6 +17,8 @@ export interface Save {
   andar: { id: string; estado: unknown; /** Segundos já gastos do dia daquele andar. */ hora?: number } | null;
   /** Segundos jogados, mostrado no menu de arquivos. */
   tempo?: number;
+  /** Menor tempo, em segundos, em que cada andar foi vencido. */
+  recordes?: Record<string, number>;
 }
 
 export const ARQUIVOS = [1, 2, 3] as const;
@@ -32,6 +34,8 @@ export type NomeDoBotao = (typeof LUGAR_MOVEL)[number];
 export type LugaresDosBotoes = Partial<Record<NomeDoBotao, readonly [number, number]>>;
 
 export interface Opcoes {
+  /** O quanto o chefe corre e percebe. */
+  dificuldade: Dificuldade;
   qualidade: Qualidade;
   fov: number;
   /** Nitidez da imagem: fração da resolução do nível escolhido. */
@@ -64,6 +68,7 @@ export interface Opcoes {
 export const savePadrao = (): Save => ({ versao: 1, concluidos: [], lembrancas: [], olhos: [], andar: null });
 
 export const opcoesPadrao = (): Opcoes => ({
+  dificuldade: 'normal',
   qualidade: 'auto',
   fov: 75,
   nitidez: 1,
@@ -155,6 +160,12 @@ export function migrar(o: Bruto, migracoes = MIGRACOES, ate = VERSAO): Bruto | n
 /** Save antigo não tem hora: o andar volta de manhã. */
 const lerHora = (n: unknown): { hora?: number } => (typeof n === 'number' && n > 0 && n <= LIMITE_DO_ANDAR ? { hora: Math.floor(n) } : {});
 
+function lerRecordes(bruto: unknown): { recordes?: Record<string, number> } {
+  if (!ehObjeto(bruto)) return {};
+  const bons = Object.entries(bruto).filter((p): p is [string, number] => ehNome(p[0]) && typeof p[1] === 'number' && p[1] > 0 && p[1] <= LIMITE_DO_ANDAR).slice(0, LIMITE_LISTA);
+  return bons.length ? { recordes: Object.fromEntries(bons) } : {};
+}
+
 function validar(o: Bruto): Save {
   const andar = ehObjeto(o.andar) && ehNome(o.andar.id) ? { id: o.andar.id, estado: limpar(o.andar.estado), ...lerHora(o.andar.hora) } : null;
   const tempo = typeof o.tempo === 'number' && Number.isFinite(o.tempo) && o.tempo > 0 ? Math.min(o.tempo, LIMITE_TEMPO) : 0;
@@ -165,6 +176,7 @@ function validar(o: Bruto): Save {
     olhos: nomes(o.olhos),
     andar,
     ...(tempo ? { tempo } : {}),
+    ...lerRecordes(o.recordes),
   };
 }
 
@@ -184,12 +196,15 @@ function lerSave(bruto: string | null, resgate = false): Save | null {
 function juntar(meu: Save, outro: Save): Save {
   const unir = (a: string[], b: string[]): string[] => [...new Set([...a, ...b])];
   const tempo = Math.max(meu.tempo ?? 0, outro.tempo ?? 0);
+  const recordes = { ...outro.recordes };
+  for (const [id, s] of Object.entries(meu.recordes ?? {})) recordes[id] = Math.min(s, recordes[id] ?? s);
   return {
     ...meu,
     concluidos: unir(meu.concluidos, outro.concluidos),
     lembrancas: unir(meu.lembrancas, outro.lembrancas),
     olhos: unir(meu.olhos, outro.olhos),
     ...(tempo ? { tempo } : {}),
+    ...(Object.keys(recordes).length ? { recordes } : {}),
   };
 }
 
@@ -214,6 +229,7 @@ function lerOpcoes(bruto: string | null): Opcoes {
   const logico = (chave: keyof Opcoes): boolean =>
     typeof o[chave] === 'boolean' ? (o[chave] as boolean) : (base[chave] as boolean);
   return {
+    dificuldade: o.dificuldade === 'tranquilo' || o.dificuldade === 'pesadelo' ? o.dificuldade : 'normal',
     qualidade: QUALIDADES.includes(o.qualidade as Qualidade) ? (o.qualidade as Qualidade) : base.qualidade,
     fov: numero('fov', 60, 100),
     nitidez: numero('nitidez', 0.5, 1),

@@ -111,6 +111,15 @@ export function paredesDe({ centro: c }: Casa): Caixa[] {
   ];
 }
 
+/** Uma janela da frente de cada casa ficou sem vidro: dá para entrar e sair por ela. O lado é o que não tem móvel. */
+export const MEIO_DA_JANELA = 2.55;
+export const PEITORIL = 1.05;
+export const ladoDaJanelaAberta = (tema: Tema): 1 | -1 => (tema === 'estudo' ? 1 : -1);
+export const janelaAbertaDe = ({ centro: c, tema }: Casa): Caixa => {
+  const x = c.x + ladoDaJanelaAberta(tema) * MEIO_DA_JANELA;
+  return caixa(x - 0.65, c.z + MEIO_FUNDO - PAREDE, x + 0.65, c.z + MEIO_FUNDO, PEITORIL);
+};
+
 export const portaDe = ({ centro: c }: Casa): Caixa =>
   caixa(c.x - VAO / 2, c.z + MEIO_FUNDO - 0.23, c.x + VAO / 2, c.z + MEIO_FUNDO - 0.02);
 

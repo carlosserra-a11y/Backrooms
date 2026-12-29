@@ -6,14 +6,14 @@ import { unir } from '../../core/uniao';
 import { acharCaminho, comprimentoCaminho, criarGrade, type Grade } from '../../core/nav';
 import { capturou, criarEntidade, passoEntidade, type ContextoEntidade, type Entidade } from '../../entity/entidade';
 import { medoAlvo, suavizarMedo } from '../../fear/medo';
-import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
+import { comecarTravessia, criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador } from '../../player/jogador';
 import { DESENHOS, PISTAS, TEXTOS } from '../../textos';
 import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Fresta, Objetivo, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar1, recadoDoAndar1, type Interativo } from './acoes';
 import { objetivo1 } from './objetivo';
 import { CASAS, dentroDe, naSoleira, pontosDaCasa, portaDe } from './casas';
 import { fotografar, type Foto } from './foto';
-import { ARVORES, CAIXAS_FIXAS, CASA, dentroDaCasa, LIMITES, PONTOS, PORTA_DA_CASA, PORTAO_FECHADO } from './layout';
+import { ARVORES, CAIXAS_FIXAS, CASA, dentroDaCasa, LIMITES, PONTOS, PORTA_DA_CASA, PORTAO_FECHADO, PULAVEIS } from './layout';
 import { fraseDoRecado, RECADOS, type IdDeRecado } from './recados';
 import { lerEstado, type EstadoAndar1, type Zona } from './estado';
 
@@ -179,13 +179,15 @@ export class Andar1 implements AndarSim {
     return this.gradeEmCache.grade;
   }
 
+  readonly pulaveis = PULAVEIS;
+
   mirar(yaw: number, pitch: number): void {
     this.jogador = mirarJogador(this.jogador, yaw, pitch);
   }
 
   atualizar(dt: number, intencao: Intencao): Evento[] {
     const eventos: Evento[] = [];
-    this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo);
+    this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo, { pulaveis: PULAVEIS });
     this.graca = Math.max(0, this.graca - dt);
     this.dizerObjetivo(dt, eventos);
     this.contarSurgimento(dt, eventos);
@@ -408,7 +410,8 @@ export class Andar1 implements AndarSim {
   }
 
   pularJanela(): Evento[] {
-    this.jogador = { ...this.jogador, pos: PONTOS.janelaFora, yaw: 0 };
+    const { pos } = this.jogador;
+    this.jogador = comecarTravessia({ ...this.jogador, yaw: 0, pitch: 0 }, { de: pos, para: PONTOS.janelaFora, alturaDe: 0, alturaPara: 0, borda: 1.05, t: 0, dura: 0.8, fina: true });
     return [{ tipo: 'som', nome: 'janela' }];
   }
 

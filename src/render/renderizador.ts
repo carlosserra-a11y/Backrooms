@@ -1,28 +1,31 @@
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { descartarCena, type Reflexo } from './malhas';
 import type { Qualidade } from '../core/save';
 import { limiteDeResolucao, nivelInicial } from '../core/toque';
-import { SHADER_DO_MEDO } from './shader';
+import { Revelacao } from './revelacao';
 import { aoMudarPalco, medidas } from '../core/palco';
 
 export type Nivel = Exclude<Qualidade, 'auto'>;
 
-const NIVEIS: Record<Nivel, { escala: number; bloom: boolean; sombra: number }> = {
-  minimo: { escala: 0.45, bloom: false, sombra: 0 },
-  baixo: { escala: 0.65, bloom: false, sombra: 0 },
-  medio: { escala: 0.85, bloom: true, sombra: 0 },
-  alto: { escala: 1, bloom: true, sombra: 1024 },
-  ultra: { escala: 1.5, bloom: true, sombra: 2048 },
+/** `contato`: a sombra dos cantos e pés de móveis. */
+const NIVEIS: Record<Nivel, { escala: number; brilho: boolean; sombra: number; contato: boolean; amostras: number }> = {
+  minimo: { escala: 0.45, brilho: false, sombra: 0, contato: false, amostras: 0 },
+  baixo: { escala: 0.65, brilho: true, sombra: 0, contato: false, amostras: 2 },
+  medio: { escala: 0.85, brilho: true, sombra: 0, contato: true, amostras: 2 },
+  alto: { escala: 1, brilho: true, sombra: 1024, contato: true, amostras: 4 },
+  ultra: { escala: 1.5, brilho: true, sombra: 2048, contato: true, amostras: 4 },
 };
 const ORDEM: Nivel[] = ['minimo', 'baixo', 'medio', 'alto', 'ultra'];
 
 export const SEGUNDOS_PARA_BAIXAR = 4;
+/** No automático a imagem primeiro perde um pouco de resolução, que mal se nota; só depois cai de nível. */
+export const FOLGAS = [1, 0.88, 0.76, 0.66] as const;
+const SEGUNDOS_PARA_AFINAR = 1.5;
+/** Tempo folgado antes de tentar devolver um degrau, e quantas tentativas frustradas até desistir. */
+const SEGUNDOS_PARA_DEVOLVER = 14;
+const TENTATIVAS = 2;
 const QUADRO_LENTO = 1 / 45;
 /** Com a trava de 30 quadros, lento é bem abaixo dela. */
 const QUADRO_LENTO_NA_TRAVA = 1 / 23;
@@ -108,10 +111,14 @@ export interface Efeitos {
 export class Renderizador {
   readonly camera = new THREE.PerspectiveCamera(75, 1, 0.1, 800);
   private readonly webgl: THREE.WebGLRenderer;
-  private readonly composer: EffectComposer;
-  private readonly passeCena: RenderPass;
-  private readonly bloom: UnrealBloomPass;
-  private readonly efeito: ShaderPass;
+  private readonly revelacao = new Revelacao();
+  private readonly passeCena = { scene: new THREE.Scene() };
+  private quadros = 0;
+  /** A próxima imagem precisa refazer as sombras, mesmo fora da vez. */
+  private sombraVelha = true;
+  private folga = 0;
+  private quadrosBons = 0;
+  private recaidas = 0;
   private nivel: Nivel;
   private automatico = true;
   private quadrosLentos = 0;
@@ -148,7 +155,7 @@ export class Renderizador {
     private aprendido: Nivel | null = null,
   ) {
     this.nivel = aprendido ?? nivelInicial(celular, navigator.userAgent);
-    this.webgl = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.webgl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.webgl.toneMapping = THREE.ACESFilmicToneMapping;
     this.webgl.shadowMap.type = THREE.PCFShadowMap;
     // Conferir erros obriga a esperar a placa em cada shader; só vale a pena desenvolvendo.
@@ -156,16 +163,6 @@ export class Renderizador {
     this.sonda.layers.set(CAMADA_DE_AQUECIMENTO);
     this.pmrem = new THREE.PMREMGenerator(this.webgl);
     this.estudio = this.pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.composer = new EffectComposer(this.webgl);
-    this.passeCena = new RenderPass(new THREE.Scene(), this.camera);
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(512, 512), 0.35, 0.5, 0.92);
-    // Um único ponto com conta estourada viraria tela preta: o brilho espalharia o erro por tudo.
-    this.bloom.materialHighPassFilter.fragmentShader = this.bloom.materialHighPassFilter.fragmentShader.replace(
-      'float v = luminance',
-      'texel = min(max(texel, vec4(0.0)), vec4(60000.0));\n float v = luminance',
-    );
-    this.efeito = new ShaderPass(SHADER_DO_MEDO);
-    for (const passe of [this.passeCena, this.bloom, new OutputPass(), this.efeito]) this.composer.addPass(passe);
     aoMudarPalco(() => this.redimensionar());
     this.aplicarNivel();
   }
@@ -173,6 +170,7 @@ export class Renderizador {
   usarCena(scene: THREE.Scene, reflexo?: Reflexo): void {
     this.iluminar(scene, reflexo);
     this.passeCena.scene = scene;
+    this.sombraVelha = true;
     this.ajustarCena(scene);
   }
 
@@ -305,6 +303,7 @@ export class Renderizador {
 
   definirQualidade(qualidade: Qualidade): void {
     this.automatico = qualidade === 'auto';
+    this.folga = this.recaidas = 0;
     this.nivel = qualidade === 'auto' ? (this.aprendido ?? nivelInicial(this.celular, navigator.userAgent)) : qualidade;
     this.aplicarNivel();
   }
@@ -321,14 +320,8 @@ export class Renderizador {
   }
 
   private aplicarNivel(): void {
-    this.bloom.enabled = NIVEIS[this.nivel].bloom;
-    // O composer desenha fora da tela: sem isto as bordas ficam serrilhadas.
-    const amostras = this.nivel === 'minimo' ? 0 : this.nivel === 'baixo' ? 2 : 4;
-    for (const alvo of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-      if (alvo.samples === amostras) continue;
-      alvo.samples = amostras;
-      alvo.dispose();
-    }
+    this.revelacao.ajustar(NIVEIS[this.nivel]);
+    this.sombraVelha = true;
     this.ajustarCena(this.passeCena.scene);
     this.redimensionar();
   }
@@ -363,11 +356,10 @@ export class Renderizador {
 
   redimensionar(): void {
     const { largura, altura } = medidas();
-    const proporcao = limiteDeResolucao(window.devicePixelRatio, this.celular) * NIVEIS[this.nivel].escala * this.nitidez;
+    const proporcao = limiteDeResolucao(window.devicePixelRatio, this.celular) * NIVEIS[this.nivel].escala * this.nitidez * FOLGAS[this.folga]!;
     this.webgl.setPixelRatio(proporcao);
     this.webgl.setSize(largura, altura, false);
-    this.composer.setPixelRatio(proporcao);
-    this.composer.setSize(largura, altura);
+    this.revelacao.tamanho(largura * proporcao, altura * proporcao);
     this.camera.aspect = largura / altura;
     this.camera.updateProjectionMatrix();
   }
@@ -378,14 +370,24 @@ export class Renderizador {
     this.camera.updateProjectionMatrix();
   }
 
-  /** No automático, baixa um degrau se ficar abaixo de ~45 fps por alguns segundos. */
+  /** No automático: primeiro afina a resolução; se ainda assim ficar abaixo de ~45 fps, baixa um nível. */
   private vigiarDesempenho(dt: number): void {
     if (!this.automatico || !this.vigiar || this.baixando || document.hidden) return;
     this.quadrosLentos = contarLentidao(this.quadrosLentos, dt, this.travado ? QUADRO_LENTO_NA_TRAVA : QUADRO_LENTO);
+    this.quadrosBons = this.quadrosLentos > 0 ? 0 : this.quadrosBons + dt;
+    if (this.folga > 0 && this.recaidas < TENTATIVAS && this.quadrosBons > SEGUNDOS_PARA_DEVOLVER) return this.afinar(-1);
+    if (this.folga < FOLGAS.length - 1) return void (this.quadrosLentos >= SEGUNDOS_PARA_AFINAR && this.afinar(1));
     const atual = ORDEM.indexOf(this.nivel);
     if (this.quadrosLentos < SEGUNDOS_PARA_BAIXAR || atual === 0) return;
     this.quadrosLentos = 0;
     void this.baixarPara(ORDEM[atual - 1]!).finally(() => (this.baixando = false));
+  }
+
+  private afinar(passo: 1 | -1): void {
+    if (passo < 0) this.recaidas++;
+    this.folga += passo;
+    this.quadrosLentos = this.quadrosBons = 0;
+    this.redimensionar();
   }
 
   /** Tirar as sombras troca todos os shaders: compila os novos antes, com o jogo andando. */
@@ -414,19 +416,26 @@ export class Renderizador {
     // O jogador pode ter escolhido outra qualidade enquanto isso.
     if (!this.automatico || this.nivel !== antigo) return;
     this.nivel = novo;
+    this.folga = 1; // Entra no nível novo já aliviado; se sobrar, a nitidez volta.
     this.aprendido = novo;
     this.aoBaixar(novo);
     this.aplicarNivel();
   }
 
   desenhar(efeitos: Efeitos, dt: number): void {
-    const u = this.efeito.uniforms;
+    const u = this.revelacao.efeito.uniforms;
     u.tempo!.value = efeitos.tempo;
     u.medo!.value = efeitos.medo;
     u.escurecer!.value = efeitos.escurecer;
     u.branco!.value = efeitos.branco;
     u.ceu!.value = efeitos.ceu;
-    this.composer.render(dt);
+    // O mapa de sombra custa uma cena inteira: refeito a cada dois quadros, ninguém nota.
+    const { shadowMap } = this.webgl;
+    shadowMap.autoUpdate = false;
+    if (this.sombraVelha || this.quadros++ % 2 === 0) shadowMap.needsUpdate = true;
+    this.sombraVelha = false;
+    this.revelacao.desenhar(this.webgl, this.passeCena.scene, this.camera);
+    shadowMap.autoUpdate = true;
     this.vigiarDesempenho(dt);
   }
 

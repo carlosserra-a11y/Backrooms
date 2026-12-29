@@ -6,7 +6,9 @@ import { FICHAS } from '../app/galeria';
 import { limparCodigo, TAMANHO_DO_CODIGO } from '../rede/ligacao';
 import { botao, el, vizinhoNaGrade } from './dom';
 import { ABA_DE_CONTROLES, painelDeOpcoes } from './opcoes';
-import { confirmaApagar, type Resumo } from './resumo';
+import { criarCartaz } from './cartaz';
+import { fotoDoAndar, fraseDoAndar } from './lugares';
+import { confirmaApagar, relogio, type Resumo } from './resumo';
 
 export interface AcoesDeMenu {
   /** Entra no arquivo escolhido: continua a partida ou começa uma nova. */
@@ -58,18 +60,29 @@ const COLUNAS_DE_CORES = 5;
 
 /** Telas cheias: menus, personagem, pausa, opções, créditos, diário e fim do andar. */
 export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
+  const cartaz = criarCartaz(raiz);
   const tela = el('div', 'tela');
   raiz.append(tela);
+  let tirarAbertura = (): void => {};
 
   const abrir = (classe: string, filhos: Node[], foco = 'button'): void => {
     tela.className = `tela visivel ${classe}`;
     tela.replaceChildren(el('div', 'quadro', filhos));
-    tela.querySelector<HTMLElement>(foco)?.focus();
+    (tela.querySelector<HTMLElement>(foco) ?? tela.querySelector<HTMLElement>('button'))?.focus();
   };
   const titulo = (texto: string): HTMLElement => el('h1', 'titulo', texto);
   const nota = (texto: string): HTMLElement => el('p', 'nota', texto);
   /** O nome do jogo, em papel de parede sob uma lâmpada cansada. */
   const letreiro = (): HTMLElement => el('h1', 'titulo letreiro', NOME_DO_JOGO);
+  /** Foto de um andar. Se não carregar, fica o fundo escuro do cartão. */
+  function retrato(id: string): HTMLImageElement {
+    const img = el('img', 'retrato');
+    img.src = fotoDoAndar(id);
+    img.alt = '';
+    img.draggable = false;
+    img.addEventListener('error', () => (img.style.visibility = 'hidden'));
+    return img;
+  }
   const secao = (texto: string): HTMLElement => el('h2', 'secao', texto);
 
   /** Um cartão clicável; `marcado` vira o escolhido do grupo. */
@@ -95,28 +108,70 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     );
   }
 
+  /** A primeira tela: a lâmpada acende, e o primeiro toque libera o som. */
+  function abertura(): void {
+    const comando = acoes.toque() ? 'Toque para entrar' : 'Aperte qualquer tecla';
+    const cena = el('div', 'abertura', [
+      el('div', 'abertura-centro', [letreiro(), el('p', 'abertura-frase', 'ele ainda está esperando'), el('p', 'abertura-comando', comando)]),
+      el('p', 'abertura-aviso', 'Melhor com fones. Imagens que ondulam, clarões e sustos: em Opções dá para reduzir tudo.'),
+    ]);
+    raiz.append(cena);
+    tela.inert = true;
+    const sair = (e?: Event): void => {
+      // F5, Ctrl e companhia são do navegador.
+      if (e instanceof KeyboardEvent && (e.ctrlKey || e.altKey || e.metaKey || /^F\d+$/.test(e.key))) return;
+      e?.preventDefault();
+      e?.stopPropagation();
+      tirarAbertura();
+      tela.querySelector<HTMLElement>('button')?.focus();
+    };
+    window.addEventListener('keydown', sair, { capture: true });
+    cena.addEventListener('click', sair);
+    tirarAbertura = () => {
+      tirarAbertura = () => {};
+      window.removeEventListener('keydown', sair, { capture: true });
+      tela.inert = false;
+      cena.classList.add('saindo');
+      setTimeout(() => cena.remove(), 700);
+    };
+  }
+
+  /** O cartão grande do menu: para onde a partida leva, com a foto do lugar. */
+  function cartaoDaPartida(n: Arquivo, resumo: Resumo): HTMLElement {
+    const andar = resumo.andar ?? 'dreamcore';
+    const verbo = resumo.vazio ? 'Jogar' : resumo.vencido ? 'Jogar de novo' : 'Continuar';
+    const b = botao('', () => (resumo.vazio ? entrada(n) : acoes.jogarArquivo(n)), 'partida');
+    const vencidos = new Set(resumo.concluidos);
+    const degraus = el('span', 'degraus', ANDARES.filter((a) => a.disponivel).map((a) => el('i', vencidos.has(a.id) ? 'vencido' : a.id === resumo.andar && !resumo.vazio ? 'atual' : '')));
+    b.append(
+      el('span', 'partida-texto', [
+        el('strong', '', verbo),
+        el('span', 'partida-lugar', resumo.vazio ? 'Partida nova · a porta amarela' : resumo.titulo),
+        el('span', 'partida-detalhe', resumo.vazio ? fraseDoAndar(andar) : resumo.detalhe),
+        degraus,
+      ]),
+      retrato(andar),
+    );
+    return b;
+  }
+
   function principal(aviso?: string): void {
     const n = acoes.arquivoAtual();
     const resumo = acoes.resumo(n);
-    const continuar = resumo.vazio
-      ? []
-      : [botao(resumo.vencido ? 'Jogar de novo' : 'Continuar', () => acoes.jogarArquivo(n), 'botao destaque'), nota(`Arquivo ${n} · ${resumo.titulo} · ${resumo.detalhe}`)];
     abrir('menu principal', [
-      el('p', 'chamada', 'ele ainda está esperando'),
-      letreiro(),
+      el('header', 'marca', [letreiro(), el('p', 'chamada', 'ele ainda está esperando')]),
       ...(aviso ? [nota(aviso)] : []),
+      cartaoDaPartida(n, resumo),
       el('nav', 'lista', [
-        ...continuar,
-        botao('Jogar', () => entrada(n), resumo.vazio ? 'botao destaque' : 'botao'),
+        ...(resumo.vazio ? [] : [botao('Jogar', () => entrada(n))]),
+        botao('Fases', () => andares()),
         ...(acoes.podeDupla() ? [botao('Jogar em dupla', () => dupla())] : []),
         botao('Personagem', () => personagem()),
-        botao('Escolher andar', () => andares()),
         botao('Galeria', () => galeria(0)),
         botao('Opções', () => opcoes(() => principal())),
-        botao('Créditos', () => creditos()),
         ...(acoes.ensinarIcone() ? [botao('Tela cheia no iPhone', () => icone())] : []),
+        botao('Créditos', () => creditos()),
       ]),
-      nota('Cores fortes, imagem ondulando e sons que sobem de repente. Sensível a luzes? Ative "Reduzir flashes" nas opções.'),
       ...(acoes.semSave() ? [nota('Seu navegador bloqueou o armazenamento: o progresso vale só até fechar a página.')] : []),
     ]);
   }
@@ -334,7 +389,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
         el('nav', 'fileira', [
           botao(resumo.vazio ? 'Começar' : resumo.vencido ? 'Jogar de novo' : 'Continuar', () => acoes.jogarArquivo(escolhido), 'botao destaque'),
           ...(resumo.vazio ? [] : [apagar]),
-          botao('Configurações', () => opcoes(() => entrada(escolhido))),
+          botao('Opções', () => opcoes(() => entrada(escolhido))),
           botao('Voltar', () => principal()),
         ]),
       ],
@@ -366,17 +421,29 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
   }
 
   function andares(): void {
-    const { emAndamento } = acoes.resumo(acoes.arquivoAtual());
-    const itens = ANDARES.map((a, i) => {
-      const situacao = !a.disponivel ? ' · em breve' : a.id === emAndamento ? ' · continuar' : '';
-      const b = botao(`${i + 1}. ${a.nome}${situacao}`, () => {
-        if (emAndamento && emAndamento !== a.id) trocarDeAndar(emAndamento, a.id);
-        else acoes.escolher(a.id);
-      });
+    const { emAndamento, concluidos = [], recordes = {} } = acoes.resumo(acoes.arquivoAtual());
+    const cartoes = ANDARES.map((a, i) => {
+      const venceu = concluidos.includes(a.id);
+      const recorde = recordes[a.id];
+      const situacao = !a.disponivel ? 'em breve' : a.id === emAndamento ? 'continuar' : venceu ? `vencida${recorde ? ` · ${relogio(recorde)}` : ''}` : '';
+      const b = botao(
+        '',
+        () => {
+          if (emAndamento && emAndamento !== a.id) trocarDeAndar(emAndamento, a.id);
+          else acoes.escolher(a.id);
+        },
+        `fase${a.disponivel ? '' : ' trancada'}${venceu ? ' vencida' : ''}${a.id === emAndamento ? ' atual' : ''}`,
+      );
       b.disabled = !a.disponivel;
+      b.append(
+        el('span', 'fase-nome', `${i + 1}. ${a.nome}`),
+        el('span', 'fase-frase', fraseDoAndar(a.id)),
+        ...(situacao ? [el('span', 'fase-situacao', situacao)] : []),
+        ...(a.disponivel ? [retrato(a.id)] : []),
+      );
       return b;
     });
-    abrir('menu', [titulo('Andares'), el('nav', 'lista duas-colunas', itens), botao('Voltar', () => principal())]);
+    abrir('menu largo', [el('header', 'cabecalho', [titulo('Fases'), botao('Voltar', () => principal())]), el('nav', 'fases', cartoes)], emAndamento ? '.fase.atual' : '.fase:not(.vencida):not(:disabled)');
   }
 
   /** O arquivo guarda um andar por vez: entrar em outro apaga o que está no meio. */
@@ -404,7 +471,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
 
   function opcoes(voltar: () => void, aba = 0): void {
     const arrumar = (): void => acoes.arrumarBotoes(() => opcoes(voltar, ABA_DE_CONTROLES));
-    abrir('menu', [titulo('Configurações'), painelDeOpcoes(acoes.opcoes(), (o) => acoes.mudarOpcoes(o), arrumar, aba), botao('Voltar', voltar)]);
+    abrir('menu largo ajustes', [el('header', 'cabecalho', [titulo('Opções'), botao('Voltar', voltar)]), painelDeOpcoes(acoes.opcoes(), (o) => acoes.mudarOpcoes(o), arrumar, aba)], '.aba[aria-pressed="true"]');
   }
 
   let reiniciarArmadoEm = 0;
@@ -422,18 +489,19 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
       },
       'botao reiniciar',
     );
+    const TECLAS: readonly (readonly [string, string])[] = [['W A S D', 'andar'], ['Shift', 'correr'], ['R', 'correr sozinho'], ['Espaço', 'pular, passar janela'], ['C', 'agachar'], ['E', 'usar'], ['F', 'luz'], ['V', 'trocar visão'], ['Tab', 'diário'], ['Controle', 'A usa, X pula, B agacha, RB corre'], ['Botão direito', 'mirar a câmera']];
+    const DEDOS: readonly (readonly [string, string])[] = [['Analógico', 'andar; até a borda, correr'], ['Correr', 'corre sozinho'], ['Arrastar', 'olhar em volta'], ['Pular aceso', 'passa por cima ou pela janela']];
+    const ajuda = el('dl', 'teclas', (acoes.toque() ? DEDOS : TECLAS).flatMap(([t, f]) => [el('dt', '', t), el('dd', '', f)]));
     const tela = [
       titulo('Pausa'),
-      nota(
-        acoes.toque()
-          ? 'Joystick anda (passando da borda, corre) · arraste do outro lado para olhar · botão Correr: corre sozinho, e o joystick escolhe a direção · toque de novo para parar · botões, sensibilidade e qualidade: em Configurações'
-          : 'WASD anda · Shift corre · R corre sozinho · Espaço pula · C agacha · E interage · F luz da câmera · V troca a visão · Tab diário · botão direito + clique fotografa',
-      ),
-      el('nav', 'lista', [
-        botao('Continuar', () => acoes.retomar()),
-        botao('Configurações', () => opcoes(() => pausa(noAndar, convidado))),
-        ...(noAndar ? [botao('Destravar (volta à entrada)', () => acoes.destravar()), ...(convidado ? [] : [reiniciar])] : []),
-        botao('Sair para o menu', () => acoes.sair()),
+      el('div', 'pausa-corpo', [
+        el('nav', 'lista', [
+          botao('Continuar', () => acoes.retomar(), 'botao destaque'),
+          botao('Opções', () => opcoes(() => pausa(noAndar, convidado))),
+          ...(noAndar ? [botao('Destravar (volta à entrada)', () => acoes.destravar()), ...(convidado ? [] : [reiniciar])] : []),
+          botao('Sair para o menu', () => acoes.sair()),
+        ]),
+        ajuda,
       ]),
     ];
     if (confirmando) abrir('pausa', tela, '.reiniciar');
@@ -481,12 +549,14 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
           : 'Não há mais portas. Por enquanto.',
       ),
       ...(premio ? [nota(premio)] : []),
-      nota('Seu progresso está guardado. Para jogar um andar de novo, use "Escolher andar".'),
+      nota('Seu progresso está guardado. Para jogar um andar de novo, use "Fases".'),
       botao('Voltar ao menu', () => acoes.sair()),
     ]);
   }
 
   return {
+    cartaz,
+    abertura,
     principal,
     dupla,
     sala,
@@ -497,6 +567,7 @@ export function criarTelas(raiz: HTMLElement, acoes: AcoesDeMenu) {
     imagemPerdida,
     erro: (texto: string) => abrir('aviso', [letreiro(), nota(texto)]),
     fechar: () => {
+      tirarAbertura();
       tela.className = 'tela';
       tela.replaceChildren();
     },

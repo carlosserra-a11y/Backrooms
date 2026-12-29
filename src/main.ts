@@ -1,4 +1,5 @@
 import './ui/estilo.css';
+import './ui/menu.css';
 import { criarJogo } from './app/jogo';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#tela');

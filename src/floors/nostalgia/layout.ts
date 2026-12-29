@@ -46,23 +46,24 @@ export function comodoDe(p: Vec2): NomeDoComodo | null {
   return null;
 }
 
-export interface Vao { em: number; largura: number; base: number; topo: number; tipo: 'porta' | 'arco' | 'portao' | 'janela' }
+export interface Vao { em: number; largura: number; base: number; topo: number; tipo: 'porta' | 'arco' | 'portao' | 'janela'; /** Folha levantada: dá para passar por ela. */ aberta?: boolean }
 /** Trecho de parede entre dois lugares. `a` fica do lado de menor x (ou z); null é a rua. */
 export interface Parede { eixo: 'x' | 'z'; plano: number; de: number; ate: number; a: NomeDoComodo | null; b: NomeDoComodo | null; vaos: readonly Vao[] }
 const janela = (em: number, largura: number, base = 0.95, topo = 2.25): Vao => ({ em, largura, base, topo, tipo: 'janela' });
+const aberta = (em: number, largura: number): Vao => ({ ...janela(em, largura), aberta: true });
 const porta = (em: number): Vao => ({ em, largura: 1.5, base: 0, topo: 2.25, tipo: 'porta' });
 const arco = (em: number, largura: number): Vao => ({ em, largura, base: 0, topo: 2.4, tipo: 'arco' });
 /** eixo 'x': a parede corre ao longo de x, com z = plano. */
 export const PAREDES: readonly Parede[] = [
-  { eixo: 'x', plano: 4, de: -10, ate: 0, a: 'sala', b: null, vaos: [janela(-7, 2), janela(-3, 2)] },
+  { eixo: 'x', plano: 4, de: -10, ate: 0, a: 'sala', b: null, vaos: [aberta(-7, 2), janela(-3, 2)] },
   { eixo: 'x', plano: 4, de: 0, ate: 3, a: 'hall', b: null, vaos: [porta(1.5)] },
   { eixo: 'x', plano: 4, de: 3, ate: 10, a: 'garagem', b: null, vaos: [{ em: 6.5, largura: 4.4, base: 0, topo: 2.4, tipo: 'portao' }] },
   { eixo: 'x', plano: -8, de: -10, ate: -1, a: null, b: 'jantar', vaos: [janela(-8, 1.6), porta(-4.5), janela(-2.35, 1.3, 1.25)] },
-  { eixo: 'x', plano: -8, de: -1, ate: 4.5, a: null, b: 'crianca', vaos: [janela(1.6, 1.8)] },
+  { eixo: 'x', plano: -8, de: -1, ate: 4.5, a: null, b: 'crianca', vaos: [aberta(1.6, 1.8)] },
   { eixo: 'x', plano: -8, de: 4.5, ate: 10, a: null, b: 'pais', vaos: [janela(7.2, 1.8, 1.2)] },
   { eixo: 'z', plano: -10, de: -8, ate: -1.5, a: null, b: 'jantar', vaos: [janela(-4.8, 2.4, 0.85)] },
   { eixo: 'z', plano: -10, de: -1.5, ate: 4, a: null, b: 'sala', vaos: [janela(1.2, 1.8)] },
-  { eixo: 'z', plano: 10, de: -8, ate: -3.5, a: 'pais', b: null, vaos: [janela(-6.2, 1.5)] },
+  { eixo: 'z', plano: 10, de: -8, ate: -3.5, a: 'pais', b: null, vaos: [aberta(-6.2, 1.5)] },
   { eixo: 'z', plano: 10, de: -3.5, ate: -1.5, a: 'corredor', b: null, vaos: [] },
   { eixo: 'z', plano: 10, de: -1.5, ate: 4, a: 'garagem', b: null, vaos: [janela(1.2, 1.2, 1.6, 2.2)] },
   { eixo: 'x', plano: -1.5, de: -10, ate: -1, a: 'jantar', b: 'sala', vaos: [arco(-6, 3)] },
@@ -218,11 +219,18 @@ const quintal: Caixa[] = [
   emVolta(v(-12.2, -14.4), 0.5, 1.1, 0.6),
   ...[-1, 1].map((s) => emVolta(v(VARAL.x + s * VARAL.meia, VARAL.z), 0.07, 2)),
 ];
+export const JANELAS_ABERTAS: readonly Caixa[] = PAREDES.flatMap(({ eixo, plano, vaos }) =>
+  vaos.filter((x) => x.aberta).map(({ em, largura, base }) => {
+    const [a, b, g] = [em - largura / 2, em + largura / 2, GROSSURA / 2];
+    return eixo === 'x' ? caixa(a, plano - g, b, plano + g, base) : caixa(plano - g, a, plano + g, b, base);
+  }));
+const PULAVEIS: readonly Caixa[] = [...JANELAS_ABERTAS, ...[...moveis, ...quintal].filter((c) => c.altura <= 1)];
 export const CAIXAS_FIXAS: readonly Caixa[] = [...solidas(), ...doLadoDeFora, ...moveis, ...quintal, ...PAREDES_DOS_FUNDOS];
 
 export const PLANTA: Planta = {
   limites: LIMITES,
   fixas: CAIXAS_FIXAS,
+  pulaveis: PULAVEIS,
   dela: CAIXAS_FIXAS,
   nascimento: PONTOS.nascimento,
   saida: v(PONTOS.saida.x, PONTOS.saida.z - 0.6),

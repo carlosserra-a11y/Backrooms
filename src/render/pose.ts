@@ -26,6 +26,8 @@ export interface EntradaDaPose {
   ar?: number;
   agua?: number;
   sentado?: number;
+  /** De 0 a 1: passando por cima de uma mureta ou janela, com as mãos no apoio. */
+  apoiado?: number;
 }
 
 export interface Pose {
@@ -81,7 +83,7 @@ export const alturaNoChao = (p: Pose): number =>
   Math.max(alcance(p.quadrilE, p.joelhoE, p.tornozeloE), alcance(p.quadrilD, p.joelhoD, p.tornozeloD)) - QUADRIL;
 
 /** Calcula a pose; passe `saida` para reaproveitar o mesmo objeto a cada quadro. */
-export function pose({ fase, movendo, correndo, agachado, tempo, pitch, ladeira = 0, ar = 0, agua = 0, sentado = 0 }: EntradaDaPose, saida = {} as Pose): Pose {
+export function pose({ fase, movendo, correndo, agachado, tempo, pitch, ladeira = 0, ar = 0, agua = 0, sentado = 0, apoiado = 0 }: EntradaDaPose, saida = {} as Pose): Pose {
   const corrida = movendo && correndo && !agachado;
   const passada = movendo ? passadaDe(correndo, agachado) : 0;
   const onda = vaivem(fase);
@@ -146,6 +148,23 @@ export function pose({ fase, movendo, correndo, agachado, tempo, pitch, ladeira 
     saida.asas = vai(saida.asas, 0.55);
     saida.tronco = vai(saida.tronco, -0.16);
     saida.voo *= 1 - ar;
+  }
+  if (apoiado > 0) {
+    // As mãos seguram a borda embaixo do corpo, uma perna passa dobrada e a outra vem atrás.
+    const vai = (de: number, para: number): number => de + (para - de) * apoiado;
+    saida.quadrilE = vai(saida.quadrilE, 1.55);
+    saida.quadrilD = vai(saida.quadrilD, 0.75);
+    saida.joelhoE = vai(saida.joelhoE, -1.5);
+    saida.joelhoD = vai(saida.joelhoD, -1.75);
+    saida.tornozeloE = vai(saida.tornozeloE, -0.2);
+    saida.tornozeloD = vai(saida.tornozeloD, -0.5);
+    saida.ombroE = vai(saida.ombroE, 0.62);
+    saida.ombroD = vai(saida.ombroD, 0.5);
+    saida.cotoveloE = vai(saida.cotoveloE, 0.18);
+    saida.cotoveloD = vai(saida.cotoveloD, 0.3);
+    saida.asas = vai(saida.asas, 0.12);
+    saida.tronco = vai(saida.tronco, -0.62);
+    saida.voo *= 1 - apoiado;
   }
   if (sentado > 0) {
     const vai = (de: number, para: number): number => de + (para - de) * sentado;

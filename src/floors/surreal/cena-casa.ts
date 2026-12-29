@@ -49,6 +49,10 @@ export function construirCasca(obra: Obra): void {
       for (const l of [-1, 1]) pos(0.11, alto + 0.14, GROSSURA + 0.1, BRANCO, v.em + l * (v.largura / 2 + 0.02), meio + 0.04, 0);
       pos(v.largura + 0.3, 0.12, GROSSURA + 0.14, BRANCO, v.em, v.topo + 0.05, 0);
       if (!v.janela) continue;
+      if (v.aberta) {
+        pos(v.largura + 0.34, 0.07, GROSSURA + 0.26, BRANCO, v.em, v.base - 0.02, 0);
+        continue;
+      }
       pos(v.largura + 0.34, 0.07, GROSSURA + 0.26, BRANCO, v.em, v.base - 0.02, 0);
       pos(0.045, alto, 0.05, BRANCO, v.em, meio, 0);
       pos(v.largura, 0.045, 0.05, BRANCO, v.em, meio, 0);

@@ -236,6 +236,7 @@ export function animador(): Animador {
   return encarnado<Animador>({
     grupo,
     rosto,
+    cabeca,
     escancarar() {
       vazio = 0;
       naCara = true;

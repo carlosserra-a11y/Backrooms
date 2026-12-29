@@ -24,6 +24,8 @@ export interface Modelo {
   presenca?(valor: number): void;
   /** Onde fica o rosto: a captura o encosta na câmera. */
   rosto?: THREE.Object3D;
+  /** A cabeça que segue quem joga com os olhos. */
+  cabeca?: THREE.Object3D;
   /** Mostra o pior de uma vez, sem esperar a animação. */
   escancarar?(): void;
 }

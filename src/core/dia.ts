@@ -11,12 +11,20 @@ export const NOME_DO_PERIODO: Record<Periodo, string> = { manha: 'Manhã', tarde
 /** `hora`: segundos jogados no andar. */
 export const periodoDe = (hora: number): Periodo => (hora < LIMITE_DO_ANDAR / 3 ? 'manha' : hora < (LIMITE_DO_ANDAR * 2) / 3 ? 'tarde' : 'noite');
 
+export type Dificuldade = 'tranquilo' | 'normal' | 'pesadelo';
+const AJUSTE: Record<Dificuldade, { ritmo: number; faro: number }> = { tranquilo: { ritmo: 0.84, faro: 0.8 }, normal: { ritmo: 1, faro: 1 }, pesadelo: { ritmo: 1.1, faro: 1.25 } };
+let ajuste = AJUSTE.normal;
+/** Escolhida nas Opções; vale para o chefe de todos os andares. */
+export const definirDificuldade = (d: Dificuldade): void => void (ajuste = AJUSTE[d]);
+/** Correndo, quem joga é sempre mais rápido que ele. */
+const TETO_DA_PRESSA = 1.28;
+
 const furia = (hora: number): number => limitar((hora - FURIA_EM) / (LIMITE_DO_ANDAR - FURIA_EM), 0, 1);
 
 /** Quanto o chefe anda a mais: até 28%. Correndo, quem joga ainda é mais rápido. */
-export const pressa = (hora: number): number => (hora < FURIA_EM ? 1 : 1.1 + 0.18 * furia(hora));
+export const pressa = (hora: number): number => Math.min(TETO_DA_PRESSA, (hora < FURIA_EM ? 1 : 1.1 + 0.18 * furia(hora)) * ajuste.ritmo);
 /** Quanto ele vê e ouve mais longe: até 60%. */
-export const faro = (hora: number): number => (hora < FURIA_EM ? 1 : 1.15 + 0.45 * furia(hora));
+export const faro = (hora: number): number => (hora < FURIA_EM ? 1 : 1.15 + 0.45 * furia(hora)) * ajuste.faro;
 
 /** Tempo que falta, como num relógio de parede: 14:05. */
 export function quantoFalta(hora: number): string {

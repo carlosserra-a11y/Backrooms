@@ -10,7 +10,7 @@ import { criarJogador, mirarJogador, passoJogador, type Intencao, type Jogador }
 import type { Acao, AndarSim, Esconderijo, Evento, FotoTirada, Objetivo, PaginaDoDiario } from '../tipos';
 import { interativosDoAndar2, type Interativo } from './acoes';
 import { horaDoDisjuntor, horaEscrita, lerEstado2, sortearOrdem, type EstadoAndar2 } from './estado';
-import { BURACO, CAIXAS_FIXAS, letraDoPonto, LIMITES, PONTOS, quadrados, setorDe } from './layout';
+import { BURACO, CAIXAS_FIXAS, letraDoPonto, LIMITES, PONTOS, PULAVEIS, quadrados, setorDe } from './layout';
 import { ritmoDaPresenca } from './luz';
 import { RECADOS } from './recados';
 import { objetivoNaTela, primeiraFala, PISTAS_2, TEXTOS_2 } from './textos';
@@ -126,6 +126,7 @@ export class Andar2 implements AndarSim {
   porVivo(remoto: unknown): void { this.estado.desligados = lerEstado2({ ordem: this.estado.ordem, desligados: remoto }).desligados; }
 
   caixas(): readonly Caixa[] { return CAIXAS_FIXAS; }
+  readonly pulaveis = PULAVEIS;
   mirar(yaw: number, pitch: number): void { this.jogador = mirarJogador(this.jogador, yaw, pitch); }
 
   atualizar(dt: number, intencao: Intencao): Evento[] {
@@ -133,7 +134,7 @@ export class Andar2 implements AndarSim {
     if (!this.avisou) eventos.push({ tipo: 'mensagem', texto: primeiraFala(this.estado) });
     this.avisou = true;
     this.relogio += dt;
-    this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo);
+    this.jogador = passoJogador(this.jogador, intencao, dt, this.caixas(), this.medo, { pulaveis: PULAVEIS });
     this.graca = Math.max(0, this.graca - dt);
     this.olharRelogios(eventos);
     this.contarSurgimento(dt, eventos);

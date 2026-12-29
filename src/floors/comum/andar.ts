@@ -38,6 +38,8 @@ export interface Planta {
   limites: Limites;
   /** O que barra o jogador e a visão. */
   fixas: readonly Caixa[];
+  /** Janelas abertas e móveis baixos que se transpõem com o pulo. */
+  pulaveis: readonly Caixa[];
   /** O que barra a entidade. */
   dela: readonly Caixa[];
   nascimento: Vec2;
@@ -159,6 +161,7 @@ export abstract class AndarComum<E extends EstadoComum> implements AndarSim {
   }
 
   caixas(): readonly Caixa[] { return this.planta.fixas; }
+  get pulaveis(): readonly Caixa[] { return this.planta.pulaveis; }
   mirar(yaw: number, pitch: number): void { this.jogador = mirarJogador(this.jogador, yaw, pitch); }
 
   juntar(remoto: unknown): void {
@@ -182,7 +185,7 @@ export abstract class AndarComum<E extends EstadoComum> implements AndarSim {
     if (!this.avisou) eventos.push(mensagem(this.resolvido ? this.frases.venceu : this.comecou ? this.frases.volta : this.frases.chegada));
     this.avisou = true;
     const quer = this.preso ? { ...intencao, frente: 0, lado: 0, correr: false, pular: false } : intencao;
-    this.jogador = passoJogador(this.jogador, quer, dt, this.planta.fixas, this.medo, { ritmo: this.ritmo });
+    this.jogador = passoJogador(this.jogador, quer, dt, this.planta.fixas, this.medo, { ritmo: this.ritmo, pulaveis: this.pulaveis });
     if (this.escondido && !this.avisouToca) {
       this.avisouToca = true;
       eventos.push(mensagem(this.frases.escondido));

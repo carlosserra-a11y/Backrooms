@@ -92,13 +92,26 @@ describe('medo', () => {
 });
 
 describe('jogador', () => {
-  test('anda 2,5 m em um segundo', () => {
-    expect(simular(1).pos.z).toBeCloseTo(-2.5, 1);
+  /** Metros feitos no segundo depois de o corpo embalar. */
+  const metros = (intencao = andando): number => dist(simular(1.5, intencao).pos, simular(0.5, intencao).pos);
+
+  test('embalado, anda 2,5 m em um segundo', () => {
+    expect(metros()).toBeCloseTo(2.5, 1);
+  });
+
+  test('tem peso: arranca e freia em até um quinto de segundo, sem escorregar', () => {
+    expect(simular(0.05).velocidade).toBeLessThan(2);
+    expect(simular(0.2, { ...andando, correr: true }).velocidade).toBeCloseTo(4.5, 1);
+    let j = simular(1, { ...andando, correr: true });
+    const { pos } = j;
+    for (let i = 0; i < 15; i++) j = passoJogador(j, { ...andando, frente: 0 }, 1 / 60, []);
+    expect(j.velocidade).toBe(0);
+    expect(dist(pos, j.pos)).toBeLessThan(0.6);
   });
 
   test('corre mais rápido e agachado anda mais devagar', () => {
-    expect(simular(1, { ...andando, correr: true }).pos.z).toBeCloseTo(-4.5, 1);
-    expect(simular(1, { ...andando, agachar: true }).pos.z).toBeCloseTo(-1.4, 1);
+    expect(metros({ ...andando, correr: true })).toBeCloseTo(4.5, 1);
+    expect(metros({ ...andando, agachar: true })).toBeCloseTo(1.4, 1);
   });
 
   test('o fôlego acaba depois de 6 s correndo', () => {
@@ -108,8 +121,7 @@ describe('jogador', () => {
   });
 
   test('diagonal não é mais rápida que reto', () => {
-    const j = simular(1, { ...andando, lado: 1 });
-    expect(dist(j.pos, v(0, 0))).toBeCloseTo(2.5, 1);
+    expect(metros({ ...andando, lado: 1 })).toBeCloseTo(2.5, 1);
   });
 });
 

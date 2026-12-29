@@ -1,7 +1,7 @@
 import { criarRng } from '../../core/rng';
 import { caixa, type Caixa } from '../../core/colisao';
 import { dist, v, type Vec2 } from '../../core/math';
-import { CASAS, moveisDe, paredesDe } from './casas';
+import { CASAS, janelaAbertaDe, moveisDe, paredesDe } from './casas';
 
 /** Planta do andar 1 (Dream Core). A cena 3D e as regras leem daqui. */
 export const LIMITES = { minX: -40, maxX: 40, minZ: -40, maxZ: 40 };
@@ -138,6 +138,12 @@ export const CAIXAS_FIXAS: readonly Caixa[] = [
   caixa(2.85, 28, 3.15, 40, 1.1),
   caixa(-0.3, 30.7, 0.3, 31.3, 1),
   caixa(-24.7, -8.15, -23.3, -7.85, 2.4),
+];
+
+/** A cerca da entrada e o portão ficam de fora: sem a câmera ninguém sai dali. */
+export const PULAVEIS: readonly Caixa[] = [
+  ...CASAS.flatMap((c) => [janelaAbertaDe(c), ...moveisDe(c).filter((m) => m.altura <= 1)]),
+  caixa(GANGORRA.x - 0.2, GANGORRA.z - 1.4, GANGORRA.x + 0.2, GANGORRA.z + 1.4, 0.5),
 ];
 
 export const PORTAO_FECHADO = caixa(-3, 27.85, 3, 28.15, 1.1);

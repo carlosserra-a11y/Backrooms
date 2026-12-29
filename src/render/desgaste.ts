@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { detalhar } from './detalhe';
 import { LUZ_DA_HORA } from './hora';
 
 /** Limites internos de um cômodo, para escurecer os cantos como a luz de verdade faz. */
@@ -22,6 +23,8 @@ interface Desgaste {
   bolhas?: number;
   /** Forro que pegou goteira: manchas com anel marrom (0 a 1). */
   goteira?: number;
+  /** Pedra polida ou esmalte: sem o grão de perto. */
+  polido?: boolean;
 }
 
 const FUNCOES = /* glsl */ `
@@ -129,7 +132,10 @@ export function desgastar<M extends THREE.MeshStandardMaterial>(material: M, d: 
   const luzes = d.comodo
     ? THREE.ShaderChunk.lights_fragment_begin.replace(sol, `${sol}\n${porPeca ? '#ifndef USE_SHADOWMAP\n' : ''}directLight.color *= 1.0 - dgDentro;${porPeca ? '\n#endif' : ''}`)
     : '#include <lights_fragment_begin>';
-  material.onBeforeCompile = (shader) => {
+  const antes = material.onBeforeCompile;
+  const chaveDeAntes = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    antes.call(material, shader, renderer);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vMundo;\nvarying vec3 vFace;${porPeca ? '\nattribute vec4 comodo;\nvarying vec4 vComodo;' : ''}`)
       .replace(
@@ -146,8 +152,8 @@ export function desgastar<M extends THREE.MeshStandardMaterial>(material: M, d: 
       .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>\n${luz}`);
   };
   const chave = JSON.stringify(d);
-  material.customProgramCacheKey = () => `desgaste:${chave}`;
-  return material;
+  material.customProgramCacheKey = () => `${chaveDeAntes}:desgaste:${chave}`;
+  return d.gramado || d.polido ? material : detalhar(material);
 }
 
 /** O que o mapa de luz de um andar entrega aos materiais. Os valores mudam com as lâmpadas. */
@@ -186,6 +192,7 @@ export function iluminarPorMapa<M extends THREE.MeshStandardMaterial>(material: 
   const { teto = 2.8, tom = 'vec3(1.0, 0.975, 0.85)', minimo = 'vec3(0.05, 0.047, 0.038)', fundo = false, frente = 0.25 } = ajuste;
   if (material.userData[JA_ILUMINADO]) return material;
   material.userData[JA_ILUMINADO] = true;
+
   const antes = material.onBeforeCompile;
   const chave = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {

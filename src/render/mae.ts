@@ -138,6 +138,7 @@ export function quemChama(): Mae {
   return encarnado<Mae>({
     grupo,
     rosto: mira,
+    cabeca,
     escancarar: () => void (senta = 0),
     sentar: (quanto) => void (senta = quanto),
     animar(tempo, agitacao) {

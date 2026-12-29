@@ -150,6 +150,8 @@ const moveis: Caixa[] = [
 const fundos: Caixa[] = [
   caixa(194.7, -4.3, 205.3, -4), caixa(194.7, 4, 205.3, 4.3), caixa(194.7, -4, 195, 4), caixa(205, -4, 205.3, 4),
 ];
+/** Bancos, lixeiras, balcão e a cama. O vazio e a cidade não: ali é o fim do mundo. */
+export const PULAVEIS: readonly Caixa[] = moveis.filter((c) => c.altura <= 1);
 /** O que barra o jogador e a visão. O vazio e a cidade são barreiras baixas: dá para ver por cima. */
 export const CAIXAS_FIXAS: readonly Caixa[] = [...faixas('#', 7), ...faixas('vjn', 1), ...moveis, ...fundos];
 /** O Passageiro não sobe a escada do muro: quem está lá em cima respira. */

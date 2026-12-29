@@ -2,12 +2,15 @@ import { moverComColisao, temLinhaDeVisao, type Caixa } from '../../core/colisao
 import { ENTIDADE } from '../../core/config';
 import { dist, v, yawPara, type Vec2 } from '../../core/math';
 import { acharCaminho, pontoLivreAleatorio, type Grade } from '../../core/nav';
-import type { Entidade } from '../../entity/entidade';
+import { virarPara, type Entidade } from '../../entity/entidade';
 
 /** Velocidades de nado, em m/s. Quem anda na água faz 1,75; quem corre, 3,15. */
-const NADO = { rondando: 1.3, desconfiada: 2.3, perseguindo: 2.9 } as const;
+const NADO = { rondando: 1.4, desconfiada: 2.4, perseguindo: 3 } as const;
 const DESISTE_APOS = 4;
 const ALCANCE = 1.5;
+
+/** Perdeu o som: nada em círculos por perto antes de ir embora. */
+const PERTO = 7;
 
 export interface Ruido {
   ponto: Vec2;
@@ -28,6 +31,14 @@ export interface ContextoBanhista {
 
 const ouviu = (e: Entidade, r: Ruido | null): r is Ruido => r !== null && dist(e.pos, r.ponto) <= r.alcance;
 
+function procurar(e: Entidade, ctx: ContextoBanhista): Entidade {
+  let alvo = pontoLivreAleatorio(ctx.grade, ctx.rng);
+  const { rastro } = e;
+  if (!rastro || e.cantos <= 0) return { ...e, alvo, rastro: null, cantos: 0 };
+  for (let i = 0; i < 40 && dist(alvo, rastro) > PERTO; i++) alvo = pontoLivreAleatorio(ctx.grade, ctx.rng);
+  return { ...e, alvo, cantos: e.cantos - 1 };
+}
+
 function decidir(e: Entidade, ctx: ContextoBanhista, dt: number): Entidade {
   if (ctx.isca) return { ...e, modo: 'indo_casa', alvo: ctx.isca, semContato: 0 };
   if (ouviu(e, ctx.passos)) {
@@ -36,9 +47,9 @@ function decidir(e: Entidade, ctx: ContextoBanhista, dt: number): Entidade {
     return { ...e, modo: caca ? 'perseguindo' : 'desconfiada', alvo: ctx.passos.ponto, semContato: 0 };
   }
   if (e.modo === 'indo_casa') return { ...e, modo: 'rondando', alvo: null };
-  if (e.modo === 'rondando') return e.alvo && dist(e.pos, e.alvo) > 0.6 ? e : { ...e, alvo: pontoLivreAleatorio(ctx.grade, ctx.rng) };
+  if (e.modo === 'rondando') return e.alvo && dist(e.pos, e.alvo) > 0.6 ? e : procurar(e, ctx);
   const semContato = e.semContato + dt;
-  return semContato < DESISTE_APOS ? { ...e, semContato } : { ...e, modo: 'rondando', alvo: null, semContato: 0 };
+  return semContato < DESISTE_APOS ? { ...e, semContato } : { ...e, modo: 'rondando', alvo: null, semContato: 0, rastro: e.alvo, cantos: 2 };
 }
 
 /** Cego e só na água: segue o último barulho que ouviu. */
@@ -60,7 +71,7 @@ export function passoBanhista(antes: Entidade, ctx: ContextoBanhista, dt: number
   const passo = Math.min(ritmo * ctx.fatorVelocidade * dt, falta);
   if (passo < 1e-4) return { ...e, caminho, recalcularEm };
   const delta = v(((proximo.x - e.pos.x) / falta) * passo, ((proximo.z - e.pos.z) / falta) * passo);
-  return { ...e, pos: moverComColisao(e.pos, delta, ENTIDADE.raio, ctx.caixas), yaw: yawPara(e.pos, proximo), caminho, recalcularEm };
+  return { ...e, pos: moverComColisao(e.pos, delta, ENTIDADE.raio, ctx.caixas), yaw: virarPara(e.yaw, yawPara(e.pos, proximo), dt, e.modo === 'perseguindo' ? ENTIDADE.giro.caca : ENTIDADE.giro.ronda), caminho, recalcularEm };
 }
 
 /** Acima disto (escada branca, plataforma) o braço dele não chega. */

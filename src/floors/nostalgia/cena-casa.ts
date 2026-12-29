@@ -68,6 +68,15 @@ function caixilho(c: Canto, p: Parede, v: Vao): void {
   for (const l of [-1, 1]) pos(0.06, alto, GROSSURA + 0.02, BRANCO, v.em + l * (v.largura / 2 - 0.03), meio, 0);
   for (const y of [v.base + 0.03, v.topo - 0.03]) pos(v.largura, 0.06, GROSSURA + 0.02, BRANCO, v.em, y, 0);
   if (v.tipo !== 'janela') return;
+  if (v.aberta) {
+    // Guilhotina levantada: as duas folhas juntas lá em cima e o vão livre embaixo.
+    const y = v.topo - 0.17;
+    for (const z of [-0.03, 0.03]) {
+      for (const d of [-0.13, 0.13]) pos(v.largura - 0.08, 0.04, 0.035, BRANCO, v.em, y + d, z);
+      pos(v.largura - 0.12, 0.24, 0.01, '#dfe9e2', v.em, y, z, 'vidro');
+    }
+    return;
+  }
   pos(0.04, alto, 0.04, BRANCO, v.em, meio, 0);
   pos(v.largura, 0.04, 0.04, BRANCO, v.em, meio, 0);
   pos(v.largura - 0.1, alto - 0.1, 0.012, '#dfe9e2', v.em, meio, 0, 'vidro');
