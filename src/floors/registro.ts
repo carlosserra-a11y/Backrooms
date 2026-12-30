@@ -13,7 +13,7 @@ export const ANDARES: readonly Andar[] = [
   { id: 'kidcore', nome: 'Kid Core', disponivel: true },
   { id: 'nostalgia', nome: 'Nostalgia Core', disponivel: true },
   { id: 'surreal', nome: 'Surreal Core', disponivel: true },
-  { id: 'softdream', nome: 'Soft Dream Core', disponivel: false },
+  { id: 'softdream', nome: 'Soft Dream Core', disponivel: true },
   { id: 'analog', nome: 'Analog Horror', disponivel: false },
   { id: 'weedcore', nome: 'Weed Core', disponivel: false },
   { id: 'darkfantasy', nome: 'Dark Fantasy', disponivel: false },

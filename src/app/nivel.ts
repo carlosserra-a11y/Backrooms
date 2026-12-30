@@ -8,6 +8,8 @@ import { montarCenaKidcore } from '../floors/kidcore/cena';
 import { Andar5 } from '../floors/kidcore/regras';
 import { montarCenaNostalgia } from '../floors/nostalgia/cena';
 import { Andar6 } from '../floors/nostalgia/regras';
+import { montarCenaSoftdream } from '../floors/softdream/cena';
+import { Andar8 } from '../floors/softdream/regras';
 import { montarCenaSurreal } from '../floors/surreal/cena';
 import { Andar7 } from '../floors/surreal/regras';
 import { montarCenaLiminal } from '../floors/liminal/cena';
@@ -45,6 +47,7 @@ const REGRAS = {
   kidcore: (salvo: unknown) => new Andar5(criarRng(Date.now()), salvo),
   nostalgia: (salvo: unknown) => new Andar6(criarRng(Date.now()), salvo),
   surreal: (salvo: unknown) => new Andar7(criarRng(Date.now()), salvo),
+  softdream: (salvo: unknown) => new Andar8(criarRng(Date.now()), salvo),
 };
 
 /** O estado de um andar recém-começado, já com os sorteios: em dupla os dois precisam do mesmo. */
@@ -79,6 +82,10 @@ const FABRICAS: Record<string, Fabrica> = {
   *surreal(camera, traje, salvo) {
     const sim = REGRAS.surreal(salvo);
     return { sim, cena: yield* montarCenaSurreal(sim, camera, traje) };
+  },
+  *softdream(camera, traje, salvo) {
+    const sim = REGRAS.softdream(salvo);
+    return { sim, cena: yield* montarCenaSoftdream(sim, camera, traje) };
   },
 };
 
@@ -131,7 +138,7 @@ export const chaveDe = (d: Destino, traje: CorDoTraje): string =>
 /** Superfícies calculadas em fatias antes de montar a cena. O que faltar aqui é calculado na montagem, de uma vez. */
 const DA_SALA: readonly Nome[] = ['papel', 'carpete', 'forro', 'madeira'];
 const DA_VILA: readonly Nome[] = [...DA_SALA, 'grama', 'terra', 'tabuas', 'florido', 'estofado', 'ripado', 'telha', 'casca'];
-const SUPERFICIES: Record<string, readonly Nome[]> = { menu: DA_VILA, salazero: DA_SALA, dreamcore: DA_VILA, backroom: [...DA_SALA, 'estofado'], poolroom: [...DA_SALA, 'estofado'], liminal: [...DA_SALA, 'estofado', 'grama'], kidcore: [...DA_SALA, 'estofado'], nostalgia: DA_VILA, surreal: DA_VILA };
+const SUPERFICIES: Record<string, readonly Nome[]> = { menu: DA_VILA, salazero: DA_SALA, dreamcore: DA_VILA, backroom: [...DA_SALA, 'estofado'], poolroom: [...DA_SALA, 'estofado'], liminal: [...DA_SALA, 'estofado', 'grama'], kidcore: [...DA_SALA, 'estofado'], nostalgia: DA_VILA, surreal: DA_VILA, softdream: DA_VILA };
 
 function* criarNivel(d: Destino, camera: THREE.Camera, traje: CorDoTraje): EmFatias<Nivel> {
   if (d.tipo === 'menu') return yield* criarMenu(camera, traje);

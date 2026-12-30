@@ -538,7 +538,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
     return rel > 0 ? 'à esquerda' : 'à direita';
   }
 
-  const VOZ_DO_CHEFE: Record<string, VozDoChefe> = { dreamcore: 0, backroom: 1, poolroom: 2, liminal: 3, kidcore: 4, nostalgia: 5, surreal: 6 };
+  const VOZ_DO_CHEFE: Record<string, VozDoChefe> = { dreamcore: 0, backroom: 1, poolroom: 2, liminal: 3, kidcore: 4, nostalgia: 5, surreal: 6, softdream: 7 };
   /** Só celular treme; quem reduziu os efeitos fica sem. */
   function vibrar(ritmo: number[]): void {
     if (toqueLigado && opcoes.tremor) navigator.vibrate?.(ritmo);
@@ -866,6 +866,7 @@ export function criarJogo(canvas: HTMLCanvasElement, raiz: HTMLElement) {
       pulo,
       folego: nivel.sim.jogador.folego / JOGADOR.folego,
       mirando: entrada.mirando && Boolean(andar?.temCamera),
+      sono: bote ? 0 : (nivel.sim.sono ?? 0),
     });
     toque.atualizar({
       acao,

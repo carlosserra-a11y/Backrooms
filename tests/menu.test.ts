@@ -39,7 +39,7 @@ describe('resumo de um arquivo no menu', () => {
   });
 
   test('andar desconhecido no save não quebra o menu', () => {
-    for (const id of ['constructor', 'softdream', 'nada']) {
+    for (const id of ['constructor', 'analog', 'nada']) {
       expect(resumoDoArquivo({ ...savePadrao(), andar: { id, estado: null } }).vazio).toBe(true);
     }
   });
@@ -50,7 +50,7 @@ describe('resumo de um arquivo no menu', () => {
   });
 
   test('venceu tudo que existe', () => {
-    const save = { ...savePadrao(), concluidos: ['dreamcore', 'backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia', 'surreal'], tempo: 60 };
+    const save = { ...savePadrao(), concluidos: ['dreamcore', 'backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia', 'surreal', 'softdream'], tempo: 60 };
     expect(resumoDoArquivo(save)).toEqual({ vazio: false, vencido: true, titulo: 'Todos os andares vencidos', detalhe: '1 min' });
   });
 
@@ -251,8 +251,8 @@ describe('telas do menu', () => {
 
   test('o fim aponta o primeiro andar que ainda não existe', () => {
     const m = montar();
-    m.telas.fim('Andar 7');
-    expect(m.texto()).toContain('Andar 7 vencido');
-    expect(m.texto()).toContain('andar 8, Soft Dream Core');
+    m.telas.fim('Andar 8');
+    expect(m.texto()).toContain('Andar 8 vencido');
+    expect(m.texto()).toContain('andar 9, Analog Horror');
   });
 });

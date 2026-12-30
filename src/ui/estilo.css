@@ -221,6 +221,34 @@ body {
   position: absolute;
 }
 
+/* As pálpebras de quem joga (andar 8). Só `transform`: não custa quadro. */
+.hud-sono {
+  inset: 0;
+  overflow: hidden;
+}
+
+.hud-palpebra {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  height: 58%;
+  will-change: transform;
+}
+
+.hud-palpebra.de-cima {
+  top: 0;
+  transform: translateY(-100%);
+  background: linear-gradient(#0d070d 68%, rgb(38 16 28 / 88%) 84%, rgb(120 62 78 / 0%));
+  border-radius: 0 0 50% 50% / 0 0 34% 34%;
+}
+
+.hud-palpebra.de-baixo {
+  bottom: 0;
+  transform: translateY(100%);
+  background: linear-gradient(rgb(120 62 78 / 0%), rgb(38 16 28 / 88%) 16%, #0d070d 32%);
+  border-radius: 50% 50% 0 0 / 34% 34% 0 0;
+}
+
 .hud-ponto {
   top: 50%;
   left: 50%;

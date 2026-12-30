@@ -114,6 +114,11 @@ Tudo nesta parte é **inferência** nossa.
 - Sombras compridas e objetos fora de lugar na pintura metafísica ([Wikipedia](https://en.wikipedia.org/wiki/Metaphysical_art)); juntar coisas comuns de um jeito impossível no surrealismo ([The Art Story](https://www.theartstory.org/movement/surrealism/history-and-concepts/)); escala trocada e janelas que mostram outra coisa em Magritte ([Wikipedia](https://en.wikipedia.org/wiki/Ren%C3%A9_Magritte)). Só a ideia: nenhuma obra foi copiada.
 - **No jogo:** sol baixo, sombras compridas, moldura no fim do mundo, janela sem parede e cadeira do tamanho de uma casa.
 
+## Andar 8: Soft Dream Core
+- Tons pastel apagados, degradês macios e filtro enevoado ([Kseniia Odintsova, interiores](https://kseniaodintsova.com/blogs/tales/dreamcore-interior-style-and-art-with-soft-unreal-presence), [cores](https://kseniaodintsova.com/blogs/tales/dreamcore-color-palette-and-soft-unreality-in-visual-culture)).
+- Nuvens, flores, olhos soltos e corredores vazios ([Science Insights](https://scienceinsights.org/what-is-dreamcore-the-surreal-internet-aesthetic/), [Adobe](https://adobe.com/uk/express/learn/blog/what-is-dreamcore)); dormitórios com névoa e móbiles no teto ([Cultural Daily](https://www.culturaldaily.com/dreamcore-dorms-ai-design-aesthetics-for-imaginary-college-rooms/)). Fontes fracas: quase tudo é opinião de fãs.
+- **No jogo:** arcos, papel de parede e brinquedos de quarto de criança, em cima das nuvens, com sol estourado e ninguém acordado.
+
 ## Andar 9: Analog Horror
 - Baixa fidelidade, distorção de VHS, transmissões de emergência e poucos sustos ([Wikipedia](https://en.wikipedia.org/wiki/Analog_horror), [Local 58](https://en.wikipedia.org/wiki/Local_58), [Dread Central](https://www.dreadcentral.com/editorials/534205/local58-and-the-birth-of-analog-horror)).
 - **No jogo:** o cenário continua realista; quem estraga a imagem é a "fita". Respeitar o limite de 3 piscadas por segundo.
@@ -123,4 +128,4 @@ Tudo nesta parte é **inferência** nossa.
 - **No jogo:** vela como luz principal, pedra úmida e névoa que esconde o fim do castelo.
 
 ## Ainda sem pesquisa própria
-Andar 8 (Soft Dream Core) e Andar 10 (Weed Core): pesquisar antes de começar cada um.
+Andar 10 (Weed Core): pesquisar antes de começar.

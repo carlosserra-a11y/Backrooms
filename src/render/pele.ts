@@ -27,7 +27,7 @@ export interface Instinto {
 let instinto: Instinto | null = null;
 export const sentir = (novo: Instinto | null): void => void (instinto = novo);
 
-const RUIDO = /* glsl */ `
+export const RUIDO = /* glsl */ `
   float plAcaso(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
   float plRuido(vec3 x) {
     vec3 i = floor(x);

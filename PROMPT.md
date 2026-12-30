@@ -203,10 +203,15 @@ Cada andar tem um `id` fixo. A ordem fica em uma lista separada.
 - **Lembrança:** uma chave com a etiqueta "isto não é uma chave". **O Olho:** atrás da porta que flutua a leste, só na foto.
 
 ### Andar 8: Soft Dream Core (`softdream`)
-- **Visual:** corredor com campo de flores azuis no chão, luz estourada, névoa rosa, quartos sem teto, campo de nuvens, tudo suave e claro demais.
+- **Visual:** uma casa de quartos **sem teto** pousada num mar de nuvens. Corredor com um campo de flores azuis no chão, que se abrem para você e se curvam para longe dele. Portas e janelas em arco, papel de parede, nuvem entrando pelas janelas, camas de ferro com alguém coberto (e outras camas soltas no céu), lençóis ao vento, cabanas de lençol, banheiro xadrez, berço do tamanho de um carro com móbile, luas e estrelas penduradas por fios. Rosa de manhã, pêssego à tarde, lilás estrelado à noite: claro demais em qualquer hora.
 - **Música:** canção de ninar em coro suave, 54 BPM.
-- **Entidade: O Sono.** Uma criatura de nuvem. Não agarra, dá sono: as bordas da tela fecham quando está perto, e se fecharem por completo vale como captura.
-- **Como vencer (tempo):** achar 3 despertadores e acertar todos no horário da pista. Quando tocam juntos, ele se desfaz.
+- **Entidade: O Sono.** Uma nuvem do tamanho de um armário, com um rosto de gente no meio, braços compridos dormentes e dezenas de pálpebras fechadas pelo corpo. Dorme no fim do corredor, à vista desde a chegada. **Quanto mais você adormece, mais os olhos dele abrem.**
+- **O sono:** ele não agarra. À vista e a menos de 7,5 m, duas pálpebras fecham a tela aos poucos (cerca de 3 s colado nele, 10 s de longe). Fecharam: vale como captura, e ele grita. Uma parede ou um lençol no meio já corta. Longe, passa em 7 s. Ele é mais lento que os outros.
+- **Água fria:** as pias do banheiro e a bacia do varal acabam com o sono na hora e protegem por 7 s; depois a água precisa de 16 s para esfriar.
+- **Como vencer (tempo):** o relógio de pé do corredor parou numa hora sorteada. Achar os 3 despertadores (cada um num de dois lugares) e girar cada um até essa hora. Certo, ele volta a andar. Os três tocam juntos, o Sono arregala tudo e se desfaz em chuva, e a porta do campo de nuvens abre.
+- **Esconder-se:** agachado dentro das cabanas de lençol ele não acha você. As camas dá para pular; ele tem de dar a volta.
+- **Ajudas:** objetivo com seta e distância, recados nas paredes, telefone vermelho no quarto do berço, porta amarela no varal.
+- **Lembrança:** um dente numa caixinha, no campo de nuvens. **O Olho:** no lugar da lua que escapou do móbile, só na foto.
 
 ### Andar 9: Analog Horror (`analog`)
 - **Visual:** imagem de fita VHS, corredor vermelho com placa EXIT, estúdio de TV vazio, casa branca à noite, sorrisos acesos no escuro, transmissões de emergência inventadas.
@@ -324,7 +329,7 @@ Cooperativo, cada um no seu aparelho (celular ou computador). Um cria a sala e r
 - **Abertura:** o nome do jogo sob uma lâmpada que acende, o aviso de fotossensibilidade e "Aperte qualquer tecla" ("Toque para entrar"). Qualquer tecla, toque ou botão entra; convite de dupla pula direto. Ao fundo, a vila de noite: céu de pesadelo, o Olho, e o Vizinho que aparece cada vez mais perto a cada piscada de escuro. Toca uma música psicodélica de terror original (caixinha quebrada, coração, lamento).
 - **Personagem:** tela para escolher a cor do traje ou a aparência de um chefe já vencido, com o boneco à vista.
 - **Galeria:** mostra o seu personagem e as 11 entidades em 3D, se mexendo.
-- **Menu:** o cartão **Continuar** mostra a foto da fase, o nome, o que falta, o tempo jogado e sete degraus (um por andar). Abaixo: Jogar, Fases, Jogar em dupla, Personagem, Galeria, Opções, Créditos.
+- **Menu:** o cartão **Continuar** mostra a foto da fase, o nome, o que falta, o tempo jogado e um degrau por andar jogável. Abaixo: Jogar, Fases, Jogar em dupla, Personagem, Galeria, Opções, Créditos.
 - **Fases:** um cartão por andar, com foto, frase, situação (vencida, continuar, em breve) e recorde.
 - **Espera entre andares:** foto da próxima fase, nome e uma dica, nunca tela preta. Ao chegar, o nome do andar aparece por alguns segundos.
 - **Fotos das fases:** tiradas do próprio jogo, em `public/andares/`. Mudou o visual de um andar, refaça a foto.
@@ -401,7 +406,7 @@ Regras:
 | 2 | **Andar 1 completo**: entidade, medo, música, Sala dos Fundos, pistas, diário, câmera instantânea | Jogo do começo ao fim sem erro e **sinto apreensão** |
 | 3 | Andares 2 e 3 | Os dois terminam, com salvamento |
 | 4 | Andares 4, 5 e 6. **Prontos**; o 6 aguarda o teste do dono | Idem |
-| 5 | Andares 7, 8 e 9. **Em andamento:** o 7 foi feito junto com o 6, a pedido do dono, e aguarda o teste | Idem |
+| 5 | Andares 7, 8 e 9. **Em andamento:** 7 e 8 feitos; o 8 aguarda o teste do dono | Idem |
 | 6 | Andares 10 e 11, finais | Jogo inteiro do começo ao fim |
 | 7 | Controle, acessibilidade, presets, desempenho, polimento | Passa toda a docs/VISTORIA.md |
 | 8 | Publicação e página do jogo | Link público funcionando |

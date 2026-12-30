@@ -143,6 +143,12 @@ export abstract class AndarComum<E extends EstadoComum> implements AndarSim {
   protected passoDoEnigma(_dt: number, _eventos: Evento[]): void {}
   protected aoCapturar(_eventos: Evento[]): void {}
   protected get ritmo(): number { return 1; }
+  /** Quanto ela anda em relação às outras. */
+  protected get passada(): number { return 1; }
+  /** Pegou você agora? O comum é encostar; pular por cima dela escapa. */
+  protected pegou(): boolean {
+    return !this.protegido && this.jogador.altura < 0.9 && capturou(this.entidade, this.jogador.pos, this.planta.fixas);
+  }
   /** Quem está parado por ordem dela não anda. */
   protected get preso(): boolean { return false; }
 
@@ -259,7 +265,7 @@ export abstract class AndarComum<E extends EstadoComum> implements AndarSim {
         rng: this.rng,
         protegido: this.protegido,
         isca: this.barulho && { ponto: this.barulho, area: { minX: this.barulho.x - 1, maxX: this.barulho.x + 1, minZ: this.barulho.z - 1, maxZ: this.barulho.z + 1, altura: 1 } },
-        fatorVelocidade: cansada * pressa(this.hora),
+        fatorVelocidade: cansada * pressa(this.hora) * this.passada,
         faro: faro(this.hora),
       },
       dt,
@@ -270,7 +276,7 @@ export abstract class AndarComum<E extends EstadoComum> implements AndarSim {
       this.proximaFala = 12;
       eventos.push({ tipo: 'som', nome: this.assinatura.som, pos }, { tipo: 'legenda', texto: this.frases.legendaSurge, pos });
     }
-    if (!this.protegido && this.jogador.altura < 0.9 && capturou(this.entidade, this.jogador.pos, this.planta.fixas)) this.capturar(eventos);
+    if (this.pegou()) this.capturar(eventos);
   }
 
   private capturar(eventos: Evento[]): void {

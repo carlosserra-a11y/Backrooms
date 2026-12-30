@@ -6,6 +6,7 @@ import { animador } from './animador';
 import { vizinho, zumbido } from './chefes';
 import { quemChama } from './mae';
 import { olhoQueCaminha } from './olheiro';
+import { sono } from './sono';
 import { passageiro } from './viajante';
 import { braco, dentes, espasmo, farrapos, garra } from './partes';
 import { bloco, fosco, malha, sombraDeContato } from './malhas';
@@ -28,36 +29,6 @@ export interface Modelo {
   cabeca?: THREE.Object3D;
   /** Mostra o pior de uma vez, sem esperar a animação. */
   escancarar?(): void;
-}
-
-/** 8. O Sono: uma nuvem pálida cheia de olhos fechados e mãos que procuram. */
-function sono(): Modelo {
-  const nuvem = fosco('#b7b3cf', { roughness: 1, emissive: '#22203a' });
-  const breu = fosco('#141225');
-  const rng = criarRng(88);
-  const bolas = Array.from({ length: 30 }, () => esfera(0.18 + rng() * 0.26, nuvem, (rng() - 0.5) * 0.9, 1.1 + rng() * 1.2, (rng() - 0.5) * 0.6));
-  const olhos = Array.from({ length: 9 }, () => {
-    const palpebra = malha(new THREE.TorusGeometry(0.08, 0.012, 6, 18, Math.PI), breu, (rng() - 0.5) * 0.9, 1.3 + rng() * 0.9, -0.55);
-    palpebra.rotation.z = Math.PI + (rng() - 0.5) * 0.4;
-    return palpebra;
-  });
-  const acordado = esfera(0.07, luminoso('#e8f0ff', 3), 0.05, 1.85, -0.58);
-  const bracos = [-1, 1].map((lado) => braco(lado, 0.6, 1.6, 0.7, nuvem, garra(fosco('#e7e3f2'), breu, 1.3)));
-  const cauda = cone(0.4, 1.1, nuvem, 0, 0.62, 0, 16);
-  cauda.rotation.x = Math.PI;
-  const grupo = grupoEm(0, 0, 0, ...bolas, ...olhos, acordado, ...bracos.map((b) => b.ombro), cauda);
-  return {
-    grupo,
-    animar(tempo, agitacao) {
-      grupo.position.y = Math.sin(tempo * 0.9) * 0.1;
-      bolas.forEach((b, i) => b.scale.setScalar(1 + Math.sin(tempo * 1.2 + i) * 0.07));
-      acordado.visible = agitacao > 0.3 || tempo % 4 < 1.2;
-      bracos.forEach(({ ombro, antebraco }, i) => {
-        ombro.rotation.x = 0.5 + Math.sin(tempo * 0.8 + i * 2.5) * 0.5 + agitacao * 0.7;
-        antebraco.rotation.x = 0.4;
-      });
-    },
-  };
 }
 
 /** 9. O Locutor: televisor de tubo na cabeça, chiado no lugar do rosto e um sorriso largo. */

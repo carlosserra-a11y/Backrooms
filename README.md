@@ -4,7 +4,7 @@ Jogo 3D de suspense psicológico, em primeira e terceira pessoa. Cada porta leva
 
 **Jogar agora:** https://carlosserra-a11y.github.io/Backrooms/ (computador com teclado e mouse, ou celular com toque)
 
-**Situação:** Sala Zero e andares 1 (Dream Core), 2 (Backroom), 3 (Pool Room), 4 (Liminal Space), 5 (Kid Core), 6 (Nostalgia Core) e 7 (Surreal Core) jogáveis, sozinho ou em dupla. Os andares 8 a 11 ainda não existem, mas suas entidades já podem ser vistas na **Galeria** do menu.
+**Situação:** Sala Zero e andares 1 (Dream Core), 2 (Backroom), 3 (Pool Room), 4 (Liminal Space), 5 (Kid Core), 6 (Nostalgia Core), 7 (Surreal Core) e 8 (Soft Dream Core) jogáveis, sozinho ou em dupla. Os andares 9 a 11 ainda não existem, mas suas entidades já podem ser vistas na **Galeria** do menu.
 
 No andar 1 dá para entrar em todas as casas, se esconder atrás de uma porta fechada e juntar os nove desenhos. O menu tem a foto e o recorde de cada fase, três dificuldades, a cor do traje do personagem (10 opções, mais a aparência de cada chefe vencido), escolha de 1ª ou 3ª pessoa, três arquivos de save, galeria e opções. Dá para pular janelas abertas e móveis baixos (Espaço) e jogar com controle de videogame. Vultos aparecem de vez em quando (dá para desligar em Opções > Jogo).
 

@@ -253,9 +253,9 @@ describe('passagem de andar', () => {
     expect(jogo.salvo()).toMatchObject({ concluidos: [...antes, 'liminal'], andar: { id: 'kidcore' } });
   });
 
-  test('vencer o andar 5 leva ao 6, e o 6 ao 7', async () => {
+  test('vencer o andar 5 leva ao 6, o 6 ao 7, e o 7 ao 8', async () => {
     const antes = ['dreamcore', 'backroom', 'poolroom', 'liminal'];
-    for (const [id, seguinte] of [['kidcore', 'nostalgia'], ['nostalgia', 'surreal']] as const) {
+    for (const [id, seguinte] of [['kidcore', 'nostalgia'], ['nostalgia', 'surreal'], ['surreal', 'softdream']] as const) {
       const jogo = await ligarJogo({ ...savePadrao(), concluidos: [...antes], andar: { id, estado: VENCIDO } });
       jogo.clicar('Continuar');
       sairDoAndar(jogo);
@@ -265,18 +265,18 @@ describe('passagem de andar', () => {
   });
 
   test('vencer o último andar que existe mostra o fim e não trava', async () => {
-    const antes = ['dreamcore', 'backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia'];
-    const jogo = await ligarJogo({ ...savePadrao(), concluidos: antes, andar: { id: 'surreal', estado: VENCIDO } });
+    const antes = ['dreamcore', 'backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia', 'surreal'];
+    const jogo = await ligarJogo({ ...savePadrao(), concluidos: antes, andar: { id: 'softdream', estado: VENCIDO } });
     jogo.clicar('Continuar');
     sairDoAndar(jogo);
     expect(jogo.estado()).toBe('fim');
-    expect(jogo.salvo()).toMatchObject({ concluidos: [...antes, 'surreal'], andar: null });
+    expect(jogo.salvo()).toMatchObject({ concluidos: [...antes, 'softdream'], andar: null });
     jogo.clicar('Voltar ao menu');
     expect(jogo.estado()).toBe('menu');
   });
 
   test('save apontando para um andar que ainda não existe não quebra', async () => {
-    const save = { ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'softdream', estado: {} } };
+    const save = { ...savePadrao(), concluidos: ['dreamcore'], andar: { id: 'analog', estado: {} } };
     expect(resumoDoArquivo(save).titulo).toContain('Andar 2');
     const jogo = await ligarJogo(save);
     jogo.clicar('Continuar');

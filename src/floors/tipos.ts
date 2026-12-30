@@ -18,7 +18,8 @@ export type NomeSom =
   | 'zumbido' | 'disjuntor' | 'erro' | 'apagao' | 'grito' | 'guincho'
   | 'borbulha' | 'urro' | 'mergulho' | 'dreno' | 'tobogan' | 'bolinhas' | 'mala'
   | 'balao' | 'risada' | 'estouro' | 'encher'
-  | 'chamado' | 'lugar' | 'pernas' | 'olhar' | 'espelho' | 'clarao';
+  | 'chamado' | 'lugar' | 'pernas' | 'olhar' | 'espelho' | 'clarao'
+  | 'bocejo' | 'corda' | 'despertar' | 'agua';
 
 /** O que a simulação conta para a interface, o áudio e o save. */
 export type Evento =
@@ -64,6 +65,8 @@ export interface FaseSim {
   fresta?: Fresta | null;
   /** Altura do chão num ponto, para andares que descem abaixo de zero. */
   chaoEm?(p: Vec2): number;
+  /** De 0 a 1: as pálpebras de quem joga fecham por cima da tela. */
+  readonly sono?: number;
   /** Com os pés na água: o passo chapinha. */
   readonly naAgua?: boolean;
   /** De onde a câmera vê e metade do campo de visão horizontal: para quem reage a ser olhado. */

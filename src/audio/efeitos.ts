@@ -378,6 +378,50 @@ export class Efeitos {
           [622, 932, 1245, 1865].map((freq, i) => ({ freq, ate: freq * 1.01, dur: 1.5, vol: 0.12 - i * 0.02, atraso: i * 0.07 })),
           [{ filtro: 1800, ate: 5200, dur: 0.6, vol: 0.12 }],
         ),
+      // Bocejo de uma garganta grande demais: puxa o ar, sobe, e solta descendo até sumir.
+      bocejo: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            { freq: 118, ate: 236, dur: 0.9, vol: 0.1, forma: 'sawtooth' },
+            { freq: 240, ate: 74, dur: 2.1, vol: 0.2, atraso: 0.8, forma: 'sawtooth' },
+            { freq: 243, ate: 71, dur: 2.2, vol: 0.3, atraso: 0.8, forma: 'triangle' },
+            { freq: 62, ate: 38, dur: 2.2, vol: 0.4, atraso: 0.9 },
+          ],
+          [
+            { filtro: 380, ate: 1500, dur: 0.9, vol: 0.2 },
+            { filtro: 1300, ate: 260, dur: 2.2, vol: 0.32, atraso: 0.85 },
+          ],
+        ),
+      // Corda de relógio: três dentes da catraca e a mola que geme.
+      corda: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [
+            ...[0, 0.07, 0.14].map((atraso, i) => ({ freq: 1500 + i * 130, ate: 700, dur: 0.035, vol: 0.16, forma: 'square' as const, atraso })),
+            { freq: 310, ate: 350, dur: 0.22, vol: 0.05, forma: 'sawtooth' },
+          ],
+          [0, 0.07, 0.14].map((atraso) => ({ filtro: 2600, dur: 0.03, vol: 0.24, atraso })),
+        ),
+      // Martelinho entre duas campainhas, e o tique-taque que volta.
+      despertar: () =>
+        this.tocarEm('efeitos', pos, [
+          ...Array.from({ length: 16 }, (_, i) => ({ freq: i % 2 ? 2093 : 1865, dur: 0.16, vol: 0.13, atraso: i * 0.055 })),
+          ...[1.2, 1.5, 1.8, 2.1].map((atraso, i) => ({ freq: i % 2 ? 1250 : 1650, ate: 800, dur: 0.03, vol: 0.16, forma: 'square' as const, atraso })),
+        ]),
+      agua: () =>
+        this.tocarEm(
+          'efeitos',
+          pos,
+          [0.35, 0.62, 0.85, 1.1].map((atraso, i) => ({ freq: 520 + i * 110, ate: 980, dur: 0.09, vol: 0.12, atraso })),
+          [
+            { filtro: 2100, ate: 1300, dur: 1.1, vol: 0.3 },
+            { filtro: 900, ate: 2600, dur: 0.4, vol: 0.4, atraso: 0.3 },
+            { filtro: 1200, ate: 500, dur: 0.5, vol: 0.3, atraso: 0.7 },
+          ],
+        ),
       tobogan: () => void this.pronta('descida', pos, 0.6),
       bolinhas: () => void this.pronta('bolinhas', pos, 1.1),
       mergulho: () =>

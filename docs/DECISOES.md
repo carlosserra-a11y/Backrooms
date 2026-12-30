@@ -95,6 +95,13 @@ O título provisório "Porta Zero" (trocado depois, veja abaixo), o Olho como pe
 - **Os objetos e os lugares são sorteados,** mas a foto e o objetivo na tela sempre dizem a verdade.
 - **Ela é triste antes de ser má:** o fim é sentar para jantar. O susto fica para quando ela alcança.
 
+## Andar 8
+- **A captura são as suas pálpebras,** não um toque dele. Nunca fica tudo preto antes da hora: sobra uma fresta, e o aviso vem na metade.
+- **Os olhos dele abrem conforme os seus fecham:** o perigo aparece no chefe, além da tela.
+- **Nuvem de malha, não de fumaça transparente:** transparência empilhada trava computador fraco.
+- **Claro até de noite.** O medo aqui é o conforto, não o escuro.
+- **O despertador gira só para a frente,** de hora em hora. Passou da hora, dá a volta.
+
 ## Andar 7
 - **O campo dentro da moldura** resolve a borda do mapa sem parede invisível: acaba onde a pintura acaba.
 - **Espelho certo trava.** Girar de novo só atrapalharia, e em dupla um desfaria o do outro.

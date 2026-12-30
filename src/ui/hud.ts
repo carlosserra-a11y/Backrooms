@@ -31,8 +31,13 @@ export function criarHud(raiz: HTMLElement) {
   linhaDele.hidden = true;
   const objetivo = el('div', 'hud-objetivo', [hora, tituloDoObjetivo, linhasDoObjetivo, linhaDele]);
   const semLuz = el('div', 'hud-sem-luz');
+  // Duas pálpebras por cima de tudo: fecham quando o sono pega.
+  const palpebras = [el('div', 'hud-palpebra de-cima'), el('div', 'hud-palpebra de-baixo')];
+  const sono = el('div', 'hud-sono', palpebras);
+  sono.hidden = true;
   const miraDica = mira.querySelector('.hud-mira-dica')!;
   const painel = el('div', 'hud', [
+    sono,
     el('div', 'hud-ponto'),
     acao,
     mensagem,
@@ -57,6 +62,7 @@ export function criarHud(raiz: HTMLElement) {
   let fimFoto = 0;
   let relogio = 0;
 
+  let sonoAntes = 0;
   let textoDaAcao = '';
   let larguraDoFolego = '';
   let textoDoObjetivo = '';
@@ -147,13 +153,22 @@ export function criarHud(raiz: HTMLElement) {
     limpar(): void {
       fimMensagem = fimLegenda = fimFoto = 0;
     },
-    atualizar(dt: number, estado: { acao: string | null; /** O que o pulo faria agora, se não for um pulo comum. */ pulo: string | null; folego: number; mirando: boolean }): void {
+    atualizar(dt: number, estado: { acao: string | null; /** O que o pulo faria agora, se não for um pulo comum. */ pulo: string | null; folego: number; mirando: boolean; /** De 0 (desperto) a 1 (dormiu). */ sono: number }): void {
       relogio += dt;
       // Reescrever o mesmo texto obriga o navegador a refazer o layout a cada quadro.
       const novaAcao = toque ? '' : [estado.acao && `[E] ${estado.acao}`, estado.pulo && `[Espaço] ${estado.pulo}`].filter(Boolean).join('   ');
       if (novaAcao !== textoDaAcao) acao.textContent = textoDaAcao = novaAcao;
       const largura = `scaleX(${estado.folego.toFixed(3)})`;
       if (largura !== larguraDoFolego) barra.style.transform = larguraDoFolego = largura;
+      const fecha = estado.sono < 0.02 ? 0 : estado.sono;
+      if (Math.abs(fecha - sonoAntes) > 0.004 || (fecha === 0 && sonoAntes)) {
+        sonoAntes = fecha;
+        sono.hidden = fecha === 0;
+        // No começo quase não se nota; no fim sobra uma fresta.
+        const quanto = fecha ** 1.35;
+        palpebras.forEach((p, i) => (p.style.transform = `translateY(${(i ? 1 : -1) * (100 - quanto * 100)}%)`));
+        sono.style.opacity = String(Math.min(1, 0.35 + fecha * 1.3));
+      }
       mostrar(folego, estado.folego < 0.99);
       mostrar(mira, estado.mirando);
       mostrar(mensagem, relogio < fimMensagem);

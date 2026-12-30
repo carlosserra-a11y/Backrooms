@@ -21,6 +21,7 @@ export const APARENCIAS_DE_CHEFE = [
   { id: 'chefe-kidcore', andar: 'kidcore', nome: 'O Animador', cor: '#b8453f' },
   { id: 'chefe-nostalgia', andar: 'nostalgia', nome: 'Quem Chama Para o Jantar', cor: '#5a3b3a' },
   { id: 'chefe-surreal', andar: 'surreal', nome: 'O Olho que Caminha', cor: '#d8d2c4' },
+  { id: 'chefe-softdream', andar: 'softdream', nome: 'O Sono', cor: '#e9dcea' },
 ] as const;
 export type AparenciaDeChefe = (typeof APARENCIAS_DE_CHEFE)[number]['id'];
 

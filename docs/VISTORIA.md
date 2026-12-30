@@ -115,6 +115,17 @@ Itens novos, ainda sem conferir.
 - [ ] Ouvir as músicas e os sons novos com fones (só o usuário consegue).
 - [ ] Jogar os dois inteiros num celular de verdade (só o usuário consegue).
 
+## Andar 8
+- [x] Um robô joga o andar inteiro sozinho em 8 partidas sorteadas; o enigma fecha em 40.
+- [x] Parede ou lençol no meio corta o sono; água fria acorda; cabana esconde.
+- [x] As pálpebras não tapam nem travam os botões do celular, e somem ao acordar.
+- [x] Caçando, ele está sempre de frente para você.
+- [x] Peso: menos de 300 mil triângulos e luzes sempre em mesmo número.
+- [x] Dupla ligada de verdade (computador + celular simulado): os dois se veem e o progresso soma.
+- [x] Conferidos em imagem: manhã, tarde, noite, susto, vitória, aparência no menu e tela de celular.
+- [ ] Ouvir a canção de ninar, o bocejo e os despertadores com fones (só o usuário consegue).
+- [ ] Jogar num celular de verdade (só o usuário consegue).
+
 ## Aparências e opções novas
 - [x] Aparência de chefe só aparece depois de vencer o andar; escolha inválida volta ao traje.
 - [x] Correr com o joystick funciona junto com o botão Correr (teste automático).

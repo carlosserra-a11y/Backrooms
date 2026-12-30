@@ -12,6 +12,7 @@ const LUGARES: Record<string, Lugar> = {
   kidcore: { frase: 'Uma festa que não acabou quando devia.', dicas: ['O desenho com a ordem dos balões está na sala de giz.', 'Agachado na piscina de bolinhas ele não te acha.', 'Não aceite balão.'] },
   nostalgia: { frase: 'Sua casa, como você lembra dela. Quase.', dicas: ['Compare a sala de jantar com a fotografia.', 'Há janelas levantadas. Ela não passa por elas.', 'Se ela chamar pelo seu nome, não responda.'] },
   surreal: { frase: 'O campo termina numa moldura.', dicas: ['Leve a luz de espelho em espelho até o círculo.', 'Não pise onde ele está olhando.', 'As janelas da frente não têm vidro.'] },
+  softdream: { frase: 'Quartos sem teto, em cima das nuvens. Dá sono.', dicas: ['Ele não agarra: chega perto e você dorme.', 'Água fria no rosto tira o sono.', 'O relógio do corredor diz a hora dos três despertadores.', 'Embaixo dos lençóis armados, agachado, ele não te acha.'] },
 };
 const GERAIS = ['Quando ele se encolhe, vem o bote. Corra para o lado.', 'Correr cansa. Guarde o fôlego para quando ele te vir.', 'Nos últimos três minutos ele fica mais rápido.', 'Melhor com fones de ouvido.'];
 

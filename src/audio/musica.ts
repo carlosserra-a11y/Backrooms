@@ -1,7 +1,7 @@
 import { camadasMusica } from '../fear/medo';
 import type { Motor } from './motor';
 
-export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'liminal' | 'kidcore' | 'nostalgia' | 'surreal' | 'terror' | 'silencio';
+export type Tema = 'zumbido' | 'dreamcore' | 'backroom' | 'poolroom' | 'liminal' | 'kidcore' | 'nostalgia' | 'surreal' | 'softdream' | 'terror' | 'silencio';
 
 /** Melodia original do menu: caixinha quebrada em ré menor, com o trítono rondando. */
 const TERROR = [0, null, 6, 5, null, 1, 0, null, 8, null, 7, 6, null, null, 1, null, 12, null, 11, 6, null, 5, 3, null, 1, null, 0, null, -6, null, null, null];
@@ -62,7 +62,17 @@ const PASSO_DO_AVESSO = 60 / 63 / 2;
 const MIB_HZ = 155.56;
 const CORO = [[0, 7, 14, 18], [1, 8, 13, 20], [-3, 6, 11, 18], [-5, 7, 13, 16]] as const;
 const AVESSO = [null, 26, null, null, 30, null, 25, null, null, null, 32, null, null, 23, null, null, 27, null, null, 33, null, null, null, 24];
-const TEMAS_DE_ANDAR: ReadonlySet<Tema> = new Set(['backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia', 'surreal']);
+/** 54 BPM em tercinas de colcheia. Cantiga de ninar original em coro de boca fechada: o fim de cada frase nunca chega (semitons a partir de sol). */
+const PASSO_DO_NINAR = 60 / 54 / 3;
+const SOL_DO_NINAR = 196;
+const NINAR = [
+  12, null, null, 16, null, 14, 12, null, null, 7, null, null,
+  9, null, null, 12, null, 11, 7, null, null, null, null, null,
+  12, null, null, 16, null, 19, 17, null, null, 14, null, null,
+  16, null, 14, 11, null, null, 13, null, null, null, null, null,
+];
+const EMBALO = [[0, 7, 16], [-3, 7, 12], [-7, 5, 14], [-5, 6, 14]] as const;
+const TEMAS_DE_ANDAR: ReadonlySet<Tema> = new Set(['backroom', 'poolroom', 'liminal', 'kidcore', 'nostalgia', 'surreal', 'softdream']);
 /** Em quantos passos o zumbido vira melodia (cerca de 40 s). */
 const PASSOS_ATE_CANTAR = 80;
 
@@ -97,6 +107,7 @@ export class Musica {
     else if (tema === 'kidcore') this.abrirBrinquedo();
     else if (tema === 'nostalgia') this.abrirFita();
     else if (tema === 'surreal') this.abrirAvesso();
+    else if (tema === 'softdream') this.abrirNinar();
     else if (tema === 'zumbido') this.zumbido([60, 120, 182], this.ganhos.base!, 0.05);
     else this.zumbido([55, 58.3, 82.4], this.ganhos.distorcao!, 0.09, 'sawtooth');
   }
@@ -482,6 +493,64 @@ export class Musica {
     if (this.passo % 8 === 5) this.tom(pulso!, 41, quando, 0.7, 0.4);
   }
 
+  /** Um quarto enorme e macio, sem agudo nenhum. Com o medo entra um ronco. */
+  private abrirNinar(): void {
+    this.ganhos.volume!.gain.setValueAtTime(0.0001, this.motor.ctx!.currentTime);
+    this.salaDeEco(PASSO_DO_NINAR * 2, 0.58, 'lowpass', 1250);
+    this.zumbido([98, 98.4, 146.9], this.ganhos.base!, 0.014);
+    this.zumbido([49, 51.9, 73.4, 77.8], this.ganhos.distorcao!, 0.12, 'sawtooth');
+  }
+
+  /** Boca fechada: três cantores quase juntos, com um vibrato que demora a chegar. */
+  private murmurio(freq: number, quando: number, dur: number, vol: number): void {
+    const ctx = this.motor.ctx!;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, quando);
+    g.gain.linearRampToValueAtTime(vol, quando + Math.min(0.3, dur * 0.3));
+    g.gain.linearRampToValueAtTime(vol * 0.7, quando + dur * 0.7);
+    g.gain.linearRampToValueAtTime(0.0001, quando + dur);
+    const boca = ctx.createBiquadFilter();
+    boca.type = 'lowpass';
+    boca.frequency.value = Math.min(900, freq * 2.4);
+    boca.connect(g);
+    g.connect(this.ganhos.base!);
+    g.connect(this.eco!);
+    const [vibra, alcance] = [ctx.createOscillator(), ctx.createGain()];
+    vibra.frequency.value = 4.6;
+    alcance.gain.setValueAtTime(0, quando);
+    alcance.gain.linearRampToValueAtTime(13, quando + dur);
+    vibra.connect(alcance);
+    vibra.start(quando);
+    vibra.stop(quando + dur + 0.05);
+    for (const afino of [-9, 0, 8]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      osc.detune.value = afino;
+      alcance.connect(osc.detune);
+      osc.connect(boca);
+      osc.start(quando);
+      osc.stop(quando + dur + 0.05);
+    }
+  }
+
+  private passoDoNinar(quando: number): void {
+    const { pulso } = this.ganhos;
+    const i = this.passo % NINAR.length;
+    const hz = (grau: number): number => SOL_DO_NINAR * 2 ** (grau / 12);
+    if (i % 12 === 0) for (const grau of EMBALO[i / 12]!) this.murmurio(hz(grau), quando, PASSO_DO_NINAR * 12.5, 0.032);
+    const nota = NINAR[i];
+    if (nota !== null && nota !== undefined) {
+      let dura = 1;
+      while (dura < 6 && NINAR[(i + dura) % NINAR.length] === null) dura++;
+      this.murmurio(hz(nota), quando, PASSO_DO_NINAR * (dura + 0.4), 0.06);
+      // Uma volta sim, outra não, a caixinha de música lembra a mesma cantiga.
+      if (Math.floor(this.passo / NINAR.length) % 2) this.tom(this.eco!, hz(nota + 12), quando, 1.5, 0.045, Math.sin(this.passo) * 12);
+    }
+    if (this.passo % 3 === 0) this.tom(pulso!, 49, quando, 0.4, 0.5);
+    if (this.passo % 6 === 1) this.tom(pulso!, 46, quando, 0.3, 0.28);
+  }
+
   private passoDoElevador(quando: number): void {
     const { base, pulso } = this.ganhos;
     const i = this.passo % 16;
@@ -553,6 +622,7 @@ export class Musica {
     else if (this.tema === 'liminal') this.agendar(t, PASSO_DO_ELEVADOR, (quando) => this.passoDoElevador(quando));
     else if (this.tema === 'kidcore') this.agendar(t, PASSO_DO_BRINQUEDO * (1 + this.semPilha() * 0.75), (quando) => this.passoDoBrinquedo(quando));
     else if (this.tema === 'nostalgia') this.agendar(t, PASSO_DA_FITA, (quando) => this.passoDaFita(quando));
+    else if (this.tema === 'softdream') this.agendar(t, PASSO_DO_NINAR, (quando) => this.passoDoNinar(quando));
     else if (this.tema === 'surreal') this.agendar(t, PASSO_DO_AVESSO, (quando) => this.passoDoAvesso(quando));
     else this.agendar(t, BATIDA / 2, (quando) => this.tocarPasso(quando));
   }

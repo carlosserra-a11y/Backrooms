@@ -9,6 +9,7 @@ export const RECEITAS = {
   grito4: () => grito(71, 1.12),
   grito5: () => grito(97, 0.8),
   grito6: () => grito(113, 1.42),
+  grito7: () => grito(131, 0.64),
   andar0: () => passoNaAgua(1, 'andar'),
   correr0: () => passoNaAgua(2, 'correr'),
   agachar0: () => passoNaAgua(3, 'agachar'),
@@ -29,4 +30,4 @@ export const RECEITAS = {
 } as const;
 export type Amostra = keyof typeof RECEITAS;
 /** Cada chefe tem a sua garganta. */
-export type VozDoChefe = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type VozDoChefe = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
